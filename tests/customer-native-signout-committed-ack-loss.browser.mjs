@@ -61,13 +61,14 @@ test('Actual Customer sign-out committed ACK loss clears the revoked private sco
      attempt.nativeStatus=native.status;attempt.nativeSuccess=native.status===200;
      attempt.hadSetCookie=cookies.length>0;
      if(currentMode==='committed-ack-lost'){
-      // Actual native handler and its D1 effects completed. Never forward the
-      // response or its cookie-clear. Destroy this one browser HTTP response
-      // after native commit, not before it (no synthetic sign-out result).
-      attempt.transport='committed-response-dropped';
-      res.destroy();return;
-     }
-     attempt.transport='native-response-delivered';
+      // The native sign-out completed. The browser page route's real
+      // route.fetch receives these exact status/body bytes, then aborts
+      // the original browser request. Do not let that intermediate fetch
+      // change its shared cookie jar by forwarding native Set-Cookie.
+      // Native Set-Cookie presence is recorded above before stripping.
+      delete headers['set-cookie'];
+      attempt.transport='native-response-held-for-intercept';
+     }else attempt.transport='native-response-delivered';
     }else reads.push({mode:currentMode,path:p===('/api/invitations/'+fixtureId)?'owned-detail':p,status:native.status});
     headers['cache-control']='no-store';delete headers['content-length'];headers['content-length']=bytes.length;
     res.writeHead(native.status,headers);res.end(bytes);return;
@@ -192,14 +193,39 @@ test('Actual Customer sign-out committed ACK loss clears the revoked private sco
   assert.equal(attempts.length,2);assert.equal(attempts[1].nativeStatus,200);assert.equal(attempts[1].transport,'native-response-delivered');
  }finally{await close(nc)}
  // Causal lane: real current owner, same saved detail, actual native sign-out
- // success and deleted session, browser HTTP acknowledgement alone dropped.
+ // success and deleted session, original browser response alone aborted by its
+ // page route after receiving the real native upstream response.
  // Never issue another POST, focus event, reload, navigation or synthetic
  // logout/session mutation after the deliberate click.
  const lc=await open(lost,'committed-ack-lost');let observed;
+ const intercept={entered:0,upstreamStatus:null,aborted:false,requestFailures:0,error:null};
+ let routeResolve,routeReject;
+ const routeDone=new Promise((resolve,reject)=>{routeResolve=resolve;routeReject=reject});
+ const recordFailed=r=>{if(new URL(r.url()).pathname===signoutPath&&r.method()==='POST')intercept.requestFailures++};
+ lc.page.on('requestfailed',recordFailed);
+ await lc.page.route(origin+signoutPath,async route=>{
+  intercept.entered++;
+  try{
+   assert.equal(intercept.entered,1,'duplicate browser POST never reaches native sign-out');
+   assert.equal(route.request().method(),'POST');
+   // Actual upstream HTTP handler, which has itself awaited native Workerd
+   // sign-out. Neither retry nor redirect is allowed on this fixture route.
+   const response=await route.fetch({maxRedirects:0,maxRetries:0,timeout:15000});
+   intercept.upstreamStatus=response.status();assert.equal(intercept.upstreamStatus,200);
+   assert.equal(attempts.length,3);assert.equal(attempts[2].nativeStatus,200);
+   assert.equal(attempts[2].transport,'native-response-held-for-intercept');
+   await route.abort('failed');intercept.aborted=true;attempts[2].transport='committed-response-dropped';
+   routeResolve();
+  }catch(e){intercept.error=e.name;routeReject(e);try{await route.abort('failed')}catch{/* cleanup */}}
+ });
+ let routeTimer;const boundedRoute=new Promise((resolve,reject)=>{routeTimer=setTimeout(()=>reject(Error('Actual sign-out route.fetch/abort did not complete')),16000)});
  try{
   const beforeClickSessionReads=reads.filter(r=>r.mode==='committed-ack-lost'&&r.path==='/api/auth/get-session').length;
-  const failed=lc.page.waitForEvent('requestfailed',r=>new URL(r.url()).pathname===signoutPath&&r.method()==='POST');
-  await lc.button.click();await failed;
+  // The route completion latch is authoritative fixture evidence. Chromium's
+  // requestfailed event is recorded diagnostically, not awaited as the sole
+  // outcome oracle (socket-close behavior varied on the prior native runner).
+  await Promise.all([lc.button.click(),Promise.race([routeDone,boundedRoute])]);
+  assert.equal(intercept.entered,1);assert.equal(intercept.upstreamStatus,200);assert.equal(intercept.aborted,true);
   assert.equal(attempts.length,3);assert.equal(attempts[2].nativeStatus,200);assert.equal(attempts[2].nativeSuccess,true);
   assert.equal(attempts[2].transport,'committed-response-dropped');
   await expectNativeRevoked(lost);
@@ -222,7 +248,11 @@ test('Actual Customer sign-out committed ACK loss clears the revoked private sco
   t.diagnostic('SIGNOUT_ACK_LOSS_NATIVE '+JSON.stringify({nativeStatus:attempts[2].nativeStatus,revokedSession:true,observed,
     browserNativeSessionReadsAfterClick:reads.filter(r=>r.mode==='committed-ack-lost'&&r.path==='/api/auth/get-session').length-beforeClickSessionReads}));
   assert.equal(attempts.length,3); // no automatic sign-out replay
- }finally{await close(lc)}
+ }finally{
+  clearTimeout(routeTimer);lc.page.off('requestfailed',recordFailed);
+  t.diagnostic('SIGNOUT_INTERCEPT_FIXTURE '+JSON.stringify({intercept,attempts:attempts.map(x=>({mode:x.mode,nativeStatus:x.nativeStatus,transport:x.transport,hadSetCookie:x.hadSetCookie??null}))}));
+  await close(lc);
+ }
  // Independent data, other-session and egress controls before the one
  // candidate causal visual verdict, so even red preserves meaningful proof.
  assert.deepEqual(await snapshot(),before);await expectNativeCurrent(pre);
