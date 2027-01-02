@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {staticAssetConfiguration,staticGuestTag,staticGuestMessage} from './static-guest-candidate.mjs'
 import {stageCore,freezeActivation,gate,trust,workers,inventory,bindings,versionId,publicRequestHeaders} from './stage-core.mjs'
 const ids=['11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333']
 const fresh=['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','cccccccc-cccc-cccc-cccc-cccccccccccc']
@@ -53,4 +54,44 @@ test('forward stage rejects invalid minute, active schedule, generation mismatch
  f.provider.publicGate=async()=>{};f.active[0]=fresh[0];await assert.rejects(stageCore(args),/changed/);assert.deepEqual(f.uploads,[])
  f.active[0]=ids[0];f.provider.upload=async i=>{f.uploads.push(i);throw Error('uncertain')};await assert.rejects(stageCore(args),/uncertain/);assert.deepEqual(f.uploads,[2])
  const g=fixture();g.provider.upload=async i=>{g.uploads.push(i);g.active[1]=fresh[1];return fresh[i]};await assert.rejects(stageCore({...args,provider:g.provider}),/changed/);assert.deepEqual(g.uploads,[2])
+})
+
+test('protected static mode uploads only existing readers, exact config readback, preserves all three current active identities',async()=>{
+ const f=fixture(),events=[]
+ const env={GITHUB_REPOSITORY:'Spidy092/shubhavele',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_REF_PROTECTED:'true',OXFORD_CD_ENABLED:'true',OXFORD_RELEASE_DIGEST:'reviewed',OXFORD_APEX_VERSION:ids[0],OXFORD_SUBDOMAIN_VERSION:ids[1],OXFORD_PUBLISHER_VERSION:ids[2],OXFORD_OPERATION:'stage-static-readers'}
+ assert.deepEqual(gate(env,'reviewed'),ids);assert.throws(()=>gate({...env,OXFORD_FORWARD_MINUTE:forwardMinute()},'reviewed'))
+ f.provider.upload=async()=>assert.fail('ordinary or publisher upload')
+ f.provider.uploadStaticReader=async i=>{events.push('upload'+i);return fresh[i]}
+ f.provider.verifyStaticVersion=async(i,id)=>{assert.equal(id,fresh[i]);events.push('readback'+i)}
+ f.provider.publicGate=async()=>events.push('public')
+ const result=await stageCore({operation:'stage-static-readers',current:ids,provider:f.provider})
+ assert.deepEqual(result,[fresh[0],fresh[1]]);assert.deepEqual(events,['public','upload0','readback0','upload1','readback1','public']);assert.deepEqual(f.active,ids)
+ for(let i=0;i<3;i++)assert.equal(f.verified.filter(x=>x[0]===i&&x[1]===ids[i]).length,5)
+})
+test('static inactive stage refuses missing config readback, existing schedule, stale predecessor or uncertain upload',async()=>{
+ for(const mode of ['missing','config','schedule','stale','uncertain']){
+  const f=fixture(),attempts=[]
+  f.provider.uploadStaticReader=async i=>{attempts.push(i);if(mode==='uncertain')throw Error('uncertain static upload');return fresh[i]}
+  if(mode!=='missing')f.provider.verifyStaticVersion=async()=>{if(mode==='config')throw Error('static assets config not verified')}
+  if(mode==='schedule')f.provider.schedules=async()=>['* * * * *']
+  if(mode==='stale')f.active[2]=fresh[2]
+  await assert.rejects(stageCore({operation:'stage-static-readers',current:ids,provider:f.provider}))
+  assert.deepEqual(attempts,(mode==='config'||mode==='uncertain')?[0]:[])
+ }
+})
+test('legacy bindings and modern exact-version configuration both fail closed without worker-first asset routing',()=>{
+ const html='html',assets='assets',release='reviewed',rows=[{name:'PUBLISHED_HTML',type:'r2_bucket',bucket_name:html},{name:'ASSETS_R2',type:'r2_bucket',bucket_name:assets},{name:'SOURCE',type:'assets'}]
+ const legacy={id:fresh[0],resources:{script_runtime:{compatibility_date:'2025-10-01'},bindings:rows}}
+ bindings(legacy,fresh[0],0,html,assets,{staticReader:true});assert.throws(()=>bindings(legacy,fresh[0],0,html,assets))
+ assert.throws(()=>bindings(legacy,fresh[0],2,html,assets,{staticReader:true}))
+ const modern={id:fresh[0],compatibility_date:'2025-10-01',bindings:rows,assets:{config:{base_path:'/',html_handling:'none',not_found_handling:'none',run_worker_first:['/*']}},annotations:{'workers/tag':staticGuestTag,'workers/message':staticGuestMessage(release)}}
+ const verify=v=>staticAssetConfiguration(v,fresh[0],html,assets,release)
+ verify(modern);verify({...modern,assets:{config:{...modern.assets.config,run_worker_first:true}}})
+ for(const v of [
+  {...modern,id:fresh[1]},{...modern,assets:undefined},{...modern,assets:{config:{...modern.assets.config,base_path:'/foo/'}}},
+  {...modern,assets:{config:{...modern.assets.config,run_worker_first:false}}},{...modern,assets:{config:{...modern.assets.config,run_worker_first:['/*','!/og-social.jpeg']}}},
+  {...modern,assets:{config:{...modern.assets.config,html_handling:'auto-trailing-slash'}}},
+  {...modern,assets:{config:{...modern.assets.config,not_found_handling:'single-page-application'}}},
+  {...modern,bindings:rows.slice(0,2)},{...modern,annotations:{}}
+ ])assert.throws(()=>verify(v))
 })

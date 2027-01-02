@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Read-only verify, inactive stage, or one inactive forward publisher
+        description: Read-only verify, inactive stage, static guest readers, or inactive forward publisher
         type: choice
-        options: [verify, stage, stage-forward-publisher]
+        options: [verify, stage, stage-forward-publisher, stage-static-readers]
         required: true
       forward_minute:
         description: Exact future UTC minute YYYY-MM-DDTHH:mm:00.000Z (stage-forward-publisher only)
@@ -55,7 +55,7 @@ jobs:
           node deployments/oxford/verify-release.mjs
           node --test deployments/oxford/revision-delivery.test.mjs deployments/oxford/scheduled-revision.test.mjs
           node --check deployments/oxford/controlled-cd.mjs
-          node --test deployments/oxford/stage-core.test.mjs deployments/oxford/source-fence.test.mjs
+          node --test deployments/oxford/stage-core.test.mjs deployments/oxford/source-fence.test.mjs deployments/oxford/static-guest-candidate.test.mjs
       - name: Locked local dependencies
         working-directory: ${{ runner.temp }}/oxford-source
         run: npm ci --ignore-scripts

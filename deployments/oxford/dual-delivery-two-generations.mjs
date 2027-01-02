@@ -11,7 +11,7 @@ const reject=status=>new Response(null,{status,headers:{'Cache-Control':'no-stor
 const expectedCsp="default-src 'none'; script-src "+apex+"story.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
 const subdomainCsp="default-src 'none'; script-src "+subdomain+"/story.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
 
-export default {async fetch(request,env){
+export function withApexDelivery(apexDelivery){return {async fetch(request,env){
  const url=new URL(request.url)
  if(url.origin===apexOrigin)return apexDelivery.fetch(request,env)
  if(url.origin!==subdomain)return reject(404)
@@ -30,4 +30,6 @@ export default {async fetch(request,env){
  headers.set('content-security-policy',subdomainCsp)
  headers.set('link','<'+subdomain+'/>; rel="canonical"')
  return new Response(result.body,{status:result.status,statusText:result.statusText,headers})
-}}
+}}}
+
+export default withApexDelivery(apexDelivery)
