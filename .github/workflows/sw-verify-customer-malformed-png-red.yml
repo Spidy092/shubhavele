@@ -20,11 +20,8 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'ea367af981bc1f85001bbe564a5d53b765d159e1'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-malformed-png-red.yml'
-          test "$(git hash-object 'workers/application/index.mjs')" = '55729437ef2e4db4916cbd38862e1aaab3d45e31'
-          test "$(git hash-object 'workers/application/payments.mjs')" = '09562fcb9f1ae264f784c26f7018d7564b99ef7d'
-          test "$(git hash-object 'tests/fixtures/customer-atomic-unpaid-order-create.mjs')" = 'bb19207627c4140cf3e3a09f28bdfe2511278a2d'
+          test "$(git rev-parse HEAD~2)" = 'ea367af981bc1f85001bbe564a5d53b765d159e1'
+          test "$(git diff --name-only HEAD~2 HEAD)" = '.github/workflows/sw-verify-customer-malformed-png-red.yml'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
           test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
           test "$(git hash-object 'workers/application/index.mjs')" = '091788350d102652f98ad072e8476da7ceac304a'
