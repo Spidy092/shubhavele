@@ -1,0 +1,27 @@
+name: SYS inert settings navigation verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-inert-settings-navigation-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-settings-navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source and inert test pins
+        run: |
+          test "$(git hash-object workers/application/admin-customer-settings.mjs)" = "13123ed344b01f2e0a2b6048103eb9451d251d86"
+          test "$(git hash-object tests/admin-settings-group-navigation-static.browser.mjs)" = "73747ddc06555c304b225b559c32401afbef706c"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify inert keyboard navigation (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test tests/admin-settings-group-navigation-static.browser.mjs
