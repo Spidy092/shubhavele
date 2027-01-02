@@ -4094,7 +4094,15 @@ document.addEventListener('click', (event) => {
       clearGuestbookOwner();
       rsvpAggregateUI?.clear();
       if (!(await ensureSaved())) return;
-      await authRequest('sign-out', {});
+      const logoutOwner=ordinaryVerifiedDashboard()?verifiedOwner():null;
+      try{await authRequest('sign-out',{});}
+      catch(error){
+        // A lost acknowledgement is not proof that the session remains.
+        // Only ordinary Customer scope uses its existing fresh read fence.
+        if(!logoutOwner||!ordinaryVerifiedDashboard()||verifiedOwner()!==logoutOwner)throw error;
+        if(await revalidateDashboardScope({renew:true}))throw error;
+        return;
+      }
       location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
     } else if (action === 'resend-account' && state.user?.email) {
       await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : adminEntry ? '/app/?entry=admin' : '/app/' });
