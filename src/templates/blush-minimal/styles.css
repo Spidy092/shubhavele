@@ -473,11 +473,7 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
   }
   .bm-occasion { border-top: 1px solid var(--line); }
   [data-bm-motion] .bm-garden {
-    position: sticky;
-    align-self: start;
-    --size: min(41.5vw, 33.5rem, 70svh);
-    width: var(--size);
-    top: min(32rem, calc(50svh - var(--size) / 2));
+    width: min(41.5vw, 33.5rem, 70svh);
   }
   .bm-intro > :is(.bm-occasion, .bm-family-letter) {
     grid-column: 2;
