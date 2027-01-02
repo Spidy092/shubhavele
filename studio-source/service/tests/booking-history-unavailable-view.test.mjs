@@ -32,6 +32,13 @@ test('non-array and missing or unusable first record return ordinary unavailable
   assert.deepEqual(f.reads,[path]);assert.deepEqual(f.edits,[]);assert.equal(f.editor(),previous);
  }
 });
+test('missing, blank or mismatched first booking ID cannot replace the known editor',async()=>{
+ for(const response of [[{}],[{id:''}],[{id:'   '}],[{id:42}],[{id:'fictional-other'}]]){
+  const f=fixture(response);
+  await assert.rejects(f.historyFor('fictional-existing'),{message:unavailable});
+  assert.deepEqual(f.reads,[path]);assert.deepEqual(f.edits,[]);assert.equal(f.editor(),previous);
+ }
+});
 test('ordinary valid history passes the exact existing first record to the editor',async()=>{
  const first={id:'fictional-existing',revision:2,details:{ceremony:'Fictional latest'}},older={id:'fictional-existing',revision:1};
  const f=fixture([first,older]);await f.historyFor('fictional-existing');
