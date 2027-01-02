@@ -23,6 +23,7 @@ const base =
   "/galleries/" +
   encodeURIComponent(gallery);
 const urls = [];
+let earlierLocalDraftPreserved=false;
 let actor,
   initial,
   matchedOriginals=null,
@@ -98,6 +99,7 @@ async function loadHostedArchive(){
    if(previous.data&&!same(earlier,hostedHead.layout)){
      // Never silently erase the earlier device-local working copy.
      localStorage.setItem(localKey+':recovered:'+crypto.randomUUID(),previous.raw);
+     earlierLocalDraftPreserved=true;
      status.textContent='An earlier local draft was preserved on this device. The Studio version is open.';
    }
    archive={...makeAlbum('Gallery selection v'+revision),...restoreLayout(hostedHead.layout),proofs:previous.data?.proofs||[]};
@@ -128,6 +130,7 @@ async function saveHosted(next){
 
 form.onsubmit = async (event) => {
   event.preventDefault();
+  earlierLocalDraftPreserved=false;
   const button = form.querySelector("button");
   button.disabled = true;
   try {
@@ -193,7 +196,7 @@ form.onsubmit = async (event) => {
     form.reset();
     form.hidden = true;
     status.textContent =
-      hosted ? "Originals matched. Studio layout will save to your account. Frozen proof files stay on this device until shared." :
+      hosted ? "Originals matched. Studio layout will save to your account. Frozen proof files stay on this device until shared." + (earlierLocalDraftPreserved ? " An earlier local draft was preserved on this device. The Studio version is open." : "") :
       "Originals matched. Hosted layout saving is unavailable; this is a device-local draft.";
   } catch (error) {
     status.textContent = error.message;
