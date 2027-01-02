@@ -36,7 +36,28 @@ function expirationOf(value) {
   return value;
 }
 
-function marker({ publicId, generation, kind, revisionId, expiresAt }) {
+const GRACE_POLICY='owner-8299948189', GRACE_DAYS=15, GRACE_FIRST_KIND='calendar-first-grace-live-v1', GRACE_FIXED_KIND='calendar-grace-live-v1';
+const GRACE_MS=GRACE_DAYS*86400000;
+function graceAccessEnd(paidEnd){
+  const access=paidEnd+GRACE_MS;
+  if(!Number.isSafeInteger(paidEnd)||paidEnd<=0||!Number.isSafeInteger(access)||access>8640000000000000)
+    throw new PublicationError('calendar-guest-grace-invalid');
+  return access;
+}
+function localCalendarGraceEnabled(env){
+  return localCalendarFirstEmitterEnabled(env)&&env.TEST_HOSTING_CALENDAR_GUEST_GRACE==='local-v1'&&
+    /^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_ORIGIN||'');
+}
+function calendarReadMode(env,first=false){
+  return localCalendarGraceEnabled(env)?(first?'grace-first':'grace'):first;
+}
+const escapeMarker=value=>encodeURIComponent(value).replaceAll('-', '%2D');
+function marker({ publicId, generation, kind, revisionId, expiresAt, guestAccessEndsAt }) {
+  if(guestAccessEndsAt!==undefined){
+    if(kind!=='live'||generation<2||guestAccessEndsAt!==graceAccessEnd(expiresAt))
+      throw new PublicationError('calendar-guest-grace-invalid');
+    return `<!-- sv:calendar-grace:v1:${escapeMarker(publicId)}:${generation}:${escapeMarker(revisionId)}:${expiresAt}:${guestAccessEndsAt}:15:${GRACE_POLICY} -->\n`;
+  }
   // No comment delimiter or untrusted markup can be embedded.
   const rev = encodeURIComponent(revisionId || '').replaceAll('-', '%2D');
   return `<!-- sv:1:${publicId.replaceAll('-', '%2D')}:${generation}:${kind}:${rev}:${expiresAt ?? ''} -->\n`;
@@ -47,9 +68,23 @@ async function hash(value) {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function readIdentity(object, publicId) {
+function readIdentity(object, publicId, grace=false) {
   if (!object) return null;
   const metadata = object.customMetadata;
+  if(grace&&metadata?.kind===GRACE_FIXED_KIND){
+    const keys=['expiresAt','generation','graceDays','guestAccessEndsAt','kind','policyRevision','publicId','revisionId','sha256'];
+    const gen=generationOf(metadata.generation),paid=Number(metadata.expiresAt),access=Number(metadata.guestAccessEndsAt),uploaded=object.uploaded?.getTime();
+    if(Object.keys(metadata).sort().join(',')!==keys.join(',')||metadata.publicId!==publicId||gen<2||
+      metadata.generation!==String(gen)||metadata.expiresAt!==String(paid)||metadata.guestAccessEndsAt!==String(access)||
+      metadata.graceDays!=='15'||metadata.policyRevision!==GRACE_POLICY||access!==graceAccessEnd(paid)||
+      typeof metadata.revisionId!=='string'||!metadata.revisionId.length||metadata.revisionId.length>128||/[^A-Za-z0-9_.:-]/.test(metadata.revisionId)||
+      typeof metadata.sha256!=='string'||metadata.sha256.length!==64||/[^a-f0-9]/.test(metadata.sha256)||
+      !Number.isSafeInteger(uploaded)||uploaded<=0||uploaded>=paid||typeof object.version!=='string'||!object.version||
+      typeof object.httpEtag!=='string'||!object.httpEtag||!Number.isSafeInteger(object.size)||object.size<1||object.size>MAX_HTML_BYTES)
+      throw new PublicationError('unrecognized-calendar-grace-object');
+    return {publicId,generation:gen,kind:'live',revisionId:metadata.revisionId,expiresAt:paid,guestAccessEndsAt:access,
+      sha256:metadata.sha256,etag:object.httpEtag,version:object.version,uploaded};
+  }
   if (!metadata || metadata.publicId !== publicId ||
       !['live', 'tombstone'].includes(metadata.kind) ||
       (metadata.kind === 'live' ? !metadata.revisionId : !!metadata.revisionId || metadata.expiresAt != null) ||
@@ -66,7 +101,7 @@ function readIdentity(object, publicId) {
 
 function samePublication(a, b) {
   return a.publicId === b.publicId && a.generation === b.generation && a.kind === b.kind &&
-    a.revisionId === b.revisionId && a.expiresAt === b.expiresAt;
+    a.revisionId === b.revisionId && a.expiresAt === b.expiresAt && a.guestAccessEndsAt===b.guestAccessEndsAt;
 }
 
 // New calendar carrier is recognized only for an explicitly local authorized
@@ -79,15 +114,18 @@ function localCalendarWithdrawalEnabled(env) {
 function localCalendarFixedBridgeEnabled(env) {
   return localCalendarWithdrawalEnabled(env) && env.TEST_HOSTING_CALENDAR_FIXED_BRIDGE === 'local-v1';
 }
-function calendarFirstPrefix(publicId, revisionId) {
+function calendarFirstPrefix(publicId, revisionId, grace=false) {
   const escape = value => encodeURIComponent(value).replaceAll('-', '%2D');
+  if(grace)return `<!doctype html>\n<!-- sv:calendar-first-grace:v1:${escape(publicId)}:1:${escape(revisionId)}:12:Asia/Kolkata:15:${GRACE_POLICY} -->\n`;
   return `<!doctype html>\n<!-- sv:calendar-first:v1:${escape(publicId)}:1:${escape(revisionId)}:12:Asia/Kolkata -->\n`;
 }
-async function readCalendarFirstForWithdrawal(object, publicId) {
+async function readCalendarFirstForWithdrawal(object, publicId, grace=false) {
   const metadata = object.customMetadata;
-  const fields = ['calendar','generation','kind','months','publicId','revisionId','sha256'];
+  const fields = ['calendar','generation','kind','months','publicId','revisionId','sha256',
+    ...(grace?['graceDays','policyRevision']:[])].sort();
   if (!metadata || Object.keys(metadata).sort().join(',') !== fields.join(',') ||
-      metadata.publicId !== publicId || metadata.kind !== 'calendar-first-live-v1' ||
+      metadata.publicId !== publicId || metadata.kind !== (grace?GRACE_FIRST_KIND:'calendar-first-live-v1') ||
+      (grace&&(metadata.graceDays!=='15'||metadata.policyRevision!==GRACE_POLICY)) ||
       metadata.generation !== '1' || metadata.months !== '12' || metadata.calendar !== 'Asia/Kolkata' ||
       typeof metadata.revisionId !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(metadata.revisionId) ||
       !/^[a-f0-9]{64}$/.test(metadata.sha256 || '') ||
@@ -106,26 +144,30 @@ async function readCalendarFirstForWithdrawal(object, publicId) {
   } catch {
     throw new PublicationError('unrecognized-calendar-first-object');
   }
-  const prefix = calendarFirstPrefix(publicId, metadata.revisionId);
+  const prefix = calendarFirstPrefix(publicId, metadata.revisionId,grace);
   const html = await object.text();
   if (encoder.encode(html).byteLength !== object.size || !html.startsWith(prefix) ||
       !/^<html\b[\s\S]*<\/html>$/i.test(html.slice(prefix.length)) ||
       await hash(html) !== metadata.sha256) throw new PublicationError('calendar-first-object-integrity-mismatch');
   return { publicId, generation: 1, kind: 'live', revisionId: metadata.revisionId, expiresAt,
-    sha256: metadata.sha256, etag: object.httpEtag, html, calendarFirst: true, uploaded, version: object.version };
+    sha256: metadata.sha256, etag: object.httpEtag, html, calendarFirst: true, uploaded, version: object.version,
+    ...(grace?{guestAccessEndsAt:graceAccessEnd(expiresAt)}:{}) };
 }
 
 async function readObject(bucket, key, publicId, calendarWithdrawal = false) {
   const obj = await bucket.get(key);
   if (!obj) return null;
   try {
-    if (calendarWithdrawal && obj.customMetadata?.kind === 'calendar-first-live-v1') {
+    if ((calendarWithdrawal===true||calendarWithdrawal==='grace-first') && obj.customMetadata?.kind === 'calendar-first-live-v1') {
       return await readCalendarFirstForWithdrawal(obj, publicId);
     }
-    const identity = readIdentity(obj, publicId);
+    if(calendarWithdrawal==='grace-first'&&obj.customMetadata?.kind===GRACE_FIRST_KIND)
+      return await readCalendarFirstForWithdrawal(obj,publicId,true);
+    const identity = readIdentity(obj, publicId, calendarWithdrawal==='grace'||calendarWithdrawal==='grace-first');
     if (obj.size > MAX_HTML_BYTES) throw new PublicationError('html-too-large');
-    const html = await obj.text();
-    if (!html.startsWith(`<!doctype html>\n${marker(identity)}`) || await hash(html) !== identity.sha256) {
+    const html = await obj.text(),prefix=`<!doctype html>\n${marker(identity)}`;
+    if (!html.startsWith(prefix) || await hash(html) !== identity.sha256 ||
+      (identity.guestAccessEndsAt!==undefined&&(encoder.encode(html).byteLength!==obj.size||!/^<html\b[\s\S]*<\/html>$/i.test(html.slice(prefix.length))))) {
       throw new PublicationError('object-body-metadata-mismatch');
     }
     return { ...identity, html };
@@ -142,6 +184,11 @@ function writeOptions(target, observed = null) {
   };
   if (target.revisionId) customMetadata.revisionId = target.revisionId;
   if (target.expiresAt !== null) customMetadata.expiresAt = String(target.expiresAt);
+  if(target.guestAccessEndsAt!==undefined){
+    if(target.kind!=='live'||target.generation<2||target.guestAccessEndsAt!==graceAccessEnd(target.expiresAt))
+      throw new PublicationError('calendar-guest-grace-invalid');
+    Object.assign(customMetadata,{kind:GRACE_FIXED_KIND,guestAccessEndsAt:String(target.guestAccessEndsAt),graceDays:'15',policyRevision:GRACE_POLICY});
+  }
   return {
     onlyIf: new Headers(observed ? { 'If-Match': observed.etag } : { 'If-None-Match': '*' }),
     httpMetadata: { contentType: 'text/html; charset=utf-8' },
@@ -165,15 +212,15 @@ function freezeHtml(target, rendered) {
   return html;
 }
 
-async function prepareArtifact(bucket, target, render) {
+async function prepareArtifact(bucket, target, render, read=readObject) {
   const key = historyKey(target);
-  let saved = await readObject(bucket, key, target.publicId);
+  let saved = await read(bucket, key, target.publicId);
   if (!saved) {
     const html = freezeHtml(target, target.kind === 'live' ? await render(target) : undefined);
     const artifact = { ...target, html, sha256: await hash(html) };
     const savedObject = await bucket.put(key, html, writeOptions(artifact));
     if (savedObject) return artifact;
-    saved = await readObject(bucket, key, target.publicId);
+    saved = await read(bucket, key, target.publicId);
   }
   if (!saved || !samePublication(saved, target)) throw new PublicationError('immutable-history-conflict');
   return saved;
@@ -254,13 +301,13 @@ async function assertLocalCalendarWithdrawalIdentity(env, invitationId, observed
     throw new PublicationError('calendar-first-withdrawal-identity-unverified');
   }
 }
-async function reconcileCurrentPublication(env, { invitationId, publicId }, calendarWithdrawal) {
+async function reconcileCurrentPublication(env, { invitationId, publicId }, calendarWithdrawal, allowLocalGrace=false) {
   const invitation = await operation(env, 'SELECT id, public_id FROM invitations WHERE id = ?', invitationId).first();
   if (!invitation || invitation.public_id !== publicId) {
     throw new PublicationError('restore-public-id-mismatch');
   }
   const [observed, recorded] = await Promise.all([
-    readObject(env.PUBLISHED_HTML, liveKey(publicId), publicId, calendarWithdrawal),
+    readObject(env.PUBLISHED_HTML, liveKey(publicId), publicId, allowLocalGrace?calendarReadMode(env,calendarWithdrawal):calendarWithdrawal),
     operation(env, 'SELECT public_id, generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
       invitationId).first(),
   ]);
@@ -282,8 +329,14 @@ async function reconcileCurrentPublication(env, { invitationId, publicId }, cale
           recorded.expires_at !== observed.expiresAt)))) {
     throw new PublicationError('restored-live-object-needs-operator-review');
   }
+  if(observed?.guestAccessEndsAt!==undefined&&!calendarWithdrawal){
+    const receipt=await readLocalCalendarBridgeReceipt(env,invitationId);
+    if(receipt.raw.publicId!==publicId||receipt.activation.expiresAtMs!==observed.expiresAt||receipt.guestAccessEndsAt!==observed.guestAccessEndsAt)
+      throw new PublicationError('calendar-guest-grace-receipt-unverified');
+  }
   if (observed) await observationStatement(env, invitationId, observed, date()).run();
-  return observed ? { generation: observed.generation, kind: observed.kind } : null;
+  return observed ? { generation: observed.generation, kind: observed.kind,
+    ...(observed.guestAccessEndsAt===undefined?{}:{expiresAt:observed.expiresAt,guestAccessEndsAt:observed.guestAccessEndsAt}) } : null;
 }
 
 export function initialPublicationStatement(env, { invitationId, revisionId, orderId, expiresAt, now = date() }) {
@@ -307,13 +360,33 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
   if (kind === 'live' && !revisionId) throw new PublicationError('revision-not-found', 404);
   const invitation = await ownerInvitation(env, ownerId, invitationId);
   const live = await reconcileCurrentPublication(env, { invitationId, publicId: invitation.public_id },
-    kind === 'tombstone' && localCalendarWithdrawalEnabled(env));
+    kind === 'tombstone' && localCalendarWithdrawalEnabled(env),true);
   if (correction && (kind !== 'live' || !Number.isSafeInteger(correction.generation) || correction.generation < 1 ||
       !Number.isSafeInteger(correction.version) || correction.version < 1)) {
     throw new PublicationError('invalid-publication-correction', 400);
   }
   const requestKey = correction ? `correction:${correction.generation}:${idempotencyKey}` : `owner:${idempotencyKey}`;
+  // Guest continuation never extends the paid live queue. Recover the exact
+  // immutable grace registration even after a tombstone, so a withdrawn
+  // grace invitation cannot be requeued once its paid term has ended.
+  let gracePaidEnd=live?.guestAccessEndsAt===undefined?undefined:live.expiresAt;
+  if(kind==='live'&&localCalendarGraceEnabled(env)){
+    const reg=await localCalendarReadRegistration(env,invitationId);
+    if(reg){
+      let registeredKind;
+      try{registeredKind=JSON.parse(reg.target_json).kind;}catch{throw new PublicationError('calendar-guest-grace-receipt-unverified');}
+      if(registeredKind===GRACE_FIRST_KIND){
+        const receipt=await readLocalCalendarBridgeReceipt(env,invitationId);
+        if(receipt.stored.owner_id!==ownerId||receipt.raw.publicId!==invitation.public_id||
+           receipt.guestAccessEndsAt===undefined||(gracePaidEnd!==undefined&&gracePaidEnd!==receipt.activation.expiresAtMs))
+          throw new PublicationError('calendar-guest-grace-receipt-unverified');
+        gracePaidEnd=receipt.activation.expiresAtMs;
+      }
+    }
+  }
   const now = date();
+  if(kind==='live'&&gracePaidEnd!==undefined&&gracePaidEnd<=now)
+    throw new PublicationError('hosting-term-expired',409);
   const expiration = kind === 'live' ? expirationOf(expiresAt) : null;
   const hasFailedMedia = `EXISTS (
     SELECT 1 FROM publication_jobs failed
@@ -368,8 +441,10 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
           EXISTS (SELECT 1 FROM revisions r WHERE r.invitation_id = i.id AND r.id = ?))
       END)
       ${extra}
+      ${kind==='live'&&gracePaidEnd!==undefined?'AND ?>CAST(unixepoch(\'subsec\')*1000 AS INTEGER)':''}
     ON CONFLICT(invitation_id, request_key) DO NOTHING`,
-    requestKey, revisionId, kind, kind, expiration, now, now, invitationId, ownerId, kind, revisionId, ...extraParams).run();
+    requestKey, revisionId, kind, kind, expiration, now, now, invitationId, ownerId, kind, revisionId, ...extraParams,
+    ...(kind==='live'&&gracePaidEnd!==undefined?[gracePaidEnd]:[])).run();
   const queued = await operation(env, `
     SELECT generation, kind, revision_id FROM publication_jobs
     WHERE invitation_id = ? AND request_key = ?`, invitationId, requestKey).first();
@@ -430,7 +505,9 @@ async function readLocalCalendarBridgeReceipt(env, invitationId, claimed = null)
     const { resolveHostingSoldTerm } = await import('./hosting-calendar-term.mjs');
     const verified = resolveHostingSoldTerm({soldTerm:sold,existingActivation:activation,firstSuccessReceipt:null});
     const first = verified.activation?.firstSuccess;
-    const identityFields = ['publicId','generation','kind','revisionId','months','calendar','sha256','bodySha256'];
+    const grace=target.kind===GRACE_FIRST_KIND;
+    const identityFields = ['publicId','generation','kind','revisionId','months','calendar','sha256','bodySha256',
+      ...(grace?['graceDays','policyRevision']:[])];
     const exact = (obj,keys) => obj && Object.keys(obj).sort().join(',') === [...keys].sort().join(',');
     if (verified.status !== 'recorded' || sold.kind !== 'calendar-months' || sold.invitationId !== invitationId ||
         sold.orderId !== stored.order_id || sold.paidRevisionId !== stored.revision_id ||
@@ -438,14 +515,17 @@ async function readLocalCalendarBridgeReceipt(env, invitationId, claimed = null)
         sold.months !== 12 || sold.calendar !== 'Asia/Kolkata' ||
         !exact(target,identityFields) || !exact(raw,[...identityFields,'uploaded','version','etag']) ||
         identityFields.some(k=>target[k]!==raw[k]) || target.publicId !== stored.public_id ||
-        target.generation !== 1 || target.kind !== 'calendar-first-live-v1' || target.revisionId !== sold.paidRevisionId ||
+        target.generation !== 1 || target.kind !== (grace?GRACE_FIRST_KIND:'calendar-first-live-v1') ||
+        (grace&&(!localCalendarGraceEnabled(env)||target.graceDays!==15||target.policyRevision!==GRACE_POLICY)) ||
+        target.revisionId !== sold.paidRevisionId ||
         target.months !== 12 || target.calendar !== 'Asia/Kolkata' ||
         !/^[a-f0-9]{64}$/.test(raw.sha256 || '') || !/^[a-f0-9]{64}$/.test(raw.bodySha256 || '') ||
         typeof raw.version !== 'string' || !raw.version || typeof raw.etag !== 'string' || !raw.etag ||
         first.firstSucceededAtMs !== raw.uploaded || first.artifactSha256 !== raw.sha256 ||
         first.publishedRevisionId !== raw.revisionId || first.publicationGeneration !== 1 ||
         first.receiptRef !== 'r2receipt:' + await hash(JSON.stringify(raw))) throw Error('invalid receipt');
-    return {stored,sold,raw,activation:verified.activation,requestKey:'calendar-fixed-bridge:'+stored.order_id};
+    return {stored,sold,raw,activation:verified.activation,requestKey:'calendar-fixed-bridge:'+stored.order_id,
+      ...(grace?{guestAccessEndsAt:graceAccessEnd(verified.activation.expiresAtMs)}:{})};
   } catch {
     throw new PublicationError('calendar-fixed-bridge-receipt-unverified');
   }
@@ -455,9 +535,9 @@ async function validateCalendarBridgeCurrent(current, receipt) {
   if (!current) throw new PublicationError('calendar-fixed-bridge-current-missing');
   if (current.generation > 2) return current; // normal existing supersession; never treat as bridge proof
   if (current.publicId !== receipt.raw.publicId || current.revisionId !== receipt.raw.revisionId ||
-      current.expiresAt !== receipt.activation.expiresAtMs) throw new PublicationError('calendar-fixed-bridge-current-conflict');
+      current.expiresAt !== receipt.activation.expiresAtMs || current.guestAccessEndsAt!==receipt.guestAccessEndsAt) throw new PublicationError('calendar-fixed-bridge-current-conflict');
   if (current.calendarFirst) {
-    const body = current.html.slice(calendarFirstPrefix(current.publicId,current.revisionId).length);
+    const body = current.html.slice(calendarFirstPrefix(current.publicId,current.revisionId,receipt.guestAccessEndsAt!==undefined).length);
     if (current.generation !== 1 || current.uploaded !== receipt.raw.uploaded || current.version !== receipt.raw.version ||
         current.etag !== receipt.raw.etag || current.sha256 !== receipt.raw.sha256 ||
         await hash(body) !== receipt.raw.bodySha256) throw new PublicationError('calendar-fixed-bridge-current-conflict');
@@ -481,7 +561,7 @@ export async function queueLocalCalendarFixedBridge(env,{ownerId,invitationId}) 
   if (receipt.stored.owner_id !== ownerId || receipt.raw.publicId !== inv.public_id)
     throw new PublicationError('calendar-fixed-bridge-receipt-unverified');
   const current = await validateCalendarBridgeCurrent(
-    await readObject(env.PUBLISHED_HTML,liveKey(inv.public_id),inv.public_id,true),receipt);
+    await readObject(env.PUBLISHED_HTML,liveKey(inv.public_id),inv.public_id,calendarReadMode(env,true)),receipt);
   const recorded = await operation(env,'SELECT public_id,generation,revision_id,kind,expires_at FROM publication_live WHERE invitation_id=?',invitationId).first();
   if(recorded && (current.calendarFirst || recorded.public_id!==current.publicId || recorded.generation!==current.generation ||
       recorded.revision_id!==current.revisionId || recorded.kind!==current.kind || recorded.expires_at!==current.expiresAt))
@@ -532,7 +612,19 @@ export async function queueLocalCalendarFixedBridge(env,{ownerId,invitationId}) 
 export async function getPublicationStatus(env, { ownerId, invitationId }) {
   const invitation = await ownerInvitation(env, ownerId, invitationId);
   const object = await env.PUBLISHED_HTML.head(liveKey(invitation.public_id));
-  const live = readIdentity(object, invitation.public_id);
+  let live,graceReceiptForStatus=null;
+  if(localCalendarGraceEnabled(env)&&object?.customMetadata?.kind===GRACE_FIXED_KIND){
+    live=await readObject(env.PUBLISHED_HTML,liveKey(invitation.public_id),invitation.public_id,'grace');
+    const receipt=await readLocalCalendarBridgeReceipt(env,invitationId);
+    if(!live||live.etag!==object.httpEtag||live.version!==object.version||receipt.raw.publicId!==invitation.public_id||receipt.stored.owner_id!==ownerId||
+       receipt.activation.expiresAtMs!==live.expiresAt||receipt.guestAccessEndsAt!==live.guestAccessEndsAt)
+      throw new PublicationError('calendar-guest-grace-receipt-unverified');
+    const target=await operation(env,`SELECT generation,revision_id,kind,expires_at FROM publication_jobs
+      WHERE invitation_id=? AND generation=?`,invitationId,live.generation).first();
+    if(!target||target.generation!==live.generation||target.kind!=='live'||target.revision_id!==live.revisionId||target.expires_at!==live.expiresAt)
+      throw new PublicationError('calendar-guest-grace-receipt-unverified');
+    graceReceiptForStatus=receipt;
+  }else live = readIdentity(object, invitation.public_id);
   const latest = await operation(env, `
     SELECT generation, kind, work_state, attempts, last_error, next_attempt_at, expires_at,
       EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=j.invitation_id) AS was_observed,
@@ -540,7 +632,21 @@ export async function getPublicationStatus(env, { ownerId, invitationId }) {
         AND held.generation=? AND held.kind='live' AND held.last_error IN ${RECOVERY_HISTORY_ERRORS}) AS recovery_unverified
     FROM publication_jobs j WHERE invitation_id = ? ORDER BY generation DESC LIMIT 1`,
     live?.generation ?? 0, invitationId).first();
-  const visible = live?.kind === 'live' && (live.expiresAt === null || live.expiresAt > date());
+  const observedAtMs=date();
+  const visible = live?.kind === 'live' && (live.expiresAt === null || (live.guestAccessEndsAt??live.expiresAt)>observedAtMs);
+  let hostingGuestAccess=null;
+  if(graceReceiptForStatus){
+    const {resolveLocalCalendarGrace,LOCAL_CALENDAR_GRACE_POLICY}=await import('../../tools/rehearsal/hosting-calendar-grace-policy.mjs');
+    const sold=graceReceiptForStatus.sold;
+    const view=resolveLocalCalendarGrace({soldTerm:sold,existingActivation:graceReceiptForStatus.activation,
+      publication:{kind:'live',publicId:live.publicId,generation:live.generation,revisionId:live.revisionId,paidEndsAtMs:live.expiresAt,
+        invitationId:sold.invitationId,orderId:sold.orderId,offerRevision:sold.offerRevision,paidRevisionId:sold.paidRevisionId},
+      policy:LOCAL_CALENDAR_GRACE_POLICY,nowMs:observedAtMs});
+    if(view.state==='unavailable'||view.guestAccessEndsAtMs!==live.guestAccessEndsAt||view.guestAccessible!==visible)
+      throw new PublicationError('calendar-guest-grace-receipt-unverified');
+    hostingGuestAccess={contract:'hosting-guest-access/v1',paidTermEndsAtMs:view.paidEndsAtMs,guestAccessEndsAtMs:view.guestAccessEndsAtMs,
+      graceDays:view.graceDays,phase:view.state,observedAtMs};
+  }
   // Known same-generation recovery failure is not an ordinary lost receipt.
   // Report the owner status as unconfirmed rather than certifying a permanent
   // link/QR from metadata alone. The independent guest object is not changed.
@@ -555,6 +661,7 @@ export async function getPublicationStatus(env, { ownerId, invitationId }) {
     publicId: visible ? invitation.public_id : null,
     publicPath: visible ? `/i/${invitation.public_id}/` : null,
     ...(live?.expiresAt ? {hostingExpiresAt:live.expiresAt} : {}),
+    ...(hostingGuestAccess?{hostingGuestAccess}:{}),
     liveGeneration: live?.generation ?? 0,
     pending: replaceable ? { ...pending, replaceable: true } : pending,
   };
@@ -703,46 +810,52 @@ async function readLocalCalendarFirstClaim(env,row,leaseId,selected=null){
 }
 const localCalendarTargetKeys=['publicId','generation','kind','revisionId','months','calendar','sha256','bodySha256'];
 const localCalendarSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-function localCalendarShape(v,selected){
-  return v&&Object.keys(v).sort().join(',')===[...localCalendarTargetKeys].sort().join(',')&&
-    v.publicId===selected.public_id&&v.generation===1&&v.kind==='calendar-first-live-v1'&&
+function localCalendarShape(v,selected,env){
+  const grace=v?.kind===GRACE_FIRST_KIND;
+  const keys=[...localCalendarTargetKeys,...(grace?['graceDays','policyRevision']:[])];
+  return v&&Object.keys(v).sort().join(',')===keys.sort().join(',')&&
+    v.publicId===selected.public_id&&v.generation===1&&v.kind===(grace?GRACE_FIRST_KIND:'calendar-first-live-v1')&&
+    (!grace||(localCalendarGraceEnabled(env)&&v.graceDays===15&&v.policyRevision===GRACE_POLICY))&&
     v.revisionId===selected.revision_id&&v.months===12&&v.calendar==='Asia/Kolkata'&&
     /^[a-f0-9]{64}$/.test(v.sha256||'')&&/^[a-f0-9]{64}$/.test(v.bodySha256||'');
 }
 async function localCalendarReadRegistration(env,invitationId){
   return operation(env,'SELECT * FROM calendar_first_live_rehearsal WHERE invitation_id=?',invitationId).first();
 }
-function localCalendarValidateRegistration(reg,selected,sold){
+function localCalendarValidateRegistration(reg,selected,sold,env){
   try{
     if(!reg||reg.invitation_id!==selected.invitation_id||reg.order_id!==selected.order_id||
       reg.public_id!==selected.public_id||!localCalendarSame(JSON.parse(reg.sold_json),sold)||
       (reg.activation_json===null)!==(reg.receipt_json===null))throw Error();
     const target=JSON.parse(reg.target_json);
-    if(!localCalendarShape(target,selected))throw Error();
+    if(!localCalendarShape(target,selected,env))throw Error();
     return target;
   }catch{throw new PublicationError('calendar-first-target-unverified');}
 }
-async function localCalendarRenderedArtifact(selected,target,render){
+async function localCalendarRenderedArtifact(selected,target,render,grace=false){
   // Existing renderer receives the ordinary immutable job target and paid revision.
   const rendered=await render(target);
   const body=rendered?.match(/^\s*<!doctype html>\s*(<html\b[\s\S]*<\/html>)\s*$/i)?.[1];
   if(!body)throw new PublicationError('invalid-rendered-document');
-  const html=calendarFirstPrefix(selected.public_id,selected.revision_id)+body;
+  const html=calendarFirstPrefix(selected.public_id,selected.revision_id,grace)+body;
   if(encoder.encode(html).byteLength>MAX_HTML_BYTES)throw new PublicationError('html-too-large');
-  const first={publicId:selected.public_id,generation:1,kind:'calendar-first-live-v1',
-    revisionId:selected.revision_id,months:12,calendar:'Asia/Kolkata',sha256:await hash(html),bodySha256:await hash(body)};
+  const first={publicId:selected.public_id,generation:1,kind:grace?GRACE_FIRST_KIND:'calendar-first-live-v1',
+    revisionId:selected.revision_id,months:12,calendar:'Asia/Kolkata',sha256:await hash(html),bodySha256:await hash(body),
+    ...(grace?{graceDays:15,policyRevision:GRACE_POLICY}:{})};
   return {html,first};
 }
 function localCalendarFirstWriteOptions(first){
   return {onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:'text/html; charset=utf-8'},
-    customMetadata:{publicId:first.publicId,generation:'1',kind:'calendar-first-live-v1',revisionId:first.revisionId,
-      months:'12',calendar:'Asia/Kolkata',sha256:first.sha256}};
+    customMetadata:{publicId:first.publicId,generation:'1',kind:first.kind,revisionId:first.revisionId,
+      months:'12',calendar:'Asia/Kolkata',sha256:first.sha256,
+      ...(first.kind===GRACE_FIRST_KIND?{graceDays:'15',policyRevision:GRACE_POLICY}:{})}};
 }
 async function localCalendarAssertArtifact(value,first){
-  if(!value?.calendarFirst||value.publicId!==first.publicId||value.generation!==1||
+  const grace=first.kind===GRACE_FIRST_KIND;
+  if(!value?.calendarFirst||((value.guestAccessEndsAt!==undefined)!==grace)||value.publicId!==first.publicId||value.generation!==1||
     value.revisionId!==first.revisionId||value.sha256!==first.sha256||
-    !value.html.startsWith(calendarFirstPrefix(first.publicId,first.revisionId))||
-    await hash(value.html.slice(calendarFirstPrefix(first.publicId,first.revisionId).length))!==first.bodySha256)
+    !value.html.startsWith(calendarFirstPrefix(first.publicId,first.revisionId,grace))||
+    await hash(value.html.slice(calendarFirstPrefix(first.publicId,first.revisionId,grace).length))!==first.bodySha256)
     throw new PublicationError('calendar-first-artifact-conflict');
 }
 
@@ -762,9 +875,9 @@ async function runLocalCalendarFirst(env,row,leaseId,target,render){
   let registration=await localCalendarReadRegistration(env,row.invitation_id);
   let rendered=null;
   if(!registration){
-    if(await readObject(bucket,key,target.publicId,true)||await readObject(bucket,archiveKey,target.publicId,true))
+    if(await readObject(bucket,key,target.publicId,calendarReadMode(env,true))||await readObject(bucket,archiveKey,target.publicId,calendarReadMode(env,true)))
       throw new PublicationError('calendar-first-untracked-artifact');
-    rendered=await localCalendarRenderedArtifact(selected,target,render);
+    rendered=await localCalendarRenderedArtifact(selected,target,render,localCalendarGraceEnabled(env));
     // Register immutable target only while exact original paid scope remains
     // valid at DB execution. Do not interpret a returned write as a receipt.
     const scope=localCalendarClaimScope(row,leaseId,selected);
@@ -775,22 +888,23 @@ async function runLocalCalendarFirst(env,row,leaseId,target,render){
       ON CONFLICT DO NOTHING`,JSON.stringify(sold),JSON.stringify(rendered.first),...scope.args).run();
     registration=await localCalendarReadRegistration(env,row.invitation_id);
   }
-  const first=localCalendarValidateRegistration(registration,selected,sold);
+  const first=localCalendarValidateRegistration(registration,selected,sold,env);
+  const grace=first.kind===GRACE_FIRST_KIND;
   if(rendered&&!localCalendarSame(rendered.first,first))throw new PublicationError('calendar-first-target-unverified');
-  let archive=await readObject(bucket,archiveKey,target.publicId,true);
+  let archive=await readObject(bucket,archiveKey,target.publicId,calendarReadMode(env,true));
   if(!archive){
     // A previously written live object with missing history is not a safe
     // source for reconstructing authorization or a missing frozen archive.
-    if(registration.activation_json!==null||await readObject(bucket,key,target.publicId,true))
+    if(registration.activation_json!==null||await readObject(bucket,key,target.publicId,calendarReadMode(env,true)))
       throw new PublicationError('recovery-history-missing');
-    rendered=rendered??await localCalendarRenderedArtifact(selected,target,render);
+    rendered=rendered??await localCalendarRenderedArtifact(selected,target,render,grace);
     if(!localCalendarSame(rendered.first,first))throw new PublicationError('calendar-first-target-unverified');
     await readLocalCalendarFirstClaim(env,row,leaseId,selected);
     await bucket.put(archiveKey,rendered.html,localCalendarFirstWriteOptions(first));
-    archive=await readObject(bucket,archiveKey,target.publicId,true);
+    archive=await readObject(bucket,archiveKey,target.publicId,calendarReadMode(env,true));
   }
   await localCalendarAssertArtifact(archive,first);
-  let current=await readObject(bucket,key,target.publicId,true);
+  let current=await readObject(bucket,key,target.publicId,calendarReadMode(env,true));
   if(!current){
     if(registration.activation_json!==null)throw new PublicationError('calendar-first-recorded-live-missing');
     const latest=await localCalendarReadRegistration(env,row.invitation_id);
@@ -799,21 +913,22 @@ async function runLocalCalendarFirst(env,row,leaseId,target,render){
     // Recheck exact current paid pin/owner/lease LAST, then conditional create.
     await readLocalCalendarFirstClaim(env,row,leaseId,selected);
     await bucket.put(key,archive.html,localCalendarFirstWriteOptions(first));
-    current=await readObject(bucket,key,target.publicId,true);
+    current=await readObject(bucket,key,target.publicId,calendarReadMode(env,true));
   }
   // A lost first PUT ACK is recovered on next invocation by reading exact
   // live and immutable archive. Never use archive.uploaded or re-render live.
   await localCalendarAssertArtifact(current,first);
   const raw={publicId:first.publicId,generation:1,revisionId:first.revisionId,kind:first.kind,
     months:12,calendar:'Asia/Kolkata',sha256:first.sha256,bodySha256:first.bodySha256,
-    uploaded:current.uploaded,version:current.version,etag:current.etag};
+    uploaded:current.uploaded,version:current.version,etag:current.etag,
+    ...(grace?{graceDays:15,policyRevision:GRACE_POLICY}:{})};
   const firstSuccessReceipt={contract:FIRST_HOSTING_SUCCESS_CONTRACT,invitationId:sold.invitationId,
     orderId:sold.orderId,offerRevision:sold.offerRevision,paidRevisionId:sold.paidRevisionId,
     publishedRevisionId:first.revisionId,receiptRef:'r2receipt:'+await hash(JSON.stringify(raw)),
     publicationGeneration:1,kind:'live',firstSuccessfulPublication:true,
     firstSucceededAtMs:raw.uploaded,artifactSha256:raw.sha256};
   const prior=await localCalendarReadRegistration(env,row.invitation_id);
-  const priorTarget=localCalendarValidateRegistration(prior,selected,sold);
+  const priorTarget=localCalendarValidateRegistration(prior,selected,sold,env);
   if(!localCalendarSame(priorTarget,first))throw new PublicationError('calendar-first-target-unverified');
   let activation;
   try{
@@ -887,24 +1002,37 @@ async function processJob(env, row, leaseId, render) {
     await holdLocalCalendarCandidate(env, row, leaseId);
   }
   const bridge = row.request_key?.startsWith('calendar-fixed-bridge:') === true;
-  let bridgeReceipt = null;
+  let bridgeReceipt = null, graceReceipt = null;
   if(bridge){
     bridgeReceipt = await readLocalCalendarBridgeReceipt(env,row.invitation_id);
     if(!localBridgeJobMatches(row,bridgeReceipt)||target.publicId!==bridgeReceipt.raw.publicId)
       throw new PublicationError('calendar-fixed-bridge-job-unverified');
   }
+  if(row.kind==='live'&&row.expires_at!==null&&localCalendarGraceEnabled(env)){
+    // Scope only new exact grace registrations; legacy and ordinary jobs keep
+    // the old artifact format. A malformed grace registration fails closed.
+    const reg=await localCalendarReadRegistration(env,row.invitation_id);
+    if(reg&&JSON.parse(reg.target_json).kind===GRACE_FIRST_KIND){
+      graceReceipt=bridgeReceipt??await readLocalCalendarBridgeReceipt(env,row.invitation_id);
+      if(graceReceipt.raw.publicId!==target.publicId||graceReceipt.activation.expiresAtMs!==target.expiresAt||
+         graceReceipt.guestAccessEndsAt===undefined||target.generation<2)
+        throw new PublicationError('calendar-guest-grace-receipt-unverified');
+      target.guestAccessEndsAt=graceReceipt.guestAccessEndsAt;
+    }
+  }
+  const readFixed=(bucket,key,publicId)=>readObject(bucket,key,publicId,calendarReadMode(env,false));
   // Correctly complete a prior successful R2 write even when the previous D1
   // transaction failed (or a provider response was lost).
   const calendarWithdrawal = row.kind === 'tombstone' && localCalendarWithdrawalEnabled(env);
   const readCurrent = bridge ? async (bucket,key,publicId) => {
-    const current=await validateCalendarBridgeCurrent(await readObject(bucket,key,publicId,true),bridgeReceipt);
+    const current=await validateCalendarBridgeCurrent(await readObject(bucket,key,publicId,calendarReadMode(env,true)),bridgeReceipt);
     const observed=await operation(env,'SELECT public_id,generation,revision_id,kind,expires_at FROM publication_live WHERE invitation_id=?',row.invitation_id).first();
     if(observed&&(current.calendarFirst||observed.public_id!==current.publicId||observed.generation>current.generation||
       (observed.generation===current.generation&&(observed.revision_id!==current.revisionId||observed.kind!==current.kind||observed.expires_at!==current.expiresAt))))
       throw new PublicationError('calendar-fixed-bridge-observation-conflict');
     return current;
   } : calendarWithdrawal ? async (bucket, key, publicId) => {
-    const current = await readObject(bucket, key, publicId, true);
+    const current = await readObject(bucket, key, publicId, calendarReadMode(env,true));
     if (current?.calendarFirst) {
       const recorded = await operation(env,
         'SELECT public_id, generation, revision_id, kind, expires_at FROM publication_live WHERE invitation_id = ?',
@@ -913,7 +1041,19 @@ async function processJob(env, row, leaseId, render) {
       if (target.generation <= current.generation) throw new PublicationError('calendar-first-withdrawal-generation-invalid');
     }
     return current;
-  } : readObject;
+  } : graceReceipt ? async(bucket,key,publicId)=>{
+    const current=await readFixed(bucket,key,publicId);
+    if(current?.kind==='live'&&current.guestAccessEndsAt!==graceReceipt.guestAccessEndsAt)
+      throw new PublicationError('calendar-guest-grace-current-conflict');
+    return current;
+  } : row.kind==='live' ? async(bucket,key,publicId)=>{
+    const current=await readFixed(bucket,key,publicId);
+    // A pre-existing queued job or incomplete restore is not a grace policy
+    // source. Do not replace or observe a grace object as ordinary live when
+    // its immutable registration/receipt could not be established.
+    if(current?.guestAccessEndsAt!==undefined)throw new PublicationError('calendar-guest-grace-receipt-unverified');
+    return current;
+  } : readFixed;
   const before = await readCurrent(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
   if (before?.generation >= target.generation) {
     if (before.generation === target.generation) {
@@ -924,7 +1064,7 @@ async function processJob(env, row, leaseId, render) {
       // Do not render, recreate history or overwrite either existing object.
       let archived;
       try {
-        archived = await readObject(env.PUBLISHED_HTML, historyKey(target), target.publicId);
+        archived = await readFixed(env.PUBLISHED_HTML, historyKey(target), target.publicId);
       } catch (error) {
         // An unreadable archive is not evidence that the already-visible bytes
         // were the authorized frozen artifact. Distinguish integrity from I/O.
@@ -950,9 +1090,9 @@ async function processJob(env, row, leaseId, render) {
   if (eligibility !== 'ok') throw new PublicationError(eligibility);
   const bridgeRender = bridge ? () => {
     if(!before?.calendarFirst)throw new PublicationError('calendar-fixed-bridge-current-conflict');
-    return '<!doctype html>'+before.html.slice(calendarFirstPrefix(before.publicId,before.revisionId).length);
+    return '<!doctype html>'+before.html.slice(calendarFirstPrefix(before.publicId,before.revisionId,bridgeReceipt.guestAccessEndsAt!==undefined).length);
   } : render;
-  const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, bridgeRender);
+  const artifact = await prepareArtifact(env.PUBLISHED_HTML, target, bridgeRender,readFixed);
   if(bridge&&await hash(artifact.html.slice(`<!doctype html>\n${marker(target)}`.length))!==bridgeReceipt.raw.bodySha256)
     throw new PublicationError('calendar-fixed-bridge-archive-conflict');
   const outcome = await promoteArtifactWithReader(env.PUBLISHED_HTML, artifact, async () => {
@@ -970,6 +1110,15 @@ async function processJob(env, row, leaseId, render) {
       } catch {
         throw new PublicationError('calendar-fixed-bridge-scope-changed');
       }
+    }
+    if(graceReceipt&&!bridge){
+      try{
+        const fresh=await readLocalCalendarBridgeReceipt(env,row.invitation_id);
+        if(fresh.guestAccessEndsAt!==target.guestAccessEndsAt||fresh.activation.expiresAtMs!==target.expiresAt||
+          fresh.stored.owner_id!==graceReceipt.stored.owner_id||
+          ['sold_json','target_json','activation_json','receipt_json'].some(k=>fresh.stored[k]!==graceReceipt.stored[k]))
+          throw Error();
+      }catch{throw new PublicationError('calendar-guest-grace-receipt-unverified');}
     }
     return true;
   }, readCurrent);
