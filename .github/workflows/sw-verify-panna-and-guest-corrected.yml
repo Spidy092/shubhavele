@@ -14,13 +14,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 5
+          fetch-depth: 12
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = '6420221fee7a60a62f538838b17014e706acbd79'
+          test "$(git rev-parse HEAD^)" = '0985ed9d75166d58e0ed6a0a1369e0dd5cdc733d'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-panna-and-guest-corrected.yml'
           test "$(git diff --name-only '64d5e2eaa6c891c254e8cf68c73159971f55ca33' HEAD -- src public workers package.json package-lock.json astro.config.mjs)" = $'src/lib/public-invitation-sample-preview.mjs\nworkers/delivery/index.mjs'
           test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
