@@ -1,10 +1,12 @@
 import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
 import { createDesignCopyController } from './design-copy.js';
+import { createCustomerTemplateSwitchController, normalizeCustomerTemplateSwitchMarker } from './customer-template-switch.js';
 import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
 import { customerPaymentPresentation } from './customer-payment-presentation.js';
-let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null;
+let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null,designSwitchUI=null;
+let designSwitchLock=null,customerMutationRequests=0,customerBusyJobs=0;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
@@ -107,7 +109,16 @@ class ApiError extends Error {
     this.data = data || {};
   }
 }
-async function api(path, { method = 'GET', json, body, headers = {} } = {}) {
+async function api(path, { method = 'GET', json, body, headers = {}, designSwitchToken = null } = {}) {
+  const mutation=!['GET','HEAD'].includes(String(method).toUpperCase()),lock=designSwitchLock;
+  // Only the exact token from the locked local controller may dispatch its
+  // same-invitation switch/restore. Ordinary reads and sign-out remain free.
+  if(mutation&&lock&&!(method==='POST'&&path==='/api/auth/sign-out')&&
+    !(designSwitchToken===lock.token&&method==='POST'&&json?.expectedOwnerId===lock.context.ownerId&&
+      [invitePath(lock.context.invitationId)+'/design-switch',invitePath(lock.context.invitationId)+'/design-switch/restore'].includes(path)))
+    throw new ApiError(409,{error:'design_switch_in_progress'});
+  if(mutation)customerMutationRequests++;
+  try{
   const options = { method, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', ...headers }, redirect: 'error' };
   if (json !== undefined) {
     options.body = JSON.stringify(json);
@@ -121,6 +132,7 @@ async function api(path, { method = 'GET', json, body, headers = {} } = {}) {
   if (!res.ok) throw new ApiError(res.status, data);
   if (data == null && res.status !== 204 && path !== '/api/auth/get-session') throw new ApiError(502, {});
   return data;
+  }finally{if(mutation)customerMutationRequests--;}
 }
 function safeLocalUrl(value) {
   try {
@@ -206,10 +218,14 @@ function setDraftSaveFailure(message = '') {
 }
 function busy(target, job, { clearGlobalNotices = true } = {}) {
   if (target?.disabled) return;
+  if(designSwitchLock&&target?.closest?.('#workspace')&&!target.closest('#design-switch-panel'))return;
   if (target) target.disabled = true;
   if (clearGlobalNotices) clearNotices();
+  customerBusyJobs++;
   return Promise.resolve().then(job).catch((error) => tell('error', publicError(error))).finally(() => {
+    customerBusyJobs--;
     if (target?.isConnected) target.disabled = false;
+    designSwitchUI?.render();
   });
 }
 
@@ -744,6 +760,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // while checking the current cookie. A same-account return keeps unsaved input
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
+  releaseDesignSwitchLock(designSwitchLock);designSwitchUI?.dispose();
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
   clearPublicationExpiry();
@@ -770,7 +787,7 @@ function maskCustomerScope() {
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
   clearSuggestionStatus();
   renderOrdinaryPublicOffer();renderLocalOfferReview();
-  designCopyUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();planningUI?.render();registrationUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
   if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
@@ -778,7 +795,7 @@ function unmaskCustomerScope(restoreFocus=true) {
   }
   show($('customer-scope-check'),false);
   renderOrdinaryPublicOffer();renderLocalOfferReview();
-  designCopyUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();planningUI?.render();registrationUI?.render();
   renderGuestbookOwner();rsvpAggregateUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
@@ -1396,6 +1413,7 @@ function renderInvites() {
   renderInviteOpenState();
 }
 async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
+  if(designSwitchLock)return;
   const owner=verifiedOwner(),request=++inviteOpenRequest;
   if(!owner)return;
   if(!reload&&state.inv?.id===id){
@@ -1597,7 +1615,10 @@ async function readOrdinaryDashboardInvitation(id,owner){
     throw error;
   }finally{clearTimeout(deadline);}
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false}={}){
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null}={}){
+  const switchLock=designSwitchLock;
+  if(switchLock&&(!designSwitchReceipt||designSwitchReceipt.token!==switchLock.token||designSwitchReceipt.result?.invitationId!==id||!force||!reload||focusEditor||state.inv!==switchLock.context.inv))return false;
+  if(designSwitchReceipt&&!switchLock)return false;
   if(state.uploading){tell('status','Wait for the image upload to finish.');return false;}
   if(!force&&!reload&&state.inv?.id===id&&!order)return true;
   if(!formalGuard({write:false}))return false;
@@ -1608,7 +1629,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   rsvpAggregateUI?.clear();
   renderLocalOfferReview();
   clearSuggestionStatus();
-  designCopyUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();planningUI?.render();registrationUI?.render();
   const initialFocus=document.activeElement;let moved=false;
   const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
   document.addEventListener('focusin',watchFocus);
@@ -1623,11 +1644,13 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
     if(item?.id!==id||!Number.isInteger(Number(item.version))||!item.draft)throw new ApiError(502,{});
+    if(designSwitchReceipt&&(!designSwitchLock||designSwitchLock!==switchLock||scopeMask||document.hidden||scopeEpoch!==switchLock.context.epoch||state.inv!==switchLock.context.inv||state.dirty||state.flight||state.saveConflict||state.uploading||
+      Number(item.version)!==designSwitchReceipt.result.version||item.draft.templateId!==designSwitchReceipt.result.templateId))return false;
     // Reload is also a selection: a delayed read of this same draft cannot
     // replace a newer version acknowledged while the read was in flight.
     if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
-    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,ordinaryCapability:item.ordinaryCapability??null,ordinaryCapabilityOwner:owner,ordinaryCapabilitySelection:pick,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
+    state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,ordinaryCapability:item.ordinaryCapability??null,ordinaryCapabilityOwner:owner,ordinaryCapabilitySelection:pick,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,designSwitch:normalizeCustomerTemplateSwitchMarker(item.designSwitch),designSwitchOwner:owner,designSwitchSelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
     rememberOwnerTiming(state.inv,item.draft);
     captureSuggestionStatus(state.inv,item.suggestionStatus,owner,pick,suggestionEpoch,suggestionRevision);
     publishingReturn=null;
@@ -1656,6 +1679,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   }finally{document.removeEventListener('focusin',watchFocus);}
 }
 async function createInvite(event) {
+  if(designSwitchLock){event.preventDefault();return;}
   event.preventDefault();
   const owner=verifiedOwner();if(!owner||createInFlight||catalogueStatus!=='ready'||!createIntentAvailable)return;
   const sameOwner=()=>verifiedOwner()===owner;
@@ -1756,7 +1780,7 @@ function renderEditor({ focus = false } = {}) {
   renderSuggestionStatus();
   renderGuestbookOwner();rsvpAggregateUI?.render();
   renderOwnerCeremonies();
-  if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
+  if (!inv) { disposeFormal(); designCopyUI?.render(); designSwitchUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
   // Only ordinary drafts get the auxiliary wording proof.
   $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
   renderEditorCategoryLabels(inv);
@@ -1777,7 +1801,7 @@ function renderEditor({ focus = false } = {}) {
   renderSaveConflict();
   renderRetainedConflictText();
   renderFormalAvailability();
-  designCopyUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();planningUI?.render();registrationUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) {
     $('editor-title').focus({ preventScroll: true });
@@ -1785,6 +1809,7 @@ function renderEditor({ focus = false } = {}) {
   }
 }
 function touch() {
+  if(designSwitchLock)return;
   if (!state.inv || (formalCandidate()&&!formalAvailable())) return;
   if(formalCandidate()) { formalReviewSeq++; state.inv.formalReview=null; }
   if (state.correctionReview) {
@@ -1793,7 +1818,7 @@ function touch() {
   }
   state.dirty = true;
   clearSuggestionStatus();
-  designCopyUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();
   if(formalCandidate())renderFormalReview();
   if (boundSaveConflict()) renderSaveConflict();
   setSave(state.saveConflict ? 'Resolve conflict' : 'Unsaved changes');
@@ -1840,6 +1865,7 @@ function ordinarySaveReceiptMatches(draft,sent) {
 }
 async function flushDraft() {
   clearTimeout(state.timer);
+  if(designSwitchLock)return !state.dirty&&!state.flight&&!state.saveConflict;
   if (!state.inv) return true;
   if (!formalGuard({write:state.dirty})) return false;
   if (state.saveConflict) return false;
@@ -1953,7 +1979,7 @@ async function flushDraft() {
       renderLocalOfferReview();
       if (retry) retry.disabled = false;
       if(state.inv===inv&&formalCandidate(inv)) { renderFormalReview(); void refreshFormalReview(); }
-      if(state.inv===inv)designCopyUI?.render();
+      if(state.inv===inv){designCopyUI?.render();designSwitchUI?.render();}
     }
   }
 }
@@ -2046,6 +2072,7 @@ function ownerMapReady({ focus = false } = {}) {
   return valid;
 }
 function formChange(event) {
+  if(designSwitchLock)return;
   const input = event.target;
   if (!state.inv || !formFields.includes(input.name) || formalCandidate()&&!formalAvailable()) return;
   const next = input.value;
@@ -2226,6 +2253,7 @@ async function resolveConflict(action, initiatingControl = null) {
     inv.formalManifest=remote.formalManifest??null; inv.formalOwnerId=verifiedOwner(); inv.formalReview=null; formalReviewSeq++;
     inv.ordinaryCapability=remote.ordinaryCapability??null;inv.ordinaryCapabilityOwner=verifiedOwner();inv.ordinaryCapabilitySelection=state.choosing;
     inv.designCopy=remote.designCopy??null;inv.designCopyOwner=verifiedOwner();inv.designCopySelection=state.choosing;
+    inv.designSwitch=normalizeCustomerTemplateSwitchMarker(remote.designSwitch);inv.designSwitchOwner=verifiedOwner();inv.designSwitchSelection=state.choosing;
     inv.planning=remote.planning??null;inv.planningOwner=verifiedOwner();inv.planningSelection=state.choosing;
     inv.registrationDraft=remote.registrationDraft??null;inv.registrationOwner=verifiedOwner();inv.registrationSelection=state.choosing;
     inv.draft = cloneDraft(remote.draft);
@@ -2347,6 +2375,7 @@ function renderOwnerCeremonies(focusId) {
   if(focusId!==undefined)([...list.children].find(li=>li.dataset.ceremony===focusId)?.querySelector('[data-field="title"]')||add).focus();
 }
 function ownerCeremonyChange(event) {
+  if(designSwitchLock)return;
   if(formalCandidate()&&!formalAvailable())return;
   const input=event.target, row=input.closest('[data-ceremony]'), field=input.dataset.field;
   const entry=ownerCeremonies()?.find(c=>c.id===row?.dataset.ceremony);
@@ -2373,6 +2402,7 @@ function ownerCeremonyStructureReady() {
   ownerCeremonyReady({focus:true});setSave('Not saved');return false;
 }
 function ownerCeremonyAction(event) {
+  if(designSwitchLock)return;
   const button=event.target.closest('button[data-ceremony-action]'), items=ownerCeremonies();
   if(!button||button.disabled||!items||!formalGuard()||!ownerCeremonyStructureReady())return;
   const id=button.closest('[data-ceremony]')?.dataset.ceremony, index=items.findIndex(x=>x.id===id);
@@ -2398,6 +2428,7 @@ function ownerCeremonyAction(event) {
   touch();renderOwnerCeremonies(focus);refreshFormalControls();
 }
 function addOwnerCeremony() {
+  if(designSwitchLock)return;
   const items=ownerCeremonies(), limit=mountedNaaduCapability()?.ceremonyLimit??Number($('owner-ceremony-panel').dataset.limit);
   if(!formalGuard()||!items||!Number.isSafeInteger(limit)||limit<1||items.length>=limit||!ownerCeremonyStructureReady())return;
   const id=uid();items.push({id,enabled:true,title:'',date:'',time:'',timeZone:'',venue:''});
@@ -2460,6 +2491,7 @@ function renderSectionUndo() {
   show($('section-undo'), Boolean(entry));
 }
 function undoSectionDeletion() {
+  if(designSwitchLock)return;
   const entry = currentSectionUndo();
   if (!entry || !formalGuard()) return;
   if (state.uploading) { tell('status', 'Wait for the image upload to finish.'); return; }
@@ -2656,6 +2688,7 @@ function renderSections({ resetUndo = false } = {}) {
   renderImageUploadControls();
 }
 function sectionChange(event) {
+  if(designSwitchLock)return;
   const target = event.target;
   const id = target.closest('[data-section]')?.dataset.section;
   const sec = sectionFinder(id);
@@ -2701,6 +2734,7 @@ function duplicateDraftSection(sections, index) {
   if (status) status.textContent = 'Section duplicated at position ' + (index + 2) + '. The copy is hidden.';
 }
 function changeSections(action, id, index) {
+  if(designSwitchLock)return;
   const sections = state.inv?.draft.sections;
   if (!sections || !formalGuard()) return;
   const i = sections.findIndex((s) => s.id === id);
@@ -2749,6 +2783,7 @@ function changeSections(action, id, index) {
   (card?.querySelector('[data-field="title"]') || $('add-section').elements.namedItem('type')).focus();
 }
 function addSection(event) {
+  if(designSwitchLock){event.preventDefault();return;}
   event.preventDefault();
   if (!state.inv || !formalGuard()) return;
   const type = plain(getForm(event.currentTarget).type);
@@ -2762,6 +2797,7 @@ function addSection(event) {
   $('section-list').lastElementChild?.querySelector('[data-field="title"]')?.focus();
 }
 async function uploadFile(file, sectionId = '') {
+  if(designSwitchLock)return;
   const inv = state.inv;
   if (!inv || state.uploading || !formalGuard()) return;
   const section = sectionFinder(sectionId);
@@ -2782,7 +2818,7 @@ async function uploadFile(file, sectionId = '') {
   }
   state.uploading++;renderLocalOfferReview();
   clearSuggestionStatus();
-  designCopyUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
     const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
@@ -2964,6 +3000,7 @@ async function refreshPreviews(reportError = true) {
   }
 }
 async function withdrawPreview(trigger) {
+  if(designSwitchLock)return;
   if(formalCandidate())return;
   const inv = state.inv, user = state.user, id = trigger.dataset.id;
   if (!inv || user?.emailVerified !== true || !state.features.catalogueConfirmed || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !previewGrantId(id)) return;
@@ -3005,6 +3042,7 @@ async function withdrawPreview(trigger) {
   repaint();
 }
 async function sharePreview(event) {
+  if(designSwitchLock){event.preventDefault();return;}
   if(formalCandidate()){event.preventDefault();return;}
   event.preventDefault();
   const form = event.currentTarget;
@@ -3336,7 +3374,7 @@ function renderPublication() {
     list.append(item);
   }
   showPaymentState(matches ? state.order : null);
-  renderPublicationCorrection();
+  renderPublicationCorrection();designSwitchUI?.render();
 }
 // Readback results are ordered by initiation, not network completion. An
 // accepted status or an explicit uncertainty hold supersedes outstanding reads.
@@ -3439,6 +3477,7 @@ function setCheckoutPhoneError(message = '') {
   show(notice, Boolean(message));
 }
 async function checkout(event) {
+  if(designSwitchLock){event.preventDefault();return;}
   if(formalCandidate()){event.preventDefault();return;}
   event.preventDefault();
   const form = event.currentTarget;
@@ -3697,6 +3736,7 @@ async function refreshOrder(reconcile = false) {
   else await refreshPublication();
 }
 async function publishInvitation(correction) {
+  if(designSwitchLock)return;
   if(formalCandidate() || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly)return;
   const inv = state.inv;
   if (!inv || state.publicationUncertain || blockElapsedModernPublish()) return;
@@ -3833,6 +3873,7 @@ function privatePreviewSaveFailure() {
 // link entry fences busy cleanup when that same DOM control is reused.
 const privatePreviewWaits = new WeakMap();
 async function openPrivatePreview(event) {
+  if(designSwitchLock){event.preventDefault();return;}
   if(!formalGuard()){event.preventDefault();return;}
   const link = event.currentTarget;
   if(formalCandidate()&&(link.id!=='private-preview'||link.getAttribute('href')!=='/preview/'+encodeURIComponent(state.inv.id)+'/')){event.preventDefault();return;}
@@ -4179,6 +4220,64 @@ designCopyUI=createDesignCopyController({
   },
   api,openInvitation:id=>openDashboardInvitation(id)
 });
+
+// Explicit local Customer same-draft design review. Only exact native
+// selected-detail capability can show it; local flags alone grant nothing.
+function readDesignSwitchContext(){
+  const inv=state.inv,owner=verifiedOwner();
+  if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||
+    inv.designSwitchOwner!==owner||inv.designSwitchSelection!==state.choosing||state.features.teamTestCheckoutOnly||knownTeamContext)return null;
+  return {inv,ownerId:owner,invitationId:inv.id,sourceVersion:inv.version,marker:inv.designSwitch,epoch:scopeEpoch,selection:state.choosing,ready:true,
+    blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||createInFlight||authInFlight||customerMutationRequests||customerBusyJobs||
+      catalogueStatus!=='ready'||!state.features.catalogueConfirmed||!state.orderChecked||state.order||
+      state.publicationUncertain||state.publication?.state!=='not-published'||state.publication?.pending!==null||state.publication?.entitled||safeLocalUrl(state.publication?.url)||
+      state.previews.length>0||state.correctionReview||state.returnedPaymentPhase||state.paymentCheckNeedsRetry||privatePreviewWaits.has(inv)||planningUI?.hasPending()||registrationUI?.hasPending())};
+}
+function sameDesignSwitchHost(c,n){
+  return Boolean(c&&n&&c.inv===n.inv&&c.invitationId===n.invitationId&&c.sourceVersion===n.sourceVersion&&c.ownerId===n.ownerId&&c.epoch===n.epoch&&c.selection===n.selection&&n.ready&&!n.blocked);
+}
+function releaseDesignSwitchLock(lock){
+  if(!lock||designSwitchLock!==lock)return;
+  designSwitchLock=null;
+  // Only these sibling containers were set inert by this exact lock. Leave
+  // scopeMask's independent workspace/account ancestor protection intact.
+  for(const node of lock.parts)if(node.isConnected)node.inert=false;
+}
+function beginDesignSwitchWrite(c){
+  if(designSwitchLock||!sameDesignSwitchHost(c,readDesignSwitchContext()))return null;
+  if((planningUI&&!planningUI.guardNavigation())||(registrationUI&&!registrationUI.guardNavigation()))return null;
+  const panel=$('design-switch-panel'),workspace=$('workspace');
+  if(!panel||!workspace?.contains(panel)||workspace.inert)return null;
+  const parts=[];
+  for(let node=panel;node!==workspace;node=node.parentElement){
+    for(const sibling of node.parentElement.children)if(sibling!==node&&!sibling.inert){sibling.inert=true;parts.push(sibling);}
+  }
+  const lock={token:Symbol('local design switch'),context:c,parts};
+  designSwitchLock=lock;
+  return ()=>releaseDesignSwitchLock(lock);
+}
+function designSwitchApi(path,options={}){
+  const mutation=!['GET','HEAD'].includes(String(options.method||'GET').toUpperCase());
+  if(!mutation)return api(path,options);
+  const lock=designSwitchLock;
+  if(!lock||options.json?.expectedOwnerId!==lock.context.ownerId)throw new ApiError(409,{error:'design_switch_in_progress'});
+  return api(path,{...options,designSwitchToken:lock.token});
+}
+async function reloadDesignSwitchReceipt(c,result){
+  const lock=designSwitchLock;
+  if(!lock||lock.context!==c||!sameDesignSwitchHost(c,readDesignSwitchContext())||result.invitationId!==c.invitationId)return false;
+  const confirmed=await selectInvitation(c.invitationId,{force:true,reload:true,focusEditor:false,designSwitchReceipt:{token:lock.token,result}});
+  return Boolean(confirmed&&designSwitchLock===lock&&verifiedOwner()===c.ownerId&&scopeEpoch===c.epoch&&!scopeMask&&!document.hidden&&
+    state.inv?.id===c.invitationId&&state.inv.version===result.version&&state.inv.draft.templateId===result.templateId&&!state.dirty&&!state.flight&&!state.saveConflict);
+}
+designSwitchUI=createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
+// Inert containers prevent real interaction; capture also stops artificially
+// dispatched events in the locked workspace before any ordinary handler.
+for(const type of ['click','auxclick','contextmenu','submit','input','change','keydown','keyup'])document.addEventListener(type,event=>{
+ if(designSwitchLock&&event.target instanceof Element&&event.target.closest('#workspace')&&!event.target.closest('#design-switch-panel')){
+  if(event.cancelable)event.preventDefault();event.stopImmediatePropagation();
+ }
+},true);
 
 planningUI=customerPlanningModule.createCustomerPlanningController({
   readContext:()=>{

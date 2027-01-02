@@ -23,6 +23,11 @@ const localOfferReview=publicOfferOrdinary&&process.env.TEST_CUSTOMER_ATOMIC_OFF
  process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.CF_PAGES===undefined&&
  process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
  typeof offerOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(offerOrigin);
+const switchOrigin=process.env.APP_ORIGIN;
+const designSwitchLocal=publicBuild.target==='apex-primary'&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
+ process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.INVITATION_DESIGN_SWITCH_LOCAL==='true'&&
+ process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
+ typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 const guestbookOrigin=process.env.APP_ORIGIN;
@@ -46,6 +51,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
          No API or protected data prefetch; the existing module script still controls execution. -->
     <link rel="modulepreload" href="/app/formal-invitation-editor.js" />
     <link rel="modulepreload" href="/app/design-copy.js" />
+    {designSwitchLocal && <link rel="modulepreload" href="/app/customer-template-switch.js" />}
     <link rel="modulepreload" href="/app/customer-planning.js" />
     <link rel="modulepreload" href="/app/customer-registration-drafts.js" />
     <link rel="modulepreload" href="/app/customer-hosting-presentation.js" />
@@ -81,6 +87,10 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
     <script>import "../../studio/guest-naadu.js";</script>
     <script>import "../../studio/save-date-entry.mjs";</script>
     <script>import "../../studio/trial-applicant-entry.mjs";</script>
+    <style>
+      #design-switch-compare :global(.design-switch-comparison-frame){width:100%;min-width:0;height:min(65vh,35rem);border:1px solid var(--line);border-radius:.35rem;}
+      #design-switch-compare .studio-fields>div{min-width:0}
+    </style>
   </head>
   <body>
     <a class="skip" href="#studio-main">Skip to studio</a>
@@ -440,6 +450,32 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
             </div>
             <div class="studio-actions"><button id="design-copy-cancel" type="button" class="studio-button" hidden>Cancel review</button></div>
           </section>
+          {designSwitchLocal && <section class="studio-card" id="design-switch-panel" data-local-origin={switchOrigin} aria-labelledby="design-switch-heading" hidden>
+            <h2 id="design-switch-heading">Change this unpaid draft</h2>
+            <p class="studio-small">Review a compatible design before changing this invitation. Nothing is charged or published.</p>
+            <p id="design-switch-status" class="studio-small" role="status"></p>
+            <div class="studio-actions">
+              <button id="design-switch-review" class="studio-button" type="button" aria-describedby="design-switch-status">Review another design</button>
+              <button id="design-switch-retry" class="studio-button" type="button" hidden>Check the same change attempt</button>
+            </div>
+            <div id="design-switch-plan" hidden>
+              <h3 id="design-switch-plan-heading" tabindex="-1">Review the saved changes</h3>
+              <div id="design-switch-compare" hidden>
+                <p class="studio-small">Private text/layout comparison only. Photos and map links are omitted. The original saved content remains unchanged while reviewing.</p>
+                <div class="studio-fields">
+                  <div><h4>Saved original</h4><div id="design-switch-before"></div></div>
+                  <div><h4>Proposed design</h4><div id="design-switch-after"></div></div>
+                </div>
+              </div>
+              <h4>Carried into this design</h4>
+              <ul class="studio-link-list" id="design-switch-carry"></ul>
+              <h4>Retained in private switch history</h4>
+              <ul class="studio-link-list" id="design-switch-history"></ul>
+              <p class="studio-small">History retains saved data and references, not a guarantee of deleted or expired media bytes. Restore is available only when the switched saved draft remains unchanged.</p>
+              <button type="button" id="design-switch-apply" class="studio-button studio-primary" disabled>Apply design to this draft</button>
+            </div>
+            <div class="studio-actions"><button type="button" id="design-switch-cancel" class="studio-button" hidden>Cancel review</button></div>
+          </section>}
           {guestbookOwnerLocal && <section id="customer-guestbook-owner" class="studio-card" data-local-origin={guestbookOrigin} aria-label="Guestbook moderation" hidden>
             <button id="customer-guestbook-open" type="button" class="studio-button" aria-controls="customer-guestbook-content" aria-expanded="false">Show guestbook</button>
             <p id="customer-guestbook-status" class="studio-small" role="status"></p>
