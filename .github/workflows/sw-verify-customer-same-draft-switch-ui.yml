@@ -1,0 +1,73 @@
+name: Verify native compiled Customer same-draft switch
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-same-draft-switch-ui-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'ff6fbd1b0190f7683530e7225f02ba8d6bd7530f'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-same-draft-switch-ui.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'public/app/studio.js')" = '97c44ccb5e6881427a0c07c56e412024872f1d8e'
+          test "$(git hash-object 'public/app/customer-template-switch.js')" = '28497b628cab6c90a03786f86e0315d1a7077a0b'
+          test "$(git hash-object 'public/app/design-copy.js')" = '64b51d391d4d20a1b8cb199bf196f78a4cda7128'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '5d10214b0e5c20a912833ac16eb041dbe7867889'
+          test "$(git hash-object 'workers/application/index.mjs')" = '62fe1a10dddacb29d1302baa9eba6de183e9a823'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/template-draft-copy.mjs')" = '851c097409fde4d300a58dce6d87f97f140f305a'
+          test "$(git hash-object 'workers/application/template-draft-switch.mjs')" = 'a16edd5db29d8d5e2bb4759f7c2c391422101ea1'
+          test "$(git hash-object 'workers/application/optional-migrations/template-draft-copy/0001.sql')" = '2c4ccf523db90172d8b66b84d6cf5842fa0cab70'
+          test "$(git hash-object 'workers/application/optional-migrations/formal-invitation-review/0001.sql')" = 'd6f32334bb80212b0976e7805add3a54a68582f1'
+          test "$(git hash-object 'workers/application/optional-migrations/razorpay-test/0001.sql')" = 'fb055467b4d8815c99686dace65a164626469806'
+          test "$(git hash-object 'tests/fixtures/template-draft-switch.local.sql')" = 'bfa65c573cc2df67ea7a35a50091ca427827851c'
+          test "$(git hash-object 'tests/customer-native-template-switch.browser.mjs')" = 'fa322cf26809155926181253afc3b945c04aaa10'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Normal compiled Customer workspace does not expose local switch
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run build
+          test -f dist/app/index.html
+          ! grep -q 'id="design-switch-panel"' dist/app/index.html
+      - name: Explicit local-only compiled workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+          INVITATION_DESIGN_SWITCH_LOCAL: 'true'
+        run: |
+          npm run build
+          grep -q 'id="design-switch-panel"' dist/app/index.html
+      - name: Actual native compiled Customer browser regression
+        run: node --test --test-concurrency=1 tests/customer-native-template-switch.browser.mjs
