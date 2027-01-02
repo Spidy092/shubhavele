@@ -9,7 +9,7 @@ export function freezeActivation(operation,iso,now=Date.now()){
 }
 export function gate(e,digest){
  if(e.GITHUB_REPOSITORY!=='Spidy092/shubhavele'||e.GITHUB_EVENT_NAME!=='workflow_dispatch'||e.GITHUB_REF!=='refs/heads/main'||e.GITHUB_REF_PROTECTED!=='true'||e.OXFORD_CD_ENABLED!=='true'||e.OXFORD_RELEASE_DIGEST!==digest)throw Error('Trusted protected main and exact review digest required')
- if(!['verify','stage','stage-forward-publisher'].includes(e.OXFORD_OPERATION))throw Error('Active Worker deployment/schedule mutation blocked: provider CAS not verified')
+ if(!['verify','stage','stage-forward-publisher','stage-static-readers'].includes(e.OXFORD_OPERATION))throw Error('Active Worker deployment/schedule mutation blocked: provider CAS not verified')
  if(e.OXFORD_OPERATION==='stage-forward-publisher')freezeActivation('forward',e.OXFORD_FORWARD_MINUTE)
  else if(e.OXFORD_FORWARD_MINUTE)throw Error('Forward minute only allowed for inactive forward publisher staging')
  const current=[e.OXFORD_APEX_VERSION,e.OXFORD_SUBDOMAIN_VERSION,e.OXFORD_PUBLISHER_VERSION]
@@ -35,13 +35,14 @@ export function versionId(result){
  if(!Array.isArray(v)||v.length!==1||v[0].percentage!==100||!uuid.test(v[0].version_id))throw Error('Unexpected active version distribution')
  return v[0].version_id
 }
-export function bindings(version,id,index,html,assets){
+export function bindings(version,id,index,html,assets,{staticReader=false}={}){
+ if(staticReader&&![0,1].includes(index))throw Error('Static reader index not approved')
  if(version?.id!==id||version.resources?.script_runtime?.compatibility_date!=='2025-10-01')throw Error('Version identity/runtime mismatch')
  if((version.resources.script_runtime.compatibility_flags||[]).length!==0)throw Error('Unexpected compatibility flags')
  const rows=version.resources?.bindings
- if(!Array.isArray(rows)||rows.length!==(index===2?3:2))throw Error('Unexpected version bindings')
+ if(!Array.isArray(rows)||rows.length!==(index===2||staticReader?3:2))throw Error('Unexpected version bindings')
  const expected=[{name:'PUBLISHED_HTML',type:'r2_bucket',bucket_name:html},{name:'ASSETS_R2',type:'r2_bucket',bucket_name:assets}]
- if(index===2)expected.push({name:'SOURCE',type:'assets'})
+ if(index===2||staticReader)expected.push({name:'SOURCE',type:'assets'})
  for(const want of expected)if(rows.filter(row=>Object.entries(want).every(([key,value])=>row[key]===value)).length!==1)throw Error('Unexpected binding configuration')
 }
 export function inventory(routes,domains,zone){
@@ -52,7 +53,7 @@ export function inventory(routes,domains,zone){
  if(relevantDomains.length!==1||relevantDomains[0].service!==workers[1]||relevantDomains[0].hostname!=='oxford-crescendo-2027.shubhavele.life'||relevantDomains[0].zone_id!==zone||relevantDomains[0].environment!=='production'||relevantDomains[0].enabled===false)throw Error('Unexpected Oxford custom domain inventory')
 }
 export async function stageCore({operation,current,provider,forwardMinute}){
- if(!['verify','stage','stage-forward-publisher'].includes(operation))throw Error('Active mutation blocked')
+ if(!['verify','stage','stage-forward-publisher','stage-static-readers'].includes(operation))throw Error('Active mutation blocked')
  const frozen=()=>freezeActivation('forward',forwardMinute)
  if(operation==='stage-forward-publisher')frozen()
  else if(forwardMinute)throw Error('Forward minute only allowed for inactive forward publisher staging')
@@ -66,13 +67,15 @@ export async function stageCore({operation,current,provider,forwardMinute}){
  }
  await prove();await provider.publicGate()
  if(operation==='verify')return []
- const staged=[]
- for(const i of operation==='stage-forward-publisher'?[2]:[0,1,2]){
+ const staged=[],staticReaders=operation==='stage-static-readers'
+ if(staticReaders&&(typeof provider.uploadStaticReader!=='function'||typeof provider.verifyStaticVersion!=='function'))throw Error('Static inactive staging and config readback not available')
+ for(const i of operation==='stage-forward-publisher'?[2]:staticReaders?[0,1]:[0,1,2]){
    // Inactive upload does not change deployment traffic. No rollback or schedule mutation operation exists here.
    await prove()
-   const id=operation==='stage-forward-publisher'?await provider.upload(i,frozen()):await provider.upload(i)
+   const id=operation==='stage-forward-publisher'?await provider.upload(i,frozen()):staticReaders?await provider.uploadStaticReader(i):await provider.upload(i)
    if(!uuid.test(id)||id===current[i])throw Error('Invalid inactive upload receipt')
-   await provider.verifyVersion(i,id)
+   if(staticReaders)await provider.verifyStaticVersion(i,id)
+   else await provider.verifyVersion(i,id)
    await prove()
    staged.push(id)
  }
