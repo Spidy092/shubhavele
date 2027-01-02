@@ -1,0 +1,100 @@
+name: Verify cold Customer editor focus correction with actual packaged app
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-cold-editor-decoration-focus-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 60
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '9df0c8b58df0f4ecaab46e4729aa1f48f3444bd5'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-cold-editor-decoration-focus.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '6367bac101cf5fd4abfe631d19f8d84137540bdb'
+          test "$(git hash-object 'src/components/CustomerProof.astro')" = '2d953da86624df20d89a407da7140cfc5e800531'
+          test "$(git hash-object 'src/studio/customer-collection.ts')" = '9248ebb05ce0d6c17a763f0888a9968e1fbaeda0'
+          test "$(git hash-object 'public/app/studio.js')" = 'fe4cc6259c3c88d3d6db49aebc5e5e59203fb597'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'public/app/invitation-list-cards.js')" = '7ea8f3260405c9f6217c3d0da6115e67a2a8aae8'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'tests/customer-native-cold-same-turn-decoration.browser.mjs')" = '8d8e0539aa0cd5f0a5a7344a29748ea04adbcc5d'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 789c5ada1f3c19cb478cd751de6df7549af52fec
+          test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = 98bb50da5f88728d18a6bdf125f3ab0f46e5f0d2
+          test "$(git hash-object src/styles/customer-workspace.css)" = c33c3b4fb0151d017a4ee69a0bf9f19135e99455
+          test "$(git hash-object src/styles/customer-dashboard.css)" = e8dc333df0362256a669559e8a6efa301c73f870
+          test "$(git hash-object tests/customer-native-cold-chooser-late-shift.browser.mjs)" = 65a4a381247cfbe21c8410532cde63696fef8196
+          test "$(git hash-object tests/customer-native-cold-deeplink-reveal.browser.mjs)" = 2d225ab4f6763b32b5ecc77061d1c28a9c41e435
+          test "$(git hash-object tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs)" = 264f00a6dc8079c2bb87e3160b5f342cfb83de30
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' > prior-native-index.mjs
+          test "$(git hash-object prior-native-index.mjs)" = 76ad168d12e9c15a1b20621ce60e25c0dcf7dab0
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build and observe current packaged baseline before source correction
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          git show 'eb0d75374cdea0308029e088399536fd7440fbcb:public/app/studio.js' > public/app/studio.js
+          test "$(git hash-object public/app/studio.js)" = 17c5d6a92eadff31db48bc54239494b619e5387b
+          npm run build
+          test "$(sha256sum dist/app/studio.js | cut -d' ' -f1)" = 46f0f571ef9b9b38a125b8001d2a082e835b6c091926a2bc0de4260141b8c1bf
+          mv dist dist-baseline
+          git show HEAD:public/app/studio.js > public/app/studio.js
+          test "$(git hash-object public/app/studio.js)" = fe4cc6259c3c88d3d6db49aebc5e5e59203fb597
+          set +e
+          CUSTOMER_EDITOR_SAVE_PERF_DIST="$PWD/dist-baseline" node --test tests/customer-native-cold-same-turn-decoration.browser.mjs > baseline-causal.txt 2>&1
+          result=$?
+          set -e
+          cat baseline-causal.txt
+          if [ "$result" = 0 ]; then
+            echo "BASELINE_CURRENT_PACKAGED_NO_REPRO"
+          else
+            test "$result" = 1
+            grep -F 'SAME_TURN_DECORATION ' baseline-causal.txt
+            grep -F 'AssertionError [ERR_ASSERTION]: initial automatically focused editor must remain at its computed existing scroll margin' baseline-causal.txt
+            grep -F 'ℹ fail 1' baseline-causal.txt
+            echo "BASELINE_CURRENT_PACKAGED_CAUSAL_RED"
+          fi
+      - name: Build corrected exact product and verify new deterministic output
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          node --test tests/customer-workspace-static-build.test.mjs
+          npm run build
+          node --input-type=module -e 'import {verifyCustomerWorkspaceArtifact} from "./src/lib/customer-workspace-static-build.mjs";import {pathToFileURL} from "node:url";import {resolve} from "node:path";console.log("CORRECTED_COLD_ARTIFACT "+JSON.stringify(await verifyCustomerWorkspaceArtifact(pathToFileURL(resolve("dist")))))'
+          git diff --exit-code
+      - name: Actual corrected current native cold causal, late-control and scope regression
+        env:
+          CUSTOMER_INVITATION_CARDS_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_INVITATION_CARDS_PRIOR_APP: ${{ github.workspace }}/prior-native-index.mjs
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist
+        run: |
+          node --test --test-concurrency=1 tests/customer-native-cold-same-turn-decoration.browser.mjs tests/customer-native-cold-chooser-late-shift.browser.mjs tests/customer-native-cold-deeplink-reveal.browser.mjs tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs
+          git diff --exit-code
