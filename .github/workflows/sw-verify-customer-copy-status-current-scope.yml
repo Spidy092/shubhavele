@@ -1,0 +1,70 @@
+name: Verify corrected current ordinary owner link-copy completion
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-copy-status-current-scope-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'd19586a3a7828be50390ed5b4ac3891ef5b960dc'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-copy-status-current-scope.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '78e1a09bca36014b40ec31452b670de48b88fdaf'
+          test "$(git hash-object 'src/components/CustomerProof.astro')" = '2d953da86624df20d89a407da7140cfc5e800531'
+          test "$(git hash-object 'src/studio/customer-collection.ts')" = '9248ebb05ce0d6c17a763f0888a9968e1fbaeda0'
+          test "$(git hash-object 'public/app/studio.js')" = 'd5526e26d2570966f90b4459cb0a48887fd0fa47'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'public/app/invitation-list-cards.js')" = '7ea8f3260405c9f6217c3d0da6115e67a2a8aae8'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'tests/customer-owned-preview-copy-scope-native.browser.mjs')" = '3ec1ccd21695a91a6fe193d5d50d4abe99b6fa2a'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object workers/application/auth.mjs)" = f67b22e64775b347aa7fc4fb5554cc4b5be92787
+          test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 789c5ada1f3c19cb478cd751de6df7549af52fec
+          test "$(git hash-object workers/application/media.mjs)" = 4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf
+          test "$(git hash-object tests/customer-private-preview-native-held-save.browser.mjs)" = 556e568b12e7fea78b4f98b7449aac7477c250d8
+          test "$(git hash-object public/app/customer-hosting-presentation.js)" = aa2183e26dfc1ff8b884b89b0b9cfe9923040208
+          test "$(git hash-object tests/customer-hosting-canonical-cutoff.browser.mjs)" = 1738f6cbfa2248dd4152764f240d3f0031506d9c
+          test "$(git hash-object tests/customer-hosting-presentation.test.mjs)" = fb14b5d3ef6f4e695c24557a90adeea50f68a112
+          test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = 98bb50da5f88728d18a6bdf125f3ab0f46e5f0d2
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build exact current ordinary Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          node --test --test-concurrency=1 tests/customer-workspace-static-build.test.mjs tests/customer-hosting-presentation.test.mjs
+          npm run build
+      - name: Corrected native owner copy and adjacent existing hosting cutoff
+        env:
+          CUSTOMER_NATIVE_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_PUBLICATION_STATIC_DIST: ${{ github.workspace }}/dist
+        run: node --test --test-concurrency=1 tests/customer-owned-preview-copy-scope-native.browser.mjs tests/customer-hosting-canonical-cutoff.browser.mjs
+
