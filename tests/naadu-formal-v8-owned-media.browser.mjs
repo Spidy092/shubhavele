@@ -118,7 +118,7 @@ test('actual local V8 own non-square media upload, preview decode and exact immu
   if(!assetRead&&(['image','media'].includes(req.resourceType())||/\.(?:mp3|wav|ogg|m4a|webm|mp4)$/i.test(p)))return route.abort();
   if(p.startsWith('/api/')||p.startsWith('/preview/')){
    if(p.startsWith('/preview/')&&(p!==preview||u.search||method!=='GET')){unexpected.push(method+' '+p);return route.abort();}
-   if(p.startsWith('/api/')&&!assetRead&&method==='GET'&&!(p.startsWith('/api/auth/')||p==='/api/templates'||p==='/api/invitations'||[api,api+'/previews',api+'/orders',api+'/publication',review].includes(p))){unexpected.push(method+' '+p);return route.abort();}
+   if(p.startsWith('/api/')&&!assetRead&&method==='GET'&&!(p.startsWith('/api/auth/')||p==='/api/templates'||p==='/api/invitations'||(p==='/api/save-date/capabilities'&&!u.search)||[api,api+'/previews',api+'/orders',api+'/publication',review].includes(p))){unexpected.push(method+' '+p);return route.abort();}
    if(method!=='GET'&&!(assetRead&&method==='HEAD')&&!(method==='PUT'&&p===api)&&!(method==='POST'&&[api+'/uploads',review].includes(p))){unexpected.push(method+' '+p);return route.abort();}
    const headers=new Headers(await req.allHeaders());headers.set('origin',origin);
    const response=await on.fetch(req.url(),{method,headers,body:req.postDataBuffer()||undefined,redirect:'manual'});
