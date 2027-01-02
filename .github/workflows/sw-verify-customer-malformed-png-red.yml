@@ -14,14 +14,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD~2)" = 'ea367af981bc1f85001bbe564a5d53b765d159e1'
-          test "$(git diff --name-only HEAD~2 HEAD)" = '.github/workflows/sw-verify-customer-malformed-png-red.yml'
+          test "$(git rev-parse HEAD~3)" = 'ea367af981bc1f85001bbe564a5d53b765d159e1'
+          test "$(git diff --name-only HEAD~3 HEAD)" = '.github/workflows/sw-verify-customer-malformed-png-red.yml'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
           test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
           test "$(git hash-object 'workers/application/index.mjs')" = '091788350d102652f98ad072e8476da7ceac304a'
