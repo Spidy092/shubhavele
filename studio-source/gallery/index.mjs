@@ -192,8 +192,17 @@ export function mountGallery(root,ctx){
  }
  async function refresh(){const ticket=++renderTicket;try{
   const source=await ctx.getAlbumSource?.(),next=source?source.photos:await ctx.listPhotos();
-  if(active&&ticket===renderTicket){photos=next;albumSource=source||null;draw()}
- }catch(e){if(active&&ticket===renderTicket)root.replaceChildren(E('p',{role:'alert',text:'Could not load this project’s proofs: '+e.message}))}}
+  if(active&&ticket===renderTicket){
+   const previousRetry=root.querySelector('[data-gallery-load-retry]'),retryFocused=previousRetry&&document.activeElement===previousRetry;
+   photos=next;albumSource=source||null;draw();
+   if(retryFocused)root.querySelector('[aria-label="Filter by ceremony"]')?.focus();
+  }
+ }catch(e){if(active&&ticket===renderTicket){
+  const previousRetry=root.querySelector('[data-gallery-load-retry]'),retryFocused=previousRetry&&document.activeElement===previousRetry;
+  const retry=btn('Retry contact sheet',()=>{if(retry.getAttribute('aria-disabled')==='true')return;retry.setAttribute('aria-disabled','true');retry.textContent='Retrying contact sheet…';return refresh()},'pg-small',{'data-gallery-load-retry':''});
+  root.replaceChildren(E('div',{class:'pg-empty'},[E('p',{role:'alert',text:'Could not load this project’s proofs: '+e.message}),retry]));
+  if(retryFocused)retry.focus();
+ }}}
  function sync(e){if(e.type==='storage' || e.type==='studio:photos')refresh()}
  window.addEventListener('storage',sync);document.addEventListener('studio:photos',sync);refresh();return ()=>{active=false;close();window.removeEventListener('storage',sync);document.removeEventListener('studio:photos',sync)};
 }
