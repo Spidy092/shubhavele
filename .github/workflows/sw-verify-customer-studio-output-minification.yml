@@ -1,0 +1,115 @@
+name: Verify disposable compiled Studio Customer module minification and native performance
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-studio-output-minification-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 32
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '7f20e7bc64e3985d9c502f9cf7c2c02cacf9cefe'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-studio-output-minification.yml'
+          test "$(git hash-object 'tools/rehearsal/customer-studio-minification-verifier-only.mjs')" = 'ab7742bb718444e9e7ad31512b5702413dae2d2c'
+          test "$(git hash-object 'tests/customer-native-editor-save-performance-attribution.browser.mjs')" = '308e8f23fe8daa64400d299920712c3623d2f8c4'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Verify exact current source and existing legacy fixture
+        run: |
+          test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object astro.config.mjs)" = e6142d13f6e38b61a989f79c411c92646468f638
+          test "$(git hash-object src/pages/app/index.astro)" = 6367bac101cf5fd4abfe631d19f8d84137540bdb
+          test "$(git hash-object public/app/studio.js)" = 17c5d6a92eadff31db48bc54239494b619e5387b
+          test "$(git hash-object workers/application/index.mjs)" = 83678b6840f688248468c1f996198c45d0831630
+          test "$(git hash-object public/app/design-copy.js)" = 87e2ce3729ad2f572dcecebe101dabad08682b80
+          test "$(git hash-object public/app/customer-template-switch.js)" = 0a5b2fd358698d3b6212590324b0ec9c35bc27d1
+          test "$(git hash-object tests/customer-native-cold-deeplink-reveal.browser.mjs)" = 2d225ab4f6763b32b5ecc77061d1c28a9c41e435
+          test "$(git hash-object tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs)" = 264f00a6dc8079c2bb87e3160b5f342cfb83de30
+          test "$(git hash-object tests/customer-template-switch-lazy-native.browser.mjs)" = c3e48597cb74bb5405b0405fc654f2ef10de1016
+          test "$(git hash-object tests/customer-mounted-alias-readback-native.browser.mjs)" = 2d53050f4c86a270901faacf4c664a45e763f726
+          test "$(git hash-object tests/customer-local-ceremony-review.browser.mjs)" = 993cb9ab9edf86ca9af8146ec966447d9eabaf18
+          test "$(git hash-object tests/customer-native-paid-source-copy.browser.mjs)" = 798ba1d03b7f6144ae3244eb244bf2ef04117080
+          git merge-base --is-ancestor 31b0f3a3b677f65b27b6bdd32236abb98f2e025a HEAD
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' > prior-native-index.mjs
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/design-copy.js' > prior-design-copy.js
+          test "$(git hash-object prior-native-index.mjs)" = 76ad168d12e9c15a1b20621ce60e25c0dcf7dab0
+          test "$(git hash-object prior-design-copy.js)" = 6ff46ad7cbbf2c739cfb429931fd0400be27bc17
+      - name: Compile current ordinary source once and create exact disposable transform
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run build
+          cmp public/app/studio.js dist/app/studio.js
+          mv dist dist-baseline
+          cp -a dist-baseline dist-minified
+          node tools/rehearsal/customer-studio-minification-verifier-only.mjs dist-minified
+          node --check dist-minified/app/studio.js
+          cmp public/app/studio.js dist-baseline/app/studio.js
+          cmp dist-baseline/app/index.html dist-minified/app/index.html
+          test "$(diff -qr dist-baseline dist-minified || true)" = 'Files dist-baseline/app/studio.js and dist-minified/app/studio.js differ'
+          git diff --exit-code -- public/app/studio.js workers/application/index.mjs src/pages/app/index.astro
+      - name: Actual compiled minified ordinary cards and cold owner lifecycle
+        env:
+          CUSTOMER_INVITATION_CARDS_DIST: ${{ github.workspace }}/dist-minified
+          CUSTOMER_INVITATION_CARDS_PRIOR_APP: ${{ github.workspace }}/prior-native-index.mjs
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-minified
+        run: node --test --test-concurrency=1 tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs tests/customer-native-cold-deeplink-reveal.browser.mjs
+      - name: Independently compile existing explicit local adjacent artifact and transform only studio
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+          INVITATION_DESIGN_SWITCH_LOCAL: 'true'
+          INVITATION_DESIGN_COPY_LOCAL: 'true'
+          INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL: local-v1
+          TEST_CUSTOMER_ALIAS_READBACK_LOCAL: local-v1
+          TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1: enabled
+          TEST_CUSTOMER_FROZEN_CEREMONY_REVIEW: local-v1
+        run: |
+          npm run build
+          cmp public/app/studio.js dist/app/studio.js
+          mv dist dist-local-minified
+          node tools/rehearsal/customer-studio-minification-verifier-only.mjs dist-local-minified
+          node --check dist-local-minified/app/studio.js
+          cmp dist-minified/app/studio.js dist-local-minified/app/studio.js
+      - name: Existing native minified local mixed-cache, alias, calendar and paid-copy
+        env:
+          CUSTOMER_NATIVE_SWITCH_DEFAULT_DIST: ${{ github.workspace }}/dist-minified
+          CUSTOMER_NATIVE_SWITCH_DIST: ${{ github.workspace }}/dist-local-minified
+          CUSTOMER_NATIVE_SWITCH_PRIOR_DESIGN_COPY: ${{ github.workspace }}/prior-design-copy.js
+          CUSTOMER_NATIVE_ALIAS_DEFAULT_DIST: ${{ github.workspace }}/dist-minified
+          CUSTOMER_NATIVE_ALIAS_DIST: ${{ github.workspace }}/dist-local-minified
+          CUSTOMER_NATIVE_DIST: ${{ github.workspace }}/dist-local-minified
+          CUSTOMER_PAID_COPY_DEFAULT_DIST: ${{ github.workspace }}/dist-minified
+          CUSTOMER_PAID_COPY_NATIVE_DIST: ${{ github.workspace }}/dist-local-minified
+        run: node --test --test-concurrency=1 tests/customer-template-switch-lazy-native.browser.mjs tests/customer-mounted-alias-readback-native.browser.mjs tests/customer-local-ceremony-review.browser.mjs tests/customer-native-paid-source-copy.browser.mjs
+      - name: A untransformed exact current ordinary artifact — ten fresh D23 native editor samples
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-baseline
+        run: node --test --test-concurrency=1 tests/customer-native-editor-save-performance-attribution.browser.mjs
+      - name: B only current studio module transformed — ten fresh same native editor samples
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-minified
+        run: |
+          node --test --test-concurrency=1 tests/customer-native-editor-save-performance-attribution.browser.mjs
+          cmp public/app/studio.js dist-baseline/app/studio.js
+          git diff --exit-code -- public/app/studio.js workers/application/index.mjs src/pages/app/index.astro astro.config.mjs package.json package-lock.json
