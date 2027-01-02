@@ -95,7 +95,7 @@ test('actual local mount uses real guarded app auth/order/verify, no guest publi
  const fields={razorpay_order_id:'order_Fictional1',razorpay_payment_id:'pay_Fictional1'};
  const before=reads;
  assert.equal((await req(verify,fields)).status,400);
- assert.equal((await req(verify,{...fields,razorpay_signature:'0'.repeat(64)})).status,401);
+ assert.equal((await req(verify,{...fields,razorpay_signature:'0'.repeat(64)})).status,400);
  assert.equal(reads,before);assert.equal(await count('entitlements'),0);
  captured=true;
  const sig=createHmac('sha256',inputs.RAZORPAY_TEST_KEY_SECRET).update(fields.razorpay_order_id+'|'+fields.razorpay_payment_id).digest('hex');

@@ -1185,7 +1185,7 @@ function updateCheckoutTerms(data) {
     state.features.hostingOffer = data?.hostingOffer;
     if (data?.hostingOffer) {
       const plan = $('hosting-plan');
-      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + ' days from payment confirmation', data.hostingOffer.key));
+      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + (Number(data.hostingOffer.days) === 1 ? ' day' : ' days') + ' from payment confirmation', data.hostingOffer.key));
     }
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
     state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
@@ -1823,6 +1823,19 @@ async function createInvite(event) {
     else {createNotice='';renderTemplateSelect();}
   }
 }
+function renderCheckoutPrice(inv, resume, selectPlan) {
+  const price = resume ? sandboxQuote(state.order) : state.features.sandboxPrice;
+  $('sandbox-price').textContent = price
+    ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
+    : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  if (selectPlan && price && inv && Number.isSafeInteger(inv.version)) {
+    $('sandbox-price').textContent += ' This order covers one invitation, saved version ' + inv.version +
+      '. Payment confirmation queues that version for publication. Later edits stay private until you republish.';
+  }
+  if (selectPlan && state.features.saleEndsAt) {
+    $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
+  }
+}
 function renderSavedDraftVersion(){
   let node=$('editor-draft-version');
   if(!node){node=element('p','','studio-small');node.id='editor-draft-version';$('save-state').parentElement.after(node);}
@@ -2063,6 +2076,7 @@ async function flushDraft() {
       if(mountedNaaduCapability(inv))ownerDateReady();
       upsertVerifiedInvite({...updated,id:inv.id,version:inv.version,draft:acknowledgedDraft,title:plain(acknowledgedDraft.title)});
       renderInvites();renderSavedDraftVersion();
+      if (!state.order && state.features.hostingOffer) renderCheckoutPrice(inv, false, true);
       setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
       // A confirmed repair may obsolete only the previous ordinary preview field instruction.
@@ -3457,17 +3471,7 @@ function renderPublication() {
   show(phone.closest('label'), askPhone);
   phone.required = askPhone;
   phone.disabled = !askPhone;
-  const price = resume ? sandboxQuote(state.order) : state.features.sandboxPrice;
-  $('sandbox-price').textContent = price
-    ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
-    : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
-  if (selectPlan && price && inv && Number.isSafeInteger(inv.version)) {
-    $('sandbox-price').textContent += ' This order covers one invitation, saved version ' + inv.version +
-      '. Payment confirmation queues that version for publication. Later edits stay private until you republish.';
-  }
-  if (selectPlan && state.features.saleEndsAt) {
-    $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
-  }
+  renderCheckoutPrice(inv, resume, selectPlan);
   show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
@@ -3662,7 +3666,8 @@ async function checkout(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    const owner = verifiedOwner(), epoch = scopeEpoch, selection = state.choosing;
+    const owner = verifiedOwner(), selection = state.choosing, account = state.user;
+    let epoch = scopeEpoch;
     const currentScope = () => Boolean(state.features.catalogueConfirmed && owner && verifiedOwner() === owner && scopeEpoch === epoch
       && state.choosing === selection && !scopeMask && state.inv === inv && !document.hidden);
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
@@ -3719,6 +3724,10 @@ async function checkout(event) {
         } catch {
           if (state.inv === inv) tell('error','Could not refresh pricing. Reload before placing an order.');
         }
+        return;
+      }
+      if (error instanceof ApiError && error.data?.error === 'RAZORPAY_AUTH_FAILED') {
+        tell('error', 'Razorpay could not authenticate this store. Contact support before retrying.');
         return;
       }
       const canFixPhoto = confirmedNoOrder
@@ -3814,14 +3823,39 @@ async function checkout(event) {
       try {
         const { razorpayTestCheckout } = await import('./razorpay-test-checkout.js');
         if (!currentScope() || state.order !== recorded) return;
+        let outcome;
         const result = await razorpayTestCheckout.launch({
           order: recorded, ownerId: owner, invitationId: inv.id, displayedQuote, eligible: true,
           isCurrent: current,
+          restoreScope: async () => {
+            const sameSelection = () => state.inv === inv && state.order === recorded &&
+              state.user === account && verifiedOwner() === owner && state.choosing === selection &&
+              !pendingCustomerSignOut && !document.hidden;
+            if (!sameSelection()) return;
+            const returningEpoch = scopeEpoch;
+            if (await revalidateDashboardScope() && sameSelection() && !scopeMask && scopeEpoch === returningEpoch)
+              epoch = returningEpoch;
+          },
           verify: async ({ orderId: id, evidence }) => {
             if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
-            return unwrap(await api(orderPath(id) + '/verify-razorpay', { method: 'POST', json: evidence }), 'order');
+            try {
+              const verified = unwrap(await api(orderPath(id) + '/verify-razorpay', { method: 'POST', json: evidence }), 'order');
+              outcome = 'verified';
+              return verified;
+            } catch (error) {
+              if (error?.status === 503 && error.data?.error === 'RAZORPAY_PAYMENT_UNCONFIRMED') {
+                outcome = 'capturing';
+                // One status check after the server cooldown. Never repeat a charge.
+                setTimeout(() => {
+                  if (currentScope() && state.order === recorded && !serverPaid(recorded))
+                    void refreshOrder(true).catch(showUnconfirmedPayment);
+                }, 31000);
+              }
+              throw error;
+            }
           },
-          reconcile: async ({ orderId: id }) => {
+          reconcile: async ({ orderId: id, reason }) => {
+            outcome = reason;
             if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
             return unwrap(await api(orderPath(id), { method: 'POST', json: {} }), 'order');
           },
@@ -3832,9 +3866,15 @@ async function checkout(event) {
           state.orderChecked = true;
           state.paymentCheckNeedsRetry = result.order.status !== 'paid' && result.order.entitled !== true;
           renderPublication();
-          if (!state.paymentCheckNeedsRetry) { await refreshPublication(); return; }
+          if (!state.paymentCheckNeedsRetry) {
+            await refreshPublication();
+            if (outcome === 'verified' && currentScope() && state.order === result.order)
+              tell('status', 'Razorpay payment verified. You do not need to pay again.');
+            return;
+          }
         }
-        tell('status', 'Payment isn’t confirmed yet. Check this order before paying.');
+        const prefix = outcome === 'dismissed' ? 'Checkout closed. ' : outcome === 'failed' ? 'Payment failed. ' : '';
+        tell('status', prefix + 'Payment isn’t confirmed yet. Check this order before paying.');
       } catch {
         if (currentScope() && state.order === recorded) tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
       }

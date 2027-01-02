@@ -11,8 +11,10 @@ const writeApi=new Set(['/api/auth/sign-in/email','/api/auth/sign-out','/api/inv
 export default {
  async fetch(req,env,ctx){
   const url=new URL(req.url),p=url.pathname,m=req.method;
-  if(env.APP_ORIGIN!==url.origin||url.origin!=='https://127.0.0.1:'+url.port||
+  const loopback=url.origin==='http://127.0.0.1:8789'&&env.LOCAL_GUEST;
+  if(env.APP_ORIGIN!==url.origin||(!loopback&&url.origin!=='https://127.0.0.1:'+url.port)||
      env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.LOCAL_TEST_MOUNT!=='true')return deny();
+  if(loopback&&read(m)&&/^\/i\/[a-f0-9-]{36}\/$/.test(p))return env.LOCAL_GUEST.fetch(new Request(url,{method:m}));
   // Bootstrap only: internal runner uses a fresh random secret; browser may
   // neither enroll additional users nor obtain captured email.
   if(p==='/api/auth/sign-up/email'||p==='/api/auth/verify-email'){
@@ -35,7 +37,12 @@ export default {
    }
   }
   const app=createApp({razorpayTestFetcher:(url,options)=>env.LOCAL_TEST_PROVIDER.fetch(new Request(url,options))});
-  return app.fetch(req,env,ctx);
+  const result=await app.fetch(req,env,ctx);
+  if(loopback&&result.ok&&m==='POST'&&orders.test(p)){
+   const status=await result.clone().json().catch(()=>null);
+   if(status?.entitled===true&&status.status==='paid')await app.scheduled({},env,ctx);
+  }
+  return result;
  }
  // No scheduler, public delivery, webhook, or production exports.
 };

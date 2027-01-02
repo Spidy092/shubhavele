@@ -6,7 +6,7 @@ const opaque = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.te
 const appOrder = value => typeof value === 'string' && /^shv_[a-f0-9]{32}$/.test(value);
 const providerOrder = value => typeof value === 'string' && /^order_[A-Za-z0-9]{1,120}$/.test(value);
 const keyId = value => typeof value === 'string' && /^rzp_test_[A-Za-z0-9]{1,100}$/.test(value);
-const amount = value => Number.isSafeInteger(value) && value > 0;
+const amount = value => Number.isSafeInteger(value) && value >= 100;
 const exactCheckoutKeys = value => value && Object.keys(value).sort().join(',') ===
   'amountPaisa,currency,keyId,mode,provider,providerOrderId';
 const quote = (left, right) => amount(left?.amountPaisa) && left.currency === 'INR' &&
@@ -99,7 +99,7 @@ export function createRazorpayTestCheckout({
   // Call once from a current explicit checkout action. No browser-created
   // amounts/provider orders; caller must establish the server capability and
   // compare current owner/selection/order/quote at every async boundary.
-  async function launch({ order, ownerId, invitationId, displayedQuote, eligible, isCurrent, verify, reconcile }) {
+  async function launch({ order, ownerId, invitationId, displayedQuote, eligible, isCurrent, verify, reconcile, restoreScope }) {
     if (active) return { kind: 'busy' };
     const pin = pinLaunch({ order, ownerId, invitationId, displayedQuote, eligible });
     if (!pin || typeof isCurrent !== 'function' || typeof verify !== 'function' || typeof reconcile !== 'function') return { kind: 'unavailable' };
@@ -127,9 +127,14 @@ export function createRazorpayTestCheckout({
         resolve(current() ? result : { kind: 'stale' });
       };
       const maybeRelease = () => { if (modalDone && checkFinished) release(); };
-      const settle = (evidence, reason) => {
+      const settle = async (evidence, reason) => {
         if (checkStarted) return;
         checkStarted = true;
+        // A bank popup can change focus while the original order stays selected.
+        // Only the host can revalidate the same account before forwarding proof.
+        if (evidence && !current() && typeof restoreScope === 'function') {
+          try { await restoreScope(); } catch { /* stale unless independently verified */ }
+        }
         if (!current()) { checkFinished = true; report({ kind: 'stale' }); maybeRelease(); return; }
         // A delayed server response is ambiguous, never a reason to relaunch.
         // Return pending to the UI while retaining the lease until this check

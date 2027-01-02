@@ -20,8 +20,10 @@ const id=/^[A-Za-z0-9]+$/;
 const receipt=/^[A-Za-z0-9_-]{1,40}$/;
 const baseMigrations=['0001_auth.sql','0002_invitations.sql','0003_payments.sql','0004_publication.sql','0005_hosting.sql','0006_commerce.sql'];
 
-export function localBindings(inputs){
- const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
+export const loopbackOrigin='http://127.0.0.1:8789';
+export function localBindings(inputs,appOrigin=origin){
+ if(![origin,loopbackOrigin].includes(appOrigin))throw Error('Invalid local origin');
+ const bindings={APP_ORIGIN:appOrigin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   LOCAL_TEST_MOUNT:'true',LOCAL_FIXTURE_EMAIL:fixtureEmail,LOCAL_FIXTURE_BOOTSTRAP:secret(),
   BETTER_AUTH_SECRET:secret(),AUTH_EMAIL_OUTBOX_KEY:secret(),
   PAYMENT_TEST_PROVIDER:'razorpay',RAZORPAY_TEST_ENABLED:'true',
@@ -76,7 +78,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
  '.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml',
  '.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp',
  '.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff','.avif':'image/avif'};
-async function staticService(dist){
+async function staticService(dist,appOrigin){
  const base=await fs.realpath(dist);
  // Public app code must be copied from this same reviewed source checkout.
  for(const name of ['studio.js','razorpay-test-checkout.js']){
@@ -92,7 +94,7 @@ async function staticService(dist){
  return async req=>{
   try{
    const path=decodeURIComponent(new URL(req.url).pathname);
-   if(path==='/')return Response.redirect(origin+'/app/',302);
+   if(path==='/')return Response.redirect(appOrigin+'/app/',302);
    if(path.split('/').some(x=>x.startsWith('.'))||path.includes('\\')||path.includes('\0'))return new Response(null,{status:404});
    const candidate=await fs.realpath(resolve(base,'.'+(path.endsWith('/')?path+'index.html':path)));
    const type=mime[extname(candidate)];
@@ -110,6 +112,7 @@ async function migrate(db){
  await db.batch(optional.map(x=>db.prepare(x)));
 }
 async function bootstrap(worker,db,bindings,password){
+ const origin=bindings.APP_ORIGIN;
  if(typeof password!=='string'||password.length<12||password.length>128)throw Error('Local fixture password invalid');
  const header={'X-Local-Fixture-Bootstrap':bindings.LOCAL_FIXTURE_BOOTSTRAP};
  const r=await worker.fetch(origin+'/api/auth/sign-up/email',{method:'POST',headers:{...header,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:fixtureEmail,password,name:'Fictional local checkout owner'})});
@@ -124,19 +127,21 @@ async function bootstrap(worker,db,bindings,password){
 
 // Test callers must supply local synthetic fetcher explicitly. No persistence
 // flags, no remote bindings, no application scheduler or guest delivery Worker.
-export async function createLocalMount({inputs,password,dist,fetchImpl,listen=false,tls}){
- const bindings=localBindings(inputs),statics=await staticService(dist);
+export async function createLocalMount({inputs,password,dist,fetchImpl,listen=false,tls,loopback=false}){
+ const appOrigin=loopback?loopbackOrigin:origin;
+ const bindings=localBindings(inputs,appOrigin),statics=await staticService(dist,appOrigin);
  const provider=createProviderService(bindings,fetchImpl);
- if(listen&&(!tls?.keyPath||!tls?.certPath))throw Error('Local trusted TLS files required');
+ if(listen&&!loopback&&(!tls?.keyPath||!tls?.certPath))throw Error('Local trusted TLS files required');
  const compiled=await build({entryPoints:[resolve(root,'tools/rehearsal/razorpay-standard-checkout-local-worker.mjs')],bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
- const mf=new Miniflare(convertV4MiniflareOptions({cf:false,host:'127.0.0.1',port:listen?8788:0,https:true,
+ const mf=new Miniflare(convertV4MiniflareOptions({cf:false,host:'127.0.0.1',port:listen?Number(new URL(appOrigin).port):0,https:!loopback,
   // Miniflare v5 accepts PEM strings; its v4 conversion drops path options.
   // Read only the owner's explicit local files, never log or persist PEM values.
-  ...(listen?{httpsKey:await fs.readFile(tls.keyPath,'utf8'),httpsCert:await fs.readFile(tls.certPath,'utf8')}:{}),workers:[
+  ...(listen&&!loopback?{httpsKey:await fs.readFile(tls.keyPath,'utf8'),httpsCert:await fs.readFile(tls.certPath,'utf8')}:{}),workers:[
   {name:'local-app',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat','fetch_redirect_error'],
    modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,
    d1Databases:{DB:'local-db'},r2Buckets:{DRAFTS:'local-drafts',PUBLISHED_HTML:'local-published',PUBLIC_ASSETS:'local-assets'},
-   outboundService:'deny-all',serviceBindings:{LOCAL_TEST_PROVIDER:provider,LOCAL_STATIC:statics}},
+   outboundService:'deny-all',serviceBindings:{...(loopback?{LOCAL_GUEST:"local-delivery"}:{}),LOCAL_TEST_PROVIDER:provider,LOCAL_STATIC:statics}},
+  ...(loopback?[{name:'local-delivery',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await fs.readFile(resolve(root,'workers/delivery/index.mjs'),'utf8')}],r2Buckets:{PUBLISHED_HTML:'local-published'},outboundService:'deny-all'}]:[]),
   {name:'deny-all',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(){return new Response(null,{status:502})}}'}
  ]}));
  try{

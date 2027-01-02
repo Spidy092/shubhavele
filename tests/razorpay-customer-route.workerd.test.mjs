@@ -148,7 +148,7 @@ test('actual isolated application routes: TEST readiness, owner and pin, uncerta
  assert.equal((await call(verify,signed,{origin:'https://wrong.example.invalid'})).status,403);
  assert.equal((await call(verify+'?extra=1',signed)).status,404);
  assert.equal((await call(verify,{...signed,amountPaisa:12345})).status,400);
- assert.equal((await call(verify,candidate)).status,401);
+ assert.equal((await call(verify,candidate)).status,400);
  assert.equal((await calls()).length,beforeBad);assert.equal(await count('entitlements'),0);
  // Retirement/current-offer mismatch blocks NEW checkout, not the original
  // exact stored-provider recovery. No new price or offer is advertised.
@@ -174,7 +174,7 @@ test('actual isolated application routes: TEST readiness, owner and pin, uncerta
  await control({capture:'order_fixture1'});
  const paid=await json(call(verify,signed));assert.equal(paid.status,'paid');assert.equal(paid.entitled,true);assert.equal(paid.entitlementOrderId,id);assert.ok(paid.checkout==null);
  assert.equal(await count('payment_orders'),1);assert.equal(await count('payment_captures'),1);assert.equal(await count('entitlements'),1);assert.equal(await count('publication_jobs'),1);
- const afterPaid=(await calls()).length;assert.equal((await call(verify,signed)).status,401);assert.equal((await calls()).length,afterPaid);
+ const afterPaid=(await calls()).length;assert.equal((await call(verify,signed)).status,400);assert.equal((await calls()).length,afterPaid);
  const stored=await one('SELECT provider,amount_paisa,currency,revision_id FROM payment_orders WHERE id=?',id);
  assert.deepEqual(stored,{provider:'razorpay',amount_paisa:12345,currency:'INR',revision_id:created.revisionId});
  // A fresh legacy Cashfree order still uses its old wrapper and transport;

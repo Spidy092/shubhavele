@@ -139,7 +139,7 @@ test('fictional captured Razorpay TEST order through existing publication pipeli
  // A valid signature alone is not provider capture. For the invalid third
  // order, even provider reads are not allowed after the bad callback.
  const bad=invitation[2],prior=(await calls()).length;
- assert.equal((await verify(bad,{razorpay_order_id:bad.order.checkout.providerOrderId,razorpay_payment_id:'pay_invalid01',razorpay_signature:'0'.repeat(64)})).status,401);
+ assert.equal((await verify(bad,{razorpay_order_id:bad.order.checkout.providerOrderId,razorpay_payment_id:'pay_invalid01',razorpay_signature:'0'.repeat(64)})).status,400);
  assert.equal((await calls()).length,prior);
  assert.equal(await count('publication_jobs'),0);
  const paid=invitation[0],providerId=paid.order.checkout.providerOrderId,paymentId='pay_fixture01';

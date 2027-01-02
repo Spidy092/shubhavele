@@ -78,7 +78,7 @@ async function fixture(t,mode){
    if(method==='POST'&&path==='/api/orders/'+appId+'/verify-razorpay'){
     calls.push(['verify',req.postDataJSON()]);
     if(mode==='denied')return json({error:'fictional denied'},403);
-    if(mode==='replay')return json({error:'RAZORPAY_CALLBACK_INVALID'},401);
+    if(mode==='replay')return json({error:'RAZORPAY_CALLBACK_INVALID'},400);
     if(mode==='ambiguous')return json({error:'fictional unavailable'},503);
     paid=true;existing={...rzOrder,status:'paid',entitled:true,entitlementOrderId:appId,checkout:undefined};
     return json(existing);
@@ -121,7 +121,7 @@ for(const mode of ['denied','ambiguous','dismiss','failed','wrong-proof','replay
  else if(mode==='failed')await f.page.evaluate(()=>{window.rzHandler['payment.failed']({error:{description:'fictional provider data'}});window.rzOptions.modal.ondismiss()});
  else if(mode==='wrong-proof')await f.page.evaluate(p=>window.rzOptions.handler({...p,razorpay_order_id:'order_Different'}),proof);
  else await f.page.evaluate(p=>window.rzOptions.handler(p),proof);
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText((mode==='dismiss'?'Checkout closed. ':mode==='failed'?'Payment failed. ':'')+'Payment isn’t confirmed yet. Check this order before paying.');
  await expect(f.checkout).toBeHidden();await expect(f.page.locator('#publish')).toBeHidden();await expect(f.check).toBeVisible();
  assert.deepEqual(f.calls,[['order',{customerPhone:'9999999999'}],['denied','ambiguous','replay'].includes(mode)?['verify',proof]:['check',{}]]);
  await f.check.click();await expect(f.checkout.getByRole('button',{name:'Resume existing checkout'})).toBeVisible();
@@ -151,12 +151,12 @@ test('actual existing legacy Cashfree sandbox mount unchanged, no Razorpay fallb
 for(const mode of ['resume','resume-switch'])test('actual mounted explicit '+mode+' retains same app order and rejects provider change',{timeout:45000},async t=>{
  const f=await fixture(t,mode);await start(f);
  await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  await f.check.click();
  const resume=f.checkout.getByRole('button',{name:'Resume existing checkout'});await expect(resume).toBeVisible();await resume.click();
  if(mode==='resume'){
   await f.page.waitForFunction(()=>window.rzOpens===2);await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
-  await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+  await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  }else{
   await expect(f.page.locator('#studio-status')).toHaveText('Checkout isn’t confirmed. Check payment status before paying.');
   assert.equal(await f.page.evaluate(()=>window.rzOpens),1);
@@ -165,6 +165,16 @@ for(const mode of ['resume','resume-switch'])test('actual mounted explicit '+mod
  assert.deepEqual(f.calls.filter(x=>x[0]==='order').at(-1),['order',{customerPhone:'',resumeOrderId:appId}]);
  await expect(f.checkout).toBeHidden();await expect(f.page.locator('#publish')).toBeHidden();finish(f);
 });
+test('return from a bank popup revalidates the same owner before verification',async t=>{
+ const f=await fixture(t,'success');await start(f);
+ await f.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(f.page.locator('#customer-scope-check')).toBeHidden();
+ await f.page.evaluate(p=>window.rzOptions.handler(p),proof);
+ await expect(f.page.locator('#payment-status')).toHaveText('Payment confirmed. You do not need to pay again.');
+ assert.deepEqual(f.calls,[['order',{customerPhone:'9999999999'}],['verify',proof]]);
+ finish(f);
+});
+
 test('actual mounted old callback after verified account changes cannot submit proof or expose prior order',{timeout:45000},async t=>{
  const f=await fixture(t,'account-switch');await start(f);f.switchAccount();
  await f.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -178,7 +188,7 @@ test('actual mounted old callback after verified account changes cannot submit p
 for(const mode of ['resume-revision','resume-expiry','resume-provider','resume-quote','mixed-prior'])test('peer regression '+mode+' rejects changed prior immutable pin or mixed prior mode',{timeout:45000},async t=>{
  const f=await fixture(t,mode);await start(f);
  await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  await f.check.click();const resume=f.checkout.getByRole('button',{name:'Resume existing checkout'});await expect(resume).toBeVisible();await resume.click();
  await expect(f.page.locator('#studio-status')).toHaveText('Checkout isn’t confirmed. Check payment status before paying.');
  assert.equal(await f.page.evaluate(()=>window.rzOpens),1);assert.deepEqual(f.sdk,['razorpay']);
@@ -197,14 +207,14 @@ test('peer regression reload-resume accepts server exact immutable order without
  assert.deepEqual(f.calls,[['order',{customerPhone:'',resumeOrderId:appId}]]);
  assert.deepEqual(f.sdk,['razorpay']);assert.equal(await f.page.evaluate(()=>window.rzOptions.order_id),rpId);
  await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  await expect(f.checkout).toBeHidden();await expect(f.page.locator('#publish')).toBeHidden();finish(f);
 });
 
 test('peer regression resume-bodyless 204 retains same-order Check only, cannot repeat checkout',{timeout:45000},async t=>{
  const f=await fixture(t,'resume-bodyless');await start(f);
  await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  await f.check.click();const resume=f.checkout.getByRole('button',{name:'Resume existing checkout'});await expect(resume).toBeVisible();await resume.click();
  await expect(f.page.locator('#studio-status')).toHaveText('Checkout isn’t confirmed. Check payment status before paying.');
  await expect(f.checkout).toBeHidden();await expect(f.check).toBeVisible();
