@@ -1,0 +1,50 @@
+name: Verify local publication failure support association only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-publication-support-association-receipt-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'e68576d43970eee4889f6e2ff71e2727b47e24a8'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-publication-support-association-receipt.yml'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-security.mjs')" = '69d5369111cc6fbe22873cb3b8134f8c7f92dbf0'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/publication.mjs')" = '00b96bb93dedd2084b141fec70fb9130231403bc'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object 'workers/application/customer-support-entry.mjs')" = '828336d9e6a8affd7b7b3bb98fc4a17e8125d5ba'
+          test "$(git hash-object 'workers/application/support-intake.mjs')" = '90a1fdba126b476623fc39d1b7c640025b1cb0fd'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/optional-migrations/support-intake/0001.sql')" = 'dd4caf779f978fff307a6849ffb3bddf11e703b9'
+          test "$(git hash-object 'tools/rehearsal/migrations/publication-failure-receipts.local.sql')" = 'c9c2c6d3120151dc03a7c6f8293d1091afdf7166'
+          test "$(git hash-object 'tests/customer-paid-publication-support-receipts.browser.mjs')" = 'b93545e4b3d88b644efc7fc487dd27ae5693fd4d'
+          test "$(git hash-object 'tests/fixtures/checkout-provider.workerd.mjs')" = '7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7'
+          test "$(git hash-object 'workers/delivery/index.mjs')" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'tools/rehearsal/migrations/customer-publication-support-association.local.sql')" = '1a0703b3bf32f025a6af205fb96d85e3f46543d5'
+          test "$(git hash-object 'tools/rehearsal/customer-publication-support-association.mjs')" = '2b536618850ef8386828abb35c774af4417bf51e'
+          test "$(git hash-object 'tests/customer-publication-support-association.workerd.test.mjs')" = '77673b27f8ec4a42f604cfc67a8210f7f4ca069f'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Native local exact support association
+        run: node --test --test-concurrency=1 tests/customer-publication-support-association.workerd.test.mjs
