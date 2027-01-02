@@ -1,0 +1,71 @@
+name: Verify local Customer owner guestbook only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-guestbook-owner-final-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '344abe7efaa247960d20f4b4d7f0ff0c2dbdb7a9'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-guestbook-owner-final.yml'
+          test "$(git hash-object 'public/app/studio.js')" = '191997b629b4a93a9cb56fc0562eab56cbed062d'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '4acb46f19098139fd4382c22ff449ba9a4b68308'
+          test "$(git hash-object 'tests/customer-guestbook-owner-mounted.browser.mjs')" = '3782126cbb9a86f6c1f6ba19efcbbb91842e927d'
+          test "$(git hash-object 'src/lib/guestbook/mount.mjs')" = '4ac9aa9ac8300852a9d1cbe08d3a62b137cbe98b'
+          test "$(git hash-object 'src/lib/guestbook/panel.mjs')" = 'a743d12169b0f6d512a2c99a0c679421bacdb557'
+          test "$(git hash-object 'src/lib/guestbook/locales.mjs')" = '5a307391af209cf8fbc67a6ff5323bbb3f8d26b5'
+          test "$(git hash-object 'src/styles/guestbook/panel.css')" = '281c876e6fb252c8569332e2430ae9ff89427b33'
+          test "$(git hash-object 'workers/application/guestbook/routes.mjs')" = 'dc39c79bcd58e9de01bf1f993174d40205a24a26'
+          test "$(git hash-object 'workers/application/guestbook/service.mjs')" = 'a210ab0c71b7c0cb2f127260e059cee8960fa0c9'
+          test "$(git hash-object 'workers/application/optional-migrations/guestbook/0001.sql')" = 'f6d6b2683bd3aa0c9a0fb265cba8dd54033bdf05'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'tests/guestbook/application.test.mjs')" = '4e414f3d2a47b48cfc41927ff32e2fb74390a651'
+      - name: Install locked dependencies and native Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Normal default-off build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run check
+          npm run build
+          ! grep -q 'id="customer-guestbook-owner"' dist/app/index.html
+          mkdir -p /tmp/customer-guestbook-default/app
+          cp dist/app/index.html /tmp/customer-guestbook-default/app/index.html
+      - name: Build explicitly local fictional owner panel
+        env:
+          TEST_CUSTOMER_GUESTBOOK_OWNER: local-v1
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+        run: |
+          npm run build
+          grep -q 'id="customer-guestbook-owner"' dist/app/index.html
+      - name: Native owner-only integration and delayed publication observation
+        env:
+          CUSTOMER_GUESTBOOK_DEFAULT_STATIC_DIST: /tmp/customer-guestbook-default
+        run: node --test --test-concurrency=1 tests/customer-guestbook-owner-mounted.browser.mjs
