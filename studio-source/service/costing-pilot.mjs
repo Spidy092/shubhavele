@@ -179,7 +179,7 @@ function client(eventFields,rateFields){
   function updateEquivalents(){
     const currency=rates.elements?.currency?.value||rates.querySelector("[name=currency]").value||"currency units";
     for(const [key,input] of rateInputs){const amount=toMicros(input.value);const hint=$("rate-help-"+key);
-      hint.textContent=amount===null?(input.value?"Enter a valid nonnegative rate.":"—"):(unitMode==="micros"?currency+" "+decimal(amount):String(amount)+" millionths");
+      hint.textContent=amount===null?((input.validity?.badInput||input.value)?"Enter a valid nonnegative rate.":"—"):(unitMode==="micros"?currency+" "+decimal(amount):String(amount)+" millionths");
     }
   }
   function applyMode(next){
@@ -192,7 +192,7 @@ function client(eventFields,rateFields){
   }
   $("mode").onclick=()=>{
     const next=unitMode==="micros"?"currency":"micros",values=[];
-    for(const input of rateInputs.values()){const amount=toMicros(input.value);if(input.value&&amount===null){say("Correct the invalid rate before switching units.","error");input.focus();return;}values.push([input,amount]);}
+    for(const input of rateInputs.values()){const amount=toMicros(input.value);if(input.validity?.badInput||(input.value&&amount===null)){say("Correct the invalid rate before switching units.","error");input.focus();return;}values.push([input,amount]);}
     applyMode(next);
     for(const [input,amount] of values)input.value=amount===null?"":next==="currency"?decimal(amount):String(amount);
     updateEquivalents();invalidate();say("Rate entry units changed. Amounts are preserved.");
