@@ -23,6 +23,9 @@ const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 const guestbookOrigin=process.env.APP_ORIGIN;
 const guestbookOwnerLocal=process.env.TEST_CUSTOMER_GUESTBOOK_OWNER==='local-v1' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof guestbookOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(guestbookOrigin);
+const rsvpAggregateOrigin=process.env.APP_ORIGIN;
+const rsvpAggregateEvent=process.env.TEST_CUSTOMER_RSVP_AGGREGATE_EVENT;
+const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined&&typeof rsvpAggregateOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(rsvpAggregateOrigin)&&typeof rsvpAggregateEvent==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(rsvpAggregateEvent);
 ---
 <!doctype html>
 <html lang="en">
@@ -430,6 +433,13 @@ const guestbookOwnerLocal=process.env.TEST_CUSTOMER_GUESTBOOK_OWNER==='local-v1'
             <button id="customer-guestbook-open" type="button" class="studio-button" aria-controls="customer-guestbook-content" aria-expanded="false">Show guestbook</button>
             <p id="customer-guestbook-status" class="studio-small" role="status"></p>
             <div id="customer-guestbook-content" hidden></div>
+          </section>}
+          {rsvpAggregateLocal && <section id="customer-rsvp-aggregate" class="studio-card" data-local-origin={rsvpAggregateOrigin} data-local-event-id={rsvpAggregateEvent} aria-labelledby="customer-rsvp-aggregate-heading" hidden>
+          <h2 id="customer-rsvp-aggregate-heading">RSVP totals</h2>
+          <p class="studio-small">Selected local rehearsal event. Household responses, attending people and reserved places are separate. Visits are off.</p>
+          <button id="customer-rsvp-aggregate-check" type="button" class="studio-button">Check RSVP totals</button>
+          <p id="customer-rsvp-aggregate-status" class="studio-small" role="status"></p>
+          <dl id="customer-rsvp-aggregate-counts" class="studio-small" hidden></dl>
           </section>}
           <section class="studio-card" id="customer-planning-panel" aria-labelledby="customer-planning-heading" hidden>
             <h2 id="customer-planning-heading">Private planning</h2>
