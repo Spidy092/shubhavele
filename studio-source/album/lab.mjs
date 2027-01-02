@@ -105,7 +105,8 @@ export function mountLab(panel, editor, key) {
       const spec = readSpec(Object.fromEntries(new FormData(form)));
       const book = editor.querySelector(".al-work .al-stage .al-book");
       if (!book) throw Error("Open the layout desk to check original files.");
-      localStorage.setItem(storage, JSON.stringify(spec));
+      try { localStorage.setItem(storage, JSON.stringify(spec)); }
+      catch { add("Lab profile could not be remembered on this device. The current check can continue."); }
       const { width, height, bleed, margin, gutter } = spec;
       const rect = book.getBoundingClientRect();
       if (Math.abs((width * 2) / height - rect.width / rect.height) > 0.01)
