@@ -48,7 +48,15 @@ export function updateProject(p,expected){
   all[index]=p;write('projects',all);
  }));
 }
-export function updateClient(c){return directoryWrite(()=>{const all=clients();const n=all.findIndex(i=>i.id===c.id);if(n<0)all.push(c);else all[n]=c;write('clients',all)})}
+export function updateClient(c,expected){return directoryWrite(()=>{
+ const all=clients(),n=all.findIndex(i=>i.id===c.id);
+ if(expected!==undefined){
+  if(n<0)throw Error('This client is no longer available. Your edits were not saved. Copy your changes before closing this form.');
+  if(JSON.stringify(all[n])!==JSON.stringify(expected))
+   throw Error('This client changed in another tab. Your edits were not saved. Copy your changes, then cancel and reopen Edit client to see the saved details.');
+ }
+ if(n<0)all.push(c);else all[n]=c;write('clients',all);
+})}
 export function removeClient(id){return directoryWrite(()=>{if(projects().some(p=>p.clientId===id))throw new Error('Unlink this client from their projects first.');write('clients',clients().filter(c=>c.id!==id))})}
 let database;
 function db(){return database??=new Promise((res,rej)=>{const o=indexedDB.open('shubhavele.photo.desk.assets.v1',1);o.onupgradeneeded=()=>{o.result.createObjectStore('projects',{keyPath:'projectId'})};o.onsuccess=()=>{o.result.onversionchange=()=>{o.result.close();database=null};res(o.result)};o.onerror=()=>{database=null;rej(o.error)};o.onblocked=()=>{database=null;rej(new Error('Close the other Photo Studio tab, then retry.'))}})}
