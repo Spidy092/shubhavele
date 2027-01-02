@@ -303,7 +303,13 @@ test('ordinary local orders route provisions only the atomic selected offer thro
     reference_amount_paisa,months,start_basis,advertised_tax_inclusive,created_at,expires_at)
    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(expiredOperation,expiredOrder,identity.id,d.id,expiredRevision.id,d.version,
     A.intent.offer_id,A.intent.offer_version,A.intent.amount_paisa,A.intent.currency,A.intent.reference_amount_paisa,A.intent.months,A.intent.start_basis,A.intent.advertised_tax_inclusive,expiredCreated,expiredAt).run();
- assert.equal(inserted.meta.changes,1);
+ assert.equal(inserted.success,true);assert.equal(inserted.meta.changes,3,'native intent trigger inserts intent, payment order and pin');
+ const insertedRows=await rows();assert.deepEqual(insertedRows.map(x=>x.length),[3,3,3]);
+ assert.deepEqual(insertedRows.map((table,i)=>table.filter(x=>(i===1?x.id:x.order_id)!==expiredOrder)),afterB);
+ const expiredIntent=insertedRows[0].find(x=>x.order_id===expiredOrder),createdOrder=insertedRows[1].find(x=>x.id===expiredOrder),createdPin=insertedRows[2].find(x=>x.order_id===expiredOrder);
+ assert.equal(expiredIntent.operation_id,expiredOperation);assert.equal(expiredIntent.created_at,expiredCreated);assert.equal(expiredIntent.expires_at,expiredAt);
+ assert.equal(createdOrder.state,'creating');assert.equal(createdOrder.idempotency_key,expiredOperation);assert.equal(createdOrder.expires_at,expiredAt);
+ assert.equal(createdPin.paid_revision_id,expiredRevision.id);assert.equal(createdPin.order_created_at,expiredCreated);
  assert.equal((await db.prepare("UPDATE payment_orders SET state='active',provider_order_id='99999',payment_session_id=? WHERE id=? AND state='creating'").bind('local_'+expiredOrder,expiredOrder).run()).meta.changes,1);
  const expiryClock=(await db.prepare("SELECT CAST(unixepoch('subsec')*1000 AS INTEGER) AS now").first()).now;
  const expiredNative=await db.prepare('SELECT * FROM payment_orders WHERE id=?').bind(expiredOrder).first();
