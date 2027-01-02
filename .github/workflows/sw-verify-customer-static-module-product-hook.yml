@@ -1,0 +1,172 @@
+name: Verify actual Customer static-module product packaging hook
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-static-module-product-hook-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 40
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'fd217ad07e79cad24c0694c0ad33346db439c49a'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-static-module-product-hook.yml'
+          test "$(git hash-object 'docs/phase0/evidence/customer-static-module-artifact-contract.md')" = 'e55192641cc09396437f8144d61a124138b76be6'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '8e1f9258db47e63b1ed90142fadbfbda98a5850e'
+          test "$(git hash-object 'public/app/invitation-list-cards.js')" = '7ea8f3260405c9f6217c3d0da6115e67a2a8aae8'
+          test "$(git hash-object 'public/app/customer-hosting-presentation.js')" = 'aa2183e26dfc1ff8b884b89b0b9cfe9923040208'
+          test "$(git hash-object 'public/app/customer-alias-readback.js')" = '30c0b5f84279e00db632c81c6a27b56626d21aff'
+          test "$(git hash-object 'public/app/customer-ceremony-calendar.js')" = '1fc6a58d7da407ec5558919829a1b571b8a3f585'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'src/printable/local-astro-integration.mjs')" = '8c053f54f88474b22ea3584a22151244555cf6eb'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Exact product hook and current Customer native source pins
+        run: |
+          test "$(git hash-object astro.config.mjs)" = e33e072ca64f0c39361072478c0d5dcc92792814
+          test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 51f0545658b0637d37bd89e65b1096e2da4a05ba
+          test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = b453d0e3fb20f4c2bf74a7ab5dec4d42dff45bff
+          test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205898ca2dcd6b8c37f4f70
+          test "$(git hash-object public/app/studio.js)" = 17c5d6a92eadff31db48bc54239494b619e5387b
+          test "$(git hash-object workers/application/index.mjs)" = 83678b6840f688248468c1f996198c45d0831630
+          test "$(git hash-object src/pages/app/index.astro)" = 6367bac101cf5fd4abfe631d19f8d84137540bdb
+          test "$(git hash-object public/app/design-copy.js)" = 87e2ce3729ad2f572dcecebe101dabad08682b80
+          test "$(git hash-object public/app/customer-template-switch.js)" = 0a5b2fd358698d3b6212590324b0ec9c35bc27d1
+          test "$(git hash-object tests/customer-native-cold-deeplink-reveal.browser.mjs)" = 2d225ab4f6763b32b5ecc77061d1c28a9c41e435
+          test "$(git hash-object tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs)" = 264f00a6dc8079c2bb87e3160b5f342cfb83de30
+          test "$(git hash-object tests/customer-template-switch-lazy-native.browser.mjs)" = c3e48597cb74bb5405b0405fc654f2ef10de1016
+          test "$(git hash-object tests/customer-mounted-alias-readback-native.browser.mjs)" = 2d53050f4c86a270901faacf4c664a45e763f726
+          test "$(git hash-object tests/customer-local-ceremony-review.browser.mjs)" = 993cb9ab9edf86ca9af8146ec966447d9eabaf18
+          test "$(git hash-object tests/customer-native-paid-source-copy.browser.mjs)" = 798ba1d03b7f6144ae3244eb244bf2ef04117080
+          git merge-base --is-ancestor 31b0f3a3b677f65b27b6bdd32236abb98f2e025a HEAD
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' > prior-native-index.mjs
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/design-copy.js' > prior-design-copy.js
+          test "$(git hash-object prior-native-index.mjs)" = 76ad168d12e9c15a1b20621ce60e25c0dcf7dab0
+          test "$(git hash-object prior-design-copy.js)" = 6ff46ad7cbbf2c739cfb429931fd0400be27bc17
+      - name: Current executable raw-copy assumption scan and helper native unit
+        run: |
+          set +e
+          git grep -n -E '(cmp|diff)[[:space:]].*studio\.js|dist/app/studio\.js.*(public/app/studio\.js|byte.identical)|(public/app/studio\.js).*dist/app/studio\.js' fd217ad07e79cad24c0694c0ad33346db439c49a -- .github tests tools scripts test > current-executable-studio-copy-matches.txt
+          result=$?
+          set -e
+          cat current-executable-studio-copy-matches.txt
+          test "$result" = 1
+          node --test tests/customer-workspace-static-build.test.mjs
+      - name: Exact raw-control build from prior configuration and same current source
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          git show 'fd217ad07e79cad24c0694c0ad33346db439c49a^:astro.config.mjs' > .customer-raw-control.config.mjs
+          test "$(git hash-object .customer-raw-control.config.mjs)" = e6142d13f6e38b61a989f79c411c92646468f638
+          trap 'rm -f .customer-raw-control.config.mjs' EXIT
+          ./node_modules/.bin/astro build --config .customer-raw-control.config.mjs
+          cmp public/app/studio.js dist/app/studio.js
+          test "$(sha256sum dist/app/studio.js | cut -d' ' -f1)" = 70415cf1fff3f23f4b9316fb17d96351ad1bb685926e6b5f1548509090876ff3
+          test "$(wc -c <dist/app/studio.js)" = 277597
+          mv dist dist-raw-control
+      - name: Actual product hook ordinary npm build and whole output exact differential
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run build
+          mv dist dist-product
+          node --check dist-product/app/studio.js
+          node --input-type=module - dist-product <<'NODE'
+          import assert from 'node:assert/strict';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {verifyCustomerWorkspaceArtifact} from './src/lib/customer-workspace-static-build.mjs';
+          const e=await verifyCustomerWorkspaceArtifact(pathToFileURL(resolve(process.argv[2])));
+          assert.equal(e.sourceSha256,'70415cf1fff3f23f4b9316fb17d96351ad1bb685926e6b5f1548509090876ff3');
+          assert.equal(e.servedSha256,'46f0f571ef9b9b38a125b8001d2a082e835b6c091926a2bc0de4260141b8c1bf');
+          assert.equal(e.sourceBytes,277597);assert.equal(e.servedBytes,172782);
+          console.log('CUSTOMER_PRODUCT_HOOK_EXACT '+JSON.stringify(e));
+          NODE
+          set +e
+          LC_ALL=C diff -qr dist-raw-control dist-product > full-output-difference.txt
+          result=$?
+          set -e
+          cat full-output-difference.txt
+          test "$result" = 1
+          test "$(cat full-output-difference.txt)" = 'Files dist-raw-control/app/studio.js and dist-product/app/studio.js differ'
+          cmp public/app/studio.js dist-raw-control/app/studio.js
+          git diff --exit-code -- public/app/studio.js workers/application/index.mjs src/pages/app/index.astro astro.config.mjs package.json package-lock.json
+      - name: Actual direct Astro configured Customer staging output (local build only)
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: customer-staging
+        run: |
+          ./node_modules/.bin/astro build
+          test -f .customer-staging-dist/app/index.html
+          grep -F 'src="/app/studio.js"' .customer-staging-dist/app/index.html >/dev/null
+          node --input-type=module - .customer-staging-dist <<'NODE'
+          import assert from 'node:assert/strict';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {verifyCustomerWorkspaceArtifact} from './src/lib/customer-workspace-static-build.mjs';
+          const e=await verifyCustomerWorkspaceArtifact(pathToFileURL(resolve(process.argv[2])));
+          assert.equal(e.sourceSha256,'70415cf1fff3f23f4b9316fb17d96351ad1bb685926e6b5f1548509090876ff3');
+          assert.equal(e.servedSha256,'46f0f571ef9b9b38a125b8001d2a082e835b6c091926a2bc0de4260141b8c1bf');
+          assert.equal(e.servedBytes,172782);
+          console.log('CUSTOMER_DIRECT_STAGING_HOOK_EXACT '+JSON.stringify(e));
+          NODE
+          cmp dist-product/app/studio.js .customer-staging-dist/app/studio.js
+      - name: Existing native actual packaged ordinary cards and cold owner lifecycle
+        env:
+          CUSTOMER_INVITATION_CARDS_DIST: ${{ github.workspace }}/dist-product
+          CUSTOMER_INVITATION_CARDS_PRIOR_APP: ${{ github.workspace }}/prior-native-index.mjs
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-product
+        run: node --test --test-concurrency=1 tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs tests/customer-native-cold-deeplink-reveal.browser.mjs
+      - name: Actual explicit local adjacent Customer build through product hook
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+          INVITATION_DESIGN_SWITCH_LOCAL: 'true'
+          INVITATION_DESIGN_COPY_LOCAL: 'true'
+          INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL: local-v1
+          TEST_CUSTOMER_ALIAS_READBACK_LOCAL: local-v1
+          TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1: enabled
+          TEST_CUSTOMER_FROZEN_CEREMONY_REVIEW: local-v1
+        run: |
+          npm run build
+          cmp dist-product/app/studio.js dist/app/studio.js
+          node --input-type=module - dist <<'NODE'
+          import assert from 'node:assert/strict';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {verifyCustomerWorkspaceArtifact} from './src/lib/customer-workspace-static-build.mjs';
+          const e=await verifyCustomerWorkspaceArtifact(pathToFileURL(resolve(process.argv[2])));
+          assert.equal(e.servedSha256,'46f0f571ef9b9b38a125b8001d2a082e835b6c091926a2bc0de4260141b8c1bf');
+          console.log('CUSTOMER_LOCAL_HOOK_EXACT '+JSON.stringify(e));
+          NODE
+      - name: Existing actual packaged mixed-cache, alias, calendar and paid-copy tests
+        env:
+          CUSTOMER_NATIVE_SWITCH_DEFAULT_DIST: ${{ github.workspace }}/dist-product
+          CUSTOMER_NATIVE_SWITCH_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_NATIVE_SWITCH_PRIOR_DESIGN_COPY: ${{ github.workspace }}/prior-design-copy.js
+          CUSTOMER_NATIVE_ALIAS_DEFAULT_DIST: ${{ github.workspace }}/dist-product
+          CUSTOMER_NATIVE_ALIAS_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_PAID_COPY_DEFAULT_DIST: ${{ github.workspace }}/dist-product
+          CUSTOMER_PAID_COPY_NATIVE_DIST: ${{ github.workspace }}/dist
+        run: |
+          node --test --test-concurrency=1 tests/customer-template-switch-lazy-native.browser.mjs tests/customer-mounted-alias-readback-native.browser.mjs tests/customer-local-ceremony-review.browser.mjs tests/customer-native-paid-source-copy.browser.mjs
+          cmp public/app/studio.js dist-raw-control/app/studio.js
+          git diff --exit-code
