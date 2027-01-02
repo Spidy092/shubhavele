@@ -103,12 +103,15 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  assert.equal((await call(manage,undefined,'other')).status,404);
  assert.equal((await call(guest,undefined,'')).status,404);
  assert.doesNotMatch(await readPage(live.siteTestPath,''),/Guestbook/);
- const enable={version:0,action:'settings',rsvp:'on',guestbook:'on'};
+ const enable={version:0,action:'settings',rsvp:'on',guestbook:'on',q0:'Arrival time?',deadline:'2099-05-31T17:00'};
+ assert.equal((await form(manage,{...enable,deadline:'2027-02-30T09:00'})).status,400);
  assert.equal((await form(manage,enable,'other')).status,404);
  assert.equal((await form(manage,enable)).status,303);
  assert.equal((await form(manage,enable)).status,409);
  assert.match(await readPage(live.siteTestPath,''),/RSVP and Guestbook/);
- const attending={version:1,action:'rsvp',name:'Private attendee',answer:'Yes'};
+ assert.match(await readPage(guest,'guest1'),/2099-05-31 17:00 IST/);
+ const attending={version:1,action:'rsvp',name:'Private attendee',answer:'Yes',answer0:'Private answer'};
+ assert.equal((await form(guest,{...attending,answer1:'extra'},'guest1')).status,400);
  assert.equal((await form(guest,attending,'')).status,403);
  assert.equal((await form(guest,attending,'guest1')).status,303);
  assert.equal((await form(guest,attending,'guest1')).status,409);
@@ -117,7 +120,8 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  assert.equal((await form(guest,{...attending,token:edit,answer:'Maybe'},'guest1')).status,303);
  assert.equal((await form(guest,{...attending,token:edit},'guest1')).status,409);
  assert.match(await readPage(manage,'member'),/Private attendee — Maybe/);
- assert.doesNotMatch(await readPage(guest,'guest2'),/Private attendee/);
+ assert.match(await readPage(manage,'member'),/Arrival time.*Private answer/);
+ assert.doesNotMatch(await readPage(guest,'guest2'),/Private attendee|Private answer/);
  const message={version:1,action:'guestbook',name:'Visitor',answer:'<b>Wedding wishes</b>'};
  assert.equal((await form(guest,message,'guest2')).status,400);
  message.consent='on';
@@ -137,7 +141,11 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  assert.equal((await call(guest,undefined,'guest2')).status,404);
  assert.equal((await form(guest,attending,'other')).status,404);
  await json(call(status,{action:'publish',tag:off.publicationTag}));
- assert.equal((await form(manage,{version:1,action:'settings'})).status,303);
+ assert.equal((await form(manage,{...enable,version:1,deadline:'2001-01-01T00:00'})).status,303);
+ assert.equal((await form(guest,{...attending,version:2},'guest3')).status,409);
+ assert.match(await readPage(guest,'guest3'),/RSVP closed/);
+ assert.doesNotMatch(await readPage(guest,'guest3'),/Save RSVP/);
+ assert.equal((await form(manage,{version:2,action:'settings'})).status,303);
  assert.equal((await call(guest,undefined,'guest1')).status,404);
  assert.equal((await form(guest,attending,'guest1')).status,404);
 
@@ -174,12 +182,14 @@ test('website Test checkout binds the owner, publishes only a verified revision 
    await ownerPage.goto(ownerPage.base+manage);
    await ownerPage.getByLabel('Collect private RSVPs').check();
    await ownerPage.getByLabel('Open moderated guestbook').check();
+   await ownerPage.getByLabel('Optional RSVP question 1').fill('Travel plan?');
    await ownerPage.getByText('Save settings').click();
    await expect(ownerPage.getByText('Private RSVPs',{exact:true})).toBeVisible();
    await visitor.goto(visitor.base+live.siteTestPath);
    await visitor.getByRole('link',{name:'RSVP and Guestbook'}).click();
    await visitor.getByLabel('Your name').first().fill('Browser guest');
    await visitor.getByLabel('Will you attend?').selectOption('Yes');
+   await visitor.getByLabel('Travel plan? (optional)').fill('By train');
    await visitor.getByText('Save RSVP').click();
    await expect(visitor.getByText('Saved · Yes')).toBeVisible();
    await visitor.getByLabel('Your name').last().fill('Wishes author');
@@ -191,6 +201,8 @@ test('website Test checkout binds the owner, publishes only a verified revision 
    await expect(anon.locator('body')).not.toContainText('Congratulations!');
    await ownerPage.reload();
    await expect(ownerPage.locator('body')).toContainText('Browser guest — Yes');
+   await expect(ownerPage.locator('body')).toContainText('Travel plan? — By train');
+   await expect(anon.locator('body')).not.toContainText('By train');
    await ownerPage.locator('article').filter({hasText:'Wishes author'}).getByText('Approve',{exact:true}).click();
    await expect(ownerPage.locator('article').filter({hasText:'Wishes author'})).toContainText('approved');
    await anon.reload();
