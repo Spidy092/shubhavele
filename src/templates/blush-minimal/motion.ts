@@ -81,6 +81,7 @@ function roseSurface(canvas: HTMLCanvasElement, invalidate: () => void) {
 
 export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const main = find('.bm-main');
   const hero = find('.bm-hero');
   const paper = find('.bm-paper');
   const garden = find('.bm-garden');
@@ -103,6 +104,8 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   let pull = 0;
   let heroVisible = true;
   let visualTop = 0;
+  let lastGesture = -Infinity;
+  let following = false;
   let gardenVisible = false;
   let openness = 0;
   let pointerX = 0, pointerY = 0;
@@ -129,6 +132,7 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     const height = window.innerHeight;
     return {
       height, width: window.innerWidth,
+      end: main.getBoundingClientRect().height - height,
       range: Math.max(1, document.documentElement.scrollHeight - height),
       cover: hero.offsetHeight,
       letter: transitions.topOf(intro), letterHeight: intro.offsetHeight,
@@ -150,9 +154,16 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     }
     const { height: h, width, cover, letter, letterHeight, flower, flowerHeight } = layout;
     const actual = Math.max(0, window.scrollY);
-    const top = transitions.update(actual, h, width, elapsed);
+    const previousTop = following ? Math.min(visualTop, Math.max(actual, layout.end)) : actual;
+    const top = transitions.update(actual, h, width, elapsed, previousTop);
+    // Sticky sheets stop at the end of main. If the fling reaches the
+    // footer early, keep it just below the closing scene until it catches up.
+    const shift = actual - Math.max(layout.end, top);
+    if (shift > 0) root.style.setProperty('--footer-shift', '0 ' + shift + 'px');
+    else root.style.removeProperty('--footer-shift');
     visualTop = top;
     dirty = top !== actual;
+    following = dirty;
     const departure = clamp(top / cover);
     if (heroVisible && departure >= .38) ctx?.clearRect(0, 0, width, h);
     heroVisible = departure < .38;
@@ -206,6 +217,27 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     }
   }
 
+  // Only continuous user input gets a trailing animation. Leave keyboard
+  // navigation, focus jumps, page restoration and programmatic scrolling direct.
+  function gesture() {
+    lastGesture = performance.now();
+  }
+
+  function jump() {
+    lastGesture = -Infinity;
+    following = false;
+    invalidate();
+  }
+
+  function onScroll() {
+    const now = performance.now();
+    if (active() && now - lastGesture < 180) {
+      following = true;
+      lastGesture = now; // Include native momentum after the finger lifts.
+    }
+    invalidate();
+  }
+
   function resize() {
     needsMeasure = true;
     const scale = Math.min(devicePixelRatio || 1, 1.5);
@@ -214,7 +246,12 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     if (petals.width !== width) petals.width = width;
     if (petals.height !== height) petals.height = height;
     ctx?.setTransform(scale, 0, 0, scale, 0, 0);
-    invalidate();
+    // A collapsing mobile toolbar changes the height during the swipe.
+    if (layout && layout.width === innerWidth && Math.abs(layout.height - innerHeight) < layout.height * .25) {
+      invalidate();
+    } else {
+      jump();
+    }
   }
 
   function syncMotion() {
@@ -225,20 +262,25 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     root.toggleAttribute('data-bm-motion', active());
     if (!active()) {
       transitions.clear();
+      root.style.removeProperty('--footer-shift');
       paper.style.removeProperty('visibility');
       ctx?.clearRect(0, 0, innerWidth, innerHeight);
     }
-    invalidate();
+    jump();
   }
   pause.addEventListener('click', () => {
     paused = !paused;
     syncMotion();
   });
   reduced.addEventListener('change', syncMotion);
-  document.addEventListener('visibilitychange', invalidate);
-  window.addEventListener('pageshow', invalidate);
+  document.addEventListener('visibilitychange', jump);
+  window.addEventListener('pageshow', jump);
+  window.addEventListener('keydown', jump, true);
+  root.addEventListener('focusin', jump, true);
+  window.addEventListener('wheel', gesture, { passive: true });
+  window.addEventListener('touchmove', gesture, { passive: true });
   window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('scroll', invalidate, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('pointermove', event => {
     if (!active() || event.pointerType !== 'mouse' || !(heroVisible || gardenVisible)) return;
     pointerX = event.clientX / innerWidth * 2 - 1;

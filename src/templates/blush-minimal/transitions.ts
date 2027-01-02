@@ -5,6 +5,19 @@ function ease(start: number, end: number, value: number) {
   return t * t * (3 - 2 * t);
 }
 
+// A quick one-screen gesture should still show the full reveal. Ease the
+// last few pixels and accelerate through excess distance on a long fling.
+// A single target replaces any earlier input, so scenes never queue up.
+function follow(current: number, target: number, height: number, elapsed: number) {
+  const distance = Math.abs(target - current);
+  if (distance < .5) return target;
+  const step = height * elapsed / 980;
+  const excess = Math.max(0, distance - height);
+  const limit = step + excess * (1 - Math.exp(-elapsed / 135));
+  const eased = distance * (1 - Math.exp(-elapsed / 95));
+  return current + Math.sign(target - current) * Math.min(limit, eased);
+}
+
 // The sections keep their natural document positions. During one viewport of
 // overlap, hold the outgoing page's last screen and bring in the next first screen.
 export function createTransitions(root: HTMLElement, invalidate: () => void) {
@@ -129,7 +142,7 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
   root.addEventListener('focusin', event => {
     const node = event.target;
     if (!(node instanceof HTMLElement) || !node.matches('a, button, input, textarea, [tabindex="0"]')) return;
-    const page = node.closest<HTMLElement>('[data-arriving], [data-departing]');
+    const page = node.closest<HTMLElement>('[data-arriving], [data-departing], [data-bm-hold]');
     if (!page || !node.matches(':focus-visible')) return;
     const center = topOf(node) + node.offsetHeight / 2;
     const start = offsets.get(page)!;
@@ -140,9 +153,18 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
 
   let outgoing: HTMLElement | undefined;
   let incoming: HTMLElement | undefined;
-  let position = 0;
+  let held: HTMLElement | undefined;
+
+  function release() {
+    if (!held) return;
+    delete held.dataset.bmHold;
+    held.style.removeProperty('--rest-top');
+    held.style.removeProperty('--rest-bottom');
+    held = undefined;
+  }
 
   function clear() {
+    release();
     if (!incoming || !outgoing) return;
     delete outgoing.dataset.departing;
     delete incoming.dataset.arriving;
@@ -164,35 +186,39 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
     garden.style.removeProperty('--rose-y');
   }
 
-  function update(top: number, height: number, width: number, elapsed: number) {
+  function update(actual: number, height: number, width: number, elapsed: number, previous: number) {
+    const top = follow(previous, actual, height, elapsed);
     const index = pages.findIndex((page, i) => i > 0 && offsets.get(page)! > top);
     const next = pages[index];
-    const last = pages[index - 1];
-    if (!next || !last) {
-      clear();
-      return top;
-    }
-    const boundary = offsets.get(next)! - top;
-    const span = Math.min(height, heights.get(last)!, heights.get(next)!);
+    const last = index < 0 ? pages[pages.length - 1] : pages[index - 1];
+    const end = next ? offsets.get(next)! : Infinity;
+    const boundary = end - top;
+    const span = Math.min(height, heights.get(last)!, next ? heights.get(next)! : height);
+
     if (boundary >= span) {
-      clear();
+      // Don't add latency to ordinary scrolling within a long chapter.
+      if (!incoming && !held && actual >= offsets.get(last)! && actual <= end - span) {
+        return actual;
+      }
+      // A flick can overshoot the reveal. Glide to the native offset
+      // before releasing the sheet, without writing the scroll position.
+      if (incoming) clear();
+      if (top === actual) {
+        release();
+        return actual;
+      }
+      if (held !== last) {
+        release();
+        held = last;
+        last.dataset.bmHold = '';
+      }
+      const y = offsets.get(last)! - top;
+      last.style.setProperty('--rest-top', y + 'px');
+      last.style.setProperty('--rest-bottom', height - heights.get(last)! - y + 'px');
       return top;
     }
 
-    // Smooth small wheel steps in the artwork only. Never delay a jump,
-    // a keyboard action, or the return to ordinary document scrolling.
-    const target = 1 - boundary / span;
-    if (incoming !== next) position = target < .25 ? 0 : target > .75 ? 1 : target;
-    if (Math.abs(position - target) > .32) {
-      position = target;
-    } else {
-      position += (target - position) * (1 - Math.exp(-elapsed / 42));
-      // Reduce lag near either end so even a quick flick settles before release.
-      const lag = Math.min(target, 1 - target) * .6;
-      position = Math.max(target - lag, Math.min(target + lag, position));
-      if (Math.abs(position - target) < .0002) position = target;
-    }
-    // Reach a resting pose before the browser releases the sticky edge.
+    const position = 1 - boundary / span;
     const t = Math.min(1, Math.max(0, (position - .025) / .95));
     const name = next.dataset.bmPage!;
     const shot = shots.get(next);
@@ -286,7 +312,7 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
     stage.style.setProperty('--shower', String(ease(.07,.32,t) * (1 - ease(.50,.87,t))));
     if (t > .07 && t < .87) scatter(t, index % 2 ? 1 : -1, width, height);
     // Drive the rose, sunset and text with the same position as their masks.
-    return position === target ? top : offsets.get(next)! - span * (1 - position);
+    return top;
   }
   return { measure, update, topOf, clear, prepareBand };
 }

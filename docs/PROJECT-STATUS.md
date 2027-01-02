@@ -1,3 +1,9 @@
+## 2 January 2027 · Blush Minimal transition timing
+
+A full-screen swipe or wheel movement gives the artwork about one second to move between sections. The browser scrolls immediately. All six reveals follow the latest position, so a reversal can interrupt a reveal and a longer fling catches up without replaying a queue. Keyboard navigation, pause and reduced motion bypass the delay.
+
+In local Chromium runs at 320 × 568, 390 × 844 and 1440 × 900, a single wheel event of one screen previously skipped the opening ring. After the change it was visible above 25% opacity for about 0.7–0.8 seconds. Emulated touch reversals showed no drift at the outgoing edge across all six boundaries. The [browser test](../tests/blush-minimal.spec.ts) covers timing, reversal, the last scene and a multi-screen fling. Physical phone testing remains unverified.
+
 ## 2 January 2027 · Blush Minimal scroll performance
 
 The browser now holds the two visible sections in place while the artwork moves. Measurements run on layout changes. The photographs scale inside a fixed crop, the letter background paints separately and the WebGL meshes use fewer vertices. The six transitions still follow native scrolling and respect pause and reduced motion.

@@ -666,3 +666,76 @@ test('pinned scenes stay still between animation frames when a scroll reverses',
     }
   }
 });
+
+test('fast wheel input leaves time for a reveal and can reverse without queuing scenes', async ({ page }) => {
+  const height = 844;
+  await page.setViewportSize({ width: 390, height });
+  const start = new Date('2027-01-02T06:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(+start + 5000));
+  await page.goto(URL);
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('[data-bm-cover-open]').evaluate((el: HTMLElement) => el.click());
+  await page.clock.runFor(1800);
+
+  // Freeze only the animation clock. Chromium still scrolls the actual
+  // document immediately and dispatches its own wheel and scroll events.
+  const wheel = async (delta: number) => {
+    const y = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, delta);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(y + delta);
+  };
+  const pinned = page.locator('[data-departing], [data-arriving], [data-bm-hold]');
+  const stage = page.locator('.bm-passage');
+  const ring = stage.locator('.bm-bands');
+  const arrival = () => page.locator('#details').evaluate((node: HTMLElement) =>
+    Number(node.style.getPropertyValue('--arrive')));
+  await wheel(height);
+  await page.clock.runFor(500);
+  await expect(stage).toHaveAttribute('data-passage', 'letter');
+  await expect(ring).toHaveCSS('opacity', '1');
+  expect(await arrival()).toBe(0);
+  await page.clock.runFor(275);
+  expect(await arrival()).toBeGreaterThan(0);
+  expect(await arrival()).toBeLessThan(1);
+  await page.clock.runFor(825);
+  await expect(pinned).toHaveCount(0);
+
+  await wheel(-height);
+  await page.clock.runFor(380);
+  await expect(ring).toHaveCSS('opacity', '1');
+  await wheel(height);
+  await page.clock.runFor(480);
+  expect(await arrival()).toBe(1);
+  await page.clock.runFor(900);
+  await expect(pinned).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(height);
+
+  // Overshoot the closing scene. The footer must wait for the ring,
+  // then land at exactly the position requested by the wheel.
+  await page.locator('#closing').evaluate((el: HTMLElement) => new Promise<void>(resolve => {
+    window.addEventListener('scroll', () => resolve(), { once: true });
+    scrollTo({ top: el.offsetTop - innerHeight, behavior: 'instant' });
+  }));
+  await page.clock.runFor(80);
+  await wheel(height + 80);
+  await page.clock.runFor(500);
+  await expect(stage).toHaveAttribute('data-passage', 'signature');
+  const footerTop = () => page.locator('.bm-footer').evaluate(el => el.getBoundingClientRect().top);
+  expect(Math.abs(await footerTop() - height)).toBeLessThan(1);
+  await page.clock.runFor(1100);
+  expect(Math.abs(await footerTop() - (height - 80))).toBeLessThan(1);
+  await expect(pinned).toHaveCount(0);
+
+  // A multi-screen fling must not show a later section through the cover.
+  await wheel(-await page.evaluate(() => scrollY));
+  await page.clock.runFor(2100);
+  await expect(pinned).toHaveCount(0);
+  await wheel(height * 3);
+  await page.clock.runFor(32);
+  await expect(stage).toHaveAttribute('data-passage', 'letter');
+  await expect(page.locator('#programme')).toHaveCSS('opacity', '0');
+  await page.clock.runFor(1900);
+  await expect(stage).toHaveAttribute('data-passage', 'aisle');
+  await expect(page.locator('#programme')).toHaveCSS('opacity', '1');
+});

@@ -1,5 +1,5 @@
 /* At rest each chapter is ordinary, selectable page content. The two adjoining
-   scenes move together only while their common boundary is in the viewport. */
+   scenes move together until their visual transition has settled. */
 .bm-passage { display: none; }
 .bm-main { overflow: clip; }
 .bm :is(#programme, #couple) { background: var(--cream); }
@@ -21,14 +21,29 @@
 @media (prefers-reduced-motion: no-preference) {
   /* Let the browser hold both sheets on the same scroll layer. Offsetting
      them by scrollY in script leaves the paper one frame behind touch input. */
+  .bm[data-bm-motion] { overflow: clip; }
+  [data-bm-motion] :is(.bm-main, .bm-footer) { translate: var(--footer-shift, none); }
   [data-bm-motion] .bm-main { overflow-anchor: none; }
   [data-bm-motion] .bm-main > section:first-child { display: contents; }
   [data-bm-motion] .bm-paper { position: fixed; }
-  [data-bm-motion] .bm-main :is([data-arriving], [data-departing]) {
+  /* Pin both edges through the easing tail, even if a swipe has already
+     moved the document past the boundary. Keep later pages underneath. */
+  [data-bm-motion] .bm-main :is([data-arriving], [data-departing], [data-bm-hold]) {
     position: sticky;
+    z-index: 1;
   }
-  [data-departing] { top: var(--pin); overflow: clip; }
-  [data-arriving] {
+  /* A fast fling can put another chapter behind the translucent cover or
+     above a pinned photo. Keep it focusable for keyboard navigation. */
+  .bm-main:has([data-arriving], [data-bm-hold])
+    [data-bm-page]:not([data-arriving], [data-departing], [data-bm-hold]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  [data-bm-hold] { top: var(--rest-top); bottom: var(--rest-bottom); }
+  [data-departing] { top: var(--pin); bottom: 0; overflow: clip; }
+  [data-bm-motion] .bm-main [data-arriving] {
+    z-index: 2;
+    top: 0;
     bottom: var(--pin);
     clip-path: var(--window);
   }
