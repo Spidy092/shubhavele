@@ -44,7 +44,7 @@ function edges(content){
 async function minify(source){
  assert.equal(esbuildVersion,'0.28.2','Customer artifact compiler version requires explicit review');
  const code=source.toString('utf8');
- assert.deepEqual(Buffer.from(code,'utf8'),source,'Customer module must be UTF-8');
+ assert.ok(Buffer.from(code,'utf8').equals(source),'Customer module must be UTF-8');
  const result=await transform(code,options);
  assert.deepEqual(result.warnings,[]);
  const output=Buffer.from(result.code,'utf8');
@@ -71,7 +71,9 @@ async function files(dir){
 export async function packageCustomerWorkspaceArtifact(dir){
  const {source,target}=await files(dir);
  const raw=await fs.readFile(source),before=await fs.readFile(target);
- assert.deepEqual(before,raw,'Expected Astro raw Customer public file before packaging');
+ // Exact byte equality without constructing an unbounded assertion diff
+ // for the deliberately rejected large raw/minified or drifted Buffers.
+ assert.ok(before.equals(raw),'Expected Astro raw Customer public file before packaging');
  const {output,evidence}=await minify(raw);
  const mode=(await fs.stat(target)).mode&0o777;
  const temporary=target+'.customer-pack-'+randomUUID()+'.tmp';
@@ -80,14 +82,14 @@ export async function packageCustomerWorkspaceArtifact(dir){
    const handle=await fs.open(temporary,'wx',mode);created=true;
    try{await handle.writeFile(output);}finally{await handle.close();}
    // No hidden source change or concurrent output replacement is accepted.
-   assert.deepEqual(await fs.readFile(source),raw,'Customer source changed during packaging');
-   assert.deepEqual(await fs.readFile(target),before,'Customer output changed during packaging');
+   assert.ok((await fs.readFile(source)).equals(raw),'Customer source changed during packaging');
+   assert.ok((await fs.readFile(target)).equals(before),'Customer output changed during packaging');
    await fs.rename(temporary,target);
    created=false;
  }finally{if(created)await fs.unlink(temporary);}
  // Verify complete bytes before Astro reports a successful build.
- assert.deepEqual(await fs.readFile(target),output);
- assert.deepEqual(await fs.readFile(source),raw);
+ assert.ok((await fs.readFile(target)).equals(output),'Customer output bytes differ from the configured transform');
+ assert.ok((await fs.readFile(source)).equals(raw),'Customer source changed during packaging');
  return evidence;
 }
 
@@ -95,7 +97,7 @@ export async function packageCustomerWorkspaceArtifact(dir){
 export async function verifyCustomerWorkspaceArtifact(dir){
  const {source,target}=await files(dir),raw=await fs.readFile(source);
  const {output,evidence}=await minify(raw);
- assert.deepEqual(await fs.readFile(target),output,'Customer served module is not the deterministic configured transform');
+ assert.ok((await fs.readFile(target)).equals(output),'Customer served module is not the deterministic configured transform');
  return evidence;
 }
 export function customerWorkspaceStaticBuild(){
