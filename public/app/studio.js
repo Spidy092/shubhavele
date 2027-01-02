@@ -2987,10 +2987,12 @@ function schedulePublicationExpiry(view, renderedAt) {
   },Math.max(1,Math.min(2147483647,cutoff-Date.now())));
 }
 function permanentPublicationControlAvailable(control) {
-  const row=control.closest('#publication-link li[data-permanent-publication]');
+  const row=control.closest('li[data-permanent-publication]');
   if(!row)return true; // private checkout and shared preview controls are separate
+  // Copy runs in an existing deferred job; a detached prior permanent row
+  // remains a permanent control and cannot be reclassified as unrelated.
   const inv=state.inv;
-  const eligible=state.features.catalogueConfirmed&&!state.features.teamTestCheckoutOnly&&inv&&verifiedOwner()&&!scopeMask&&!formalCandidate(inv);
+  const eligible=row.isConnected&&row.parentElement===$('publication-link')&&state.features.catalogueConfirmed&&!state.features.teamTestCheckoutOnly&&inv&&verifiedOwner()&&!scopeMask&&!formalCandidate(inv);
   const view=customerHostingPresentation(eligible?state.publication:null,{origin:location.origin,now:Date.now(),uncertain:state.publicationUncertain});
   if(view.link&&inv){
     if(control.matches('button[data-action="copy"]')){
