@@ -21,7 +21,7 @@ const publicOfferLocal=process.env.TEST_PUBLIC_OFFER_APP_READ==='enabled' && pro
 const publicOfferOrdinary=!publicOfferLocal&&publicBuild.target==='apex-primary';
 const localOfferReview=publicOfferOrdinary&&process.env.TEST_CUSTOMER_ATOMIC_OFFER_REVIEW==='local-v1'&&
  process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.CF_PAGES===undefined&&
- process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined&&
+ process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
  typeof offerOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(offerOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
