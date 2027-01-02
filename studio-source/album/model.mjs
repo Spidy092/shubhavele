@@ -74,7 +74,11 @@ export function encodeLayoutCard(s){
 export function newSpreadFromLayout(text){
  if(typeof text!=='string'||text.length>LAYOUT_CARD_MAX_BYTES)throw invalid();
  let c;try{c=JSON.parse(text);}catch{throw invalid();}
- const sides=validate(c),s=spread();s.mode=c.mode;
+ const sides=validate(c);
+ // A valid v1 card is a flat string-only object. Count JSON string tokens
+ // after parsing to reject otherwise discarded duplicate members.
+ if((text.match(/"(?:[^"\\]|\\.)*"/g)||[]).length!==2*Object.keys(c).length)throw invalid();
+ const s=spread();s.mode=c.mode;
  for(const side of sides)s[side].layout=c[side];
  return s;
 }
