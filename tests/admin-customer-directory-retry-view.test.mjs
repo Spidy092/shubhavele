@@ -69,3 +69,12 @@ test('malformed page still preserves the valid search alone',async()=>{
   const url=await recovery('?page=invalid&q=fictional');
   assert.deepEqual([...url.searchParams],[['q','fictional']]);
 });
+
+test('directory failure provides labeled navigation and existing 44px wrapping link styles',async()=>{
+  const response=render(new URL(directory+'?page=3&q=fictional',origin));
+  assert.equal(response.status,503);
+  const markup=await response.text();
+  assert.match(markup,/<nav aria-label="Customer directory recovery"><a href="\/admin\/customers\/\?page=3&amp;q=fictional">Reload customer directory<\/a><a href="\/admin\/">Back to Super Admin<\/a><\/nav>/);
+  assert.match(markup,/nav\{display:flex;flex-wrap:wrap;/);
+  assert.match(markup,/nav a\{[^}]*display:inline-flex;[^}]*min-height:44px/);
+});
