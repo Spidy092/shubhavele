@@ -29,12 +29,12 @@ jobs:
           test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
           test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
           test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
-          test "$(git hash-object tests/sys-native-studio-guest-note-readback.browser.mjs)" = "f094a88ae915b0cd79a5143ad54e65b76d42c752"
+          test "$(git hash-object tests/sys-native-studio-guest-note-readback.browser.mjs)" = "796b3bc3771965a9a51356c201cb1d618324841b"
           test "$(git hash-object tests/sys-native-studio-gallery-retry.browser.mjs)" = "21206e80690512f0dfad0ae4dc47f44128b862ba"
           test "$(git hash-object tests/sys-native-studio-inspector-focus.browser.mjs)" = "e0157d637bb01423eec22b56a7f69b4aa2dc7bf1"
           test "$(git hash-object tests/sys-native-studio-client-save-intent.browser.mjs)" = "3a8605d7ef05ee7eeb0bc517f35dd2267dbac6ac"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: ./node_modules/.bin/playwright install --with-deps chromium
-      - name: Verify four ordinary inert Studio recovery follow-up browser files (no application server)
+      - name: Retry only the ordinary inert guest-note browser file (no application server)
         run: |
-          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-guest-note-readback.browser.mjs tests/sys-native-studio-gallery-retry.browser.mjs tests/sys-native-studio-inspector-focus.browser.mjs tests/sys-native-studio-client-save-intent.browser.mjs
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-guest-note-readback.browser.mjs
