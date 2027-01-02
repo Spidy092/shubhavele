@@ -82,7 +82,11 @@ async function staticService(dist){
  for(const name of ['studio.js','razorpay-test-checkout.js']){
   const actual=await fs.readFile(resolve(base,'app',name));
   const current=await fs.readFile(resolve(root,'public/app',name));
-  if(!actual.equals(current))throw Error('Build does not match reviewed source');
+  if(!actual.equals(current)){
+   if(name!=='studio.js')throw Error('Build does not match reviewed source');
+   const {verifyCustomerWorkspaceArtifact}=await import('../../src/lib/customer-workspace-static-build.mjs');
+   await verifyCustomerWorkspaceArtifact(pathToFileURL(base));
+  }
  }
  await fs.access(resolve(base,'app/index.html'));
  return async req=>{

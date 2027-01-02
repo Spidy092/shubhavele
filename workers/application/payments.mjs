@@ -810,7 +810,8 @@ async function createRazorpayOrder(env,input,options) {
       hosting_offer,hosting_days,provider_mode,merchant_ref,provider_receipt,payer_subject)
     SELECT ?,i.id,r.id,?,?,'razorpay',?,'creating',?,?,?,?,'test',?,?,?
     FROM invitations i JOIN revisions r ON r.invitation_id=i.id
-    WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
+    WHERE i.id=? AND i.owner_id=? AND r.id=? AND r.draft_version=i.draft_version
+    AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
     ${ctx.team?`AND NOT EXISTS(SELECT 1 FROM payment_orders p WHERE p.invitation_id=i.id AND p.state='paid')`:''}
     ${env.commerceSequence ? `AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))
         AND EXISTS (SELECT 1 FROM commerce_events WHERE seq=? AND action='activate'

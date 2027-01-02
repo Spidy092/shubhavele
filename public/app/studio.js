@@ -2971,11 +2971,28 @@ async function uploadFile(file, sectionId = '') {
   designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
-    const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
-      method: 'POST', body: file, headers: { 'Content-Type': file.type },
-    }), 'asset');
-    const id = plain(uploaded?.id || uploaded?.assetId);
-    if (!id) throw new ApiError(502, {});
+    const path = invitePath(inv.id) + '/uploads';
+    const attempt = ordinaryUpload && globalThis.crypto?.randomUUID?.();
+    const headers = attempt ? { 'X-Upload-Attempt': attempt } : {};
+    const assetId = data => {
+      const asset = unwrap(data, 'asset');
+      const id = plain(asset?.id || asset?.assetId);
+      if (!id) throw new ApiError(502, {});
+      return id;
+    };
+    let id;
+    try {
+      id = assetId(await api(path, { method: 'POST', body: file,
+        headers: { ...headers, 'Content-Type': file.type } }));
+    } catch (error) {
+      if (!attempt || state.inv !== inv || verifiedOwner() !== inv.formalOwnerId ||
+          (error instanceof ApiError && error.status > 0 && error.status < 500 && error.status !== 408) ||
+          error.data?.error === 'upload_policy_not_configured') throw error;
+      // Only read the committed receipt. Never send the photo twice.
+      try { id = assetId(await api(path, { headers })); }
+      catch { throw error; }
+    }
+    if (attempt && verifiedOwner() !== inv.formalOwnerId) return;
     const liveSection = sectionId ? sectionFinder(sectionId) : null;
     if (state.inv !== inv || (sectionId && !liveSection)) return;
     // An explicit removal while the replacement was uploading is a newer edit.
@@ -3444,6 +3461,10 @@ function renderPublication() {
   $('sandbox-price').textContent = price
     ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
     : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  if (selectPlan && price && inv && Number.isSafeInteger(inv.version)) {
+    $('sandbox-price').textContent += ' This order covers one invitation, saved version ' + inv.version +
+      '. Payment confirmation queues that version for publication. Later edits stay private until you republish.';
+  }
   if (selectPlan && state.features.saleEndsAt) {
     $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
   }
@@ -3651,7 +3672,7 @@ async function checkout(event) {
     if (!state.features.catalogueConfirmed || (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly))) return;
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
-    if (state.inv !== inv) return;
+    if (!currentScope() || (!resume && (state.dirty || state.flight || state.uploading))) return;
     const displayedQuote = resume ? sandboxQuote(prior) : state.features.sandboxPrice;
     if (!displayedQuote) { tell('error', 'The checkout amount is unavailable. Check payment status before paying.'); return; }
     const phone = form.elements.namedItem('customerPhone');
@@ -3661,7 +3682,8 @@ async function checkout(event) {
     setCheckoutPhoneError();
     let data;
     try {
-      data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
+      data = await api(invitePath(inv.id) + '/orders', { method: 'POST',
+        headers: resume ? {} : { 'X-Reviewed-Draft-Version': String(inv.version) }, json: {
         customerPhone, ...(!resume && state.features.hostingOffer ? {hostingOfferKey:$('hosting-plan').value} : {}),
         ...(resume ? { resumeOrderId: orderId(prior) } : {}),
       } });
@@ -3678,6 +3700,10 @@ async function checkout(event) {
         setCheckoutPhoneError('Enter a 10-digit phone number. You can include +91.');
         const active = document.activeElement;
         if (active === recoveryFocus || active === document.body || form.contains(active)) phone.focus();
+        return;
+      }
+      if (confirmedNoOrder && error instanceof ApiError && error.data?.error === 'reviewed_draft_changed') {
+        tell('error', 'Your saved invitation changed. Reopen it and review the latest version before checkout.');
         return;
       }
       if (confirmedNoOrder && error instanceof ApiError && error.data.error === 'hosting_offer_changed') {

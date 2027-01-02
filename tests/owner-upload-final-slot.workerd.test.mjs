@@ -96,7 +96,7 @@ test('two verified owner sessions contend for the last photo slot without changi
     const statements = sql.replace(/^\s*--.*$/gm, '').split(';').map(line => line.trim()).filter(Boolean);
     await db.batch(statements.map(statement => db.prepare(statement)));
   }
-  function request(path, { cookie, method = 'GET', json, image, label } = {}) {
+  function request(path, { cookie, method = 'GET', json, image, label, attempt } = {}) {
     const url = new URL(path, origin);
     assert.equal(url.origin, origin);
     return runtime.dispatchFetch(url, {
@@ -105,6 +105,7 @@ test('two verified owner sessions contend for the last photo slot without changi
         ...(cookie ? { cookie } : {}), ...(['GET', 'HEAD'].includes(method) ? {} : { origin }),
         ...(json ? { 'content-type': 'application/json' } : {}),
         ...(image ? { 'content-type': 'image/png' } : {}),
+        ...(attempt ? { 'X-Upload-Attempt': attempt } : {}),
         ...(label ? { 'x-fixture-photo-slot': label } : {}),
       },
       ...(json ? { body: JSON.stringify(json) } : image ? { body: image } : {}),
@@ -197,7 +198,17 @@ test('two verified owner sessions contend for the last photo slot without changi
   assert.deepEqual(await privateBytes(left.cover.url, tabA), images[0]);
 
   assert.deepEqual(await rows(right.saved), originalRight, 'the other invitation is not charged a photo slot');
-  await json(await upload(right.saved, tabB, images[1]), 201);
+  const path = '/api/invitations/' + right.saved.id + '/uploads';
+  const attempt = crypto.randomUUID();
+  const uploadRequest = {method:'POST', cookie:tabB, image:images[1], attempt};
+  const receipt = await json(await request(path, uploadRequest), 201);
+  assert.deepEqual(await json(await request(path, {cookie:tabA, attempt}), 200), receipt);
+  assert.deepEqual(await json(await request(path, uploadRequest), 201), receipt);
+  assert.equal((await request(path, {...uploadRequest,image:images[0]})).status,409);
+  assert.equal((await request(path, {...uploadRequest,attempt:crypto.randomUUID()})).status,409);
+  assert.equal((await request(path, {...uploadRequest,attempt:'invalid'})).status,400);
+  assert.equal((await request('/api/invitations/'+left.saved.id+'/uploads',{cookie:tabA,attempt})).status,404);
+  assert.equal((await keys(right.saved)).length,2);
   assert.equal((await rows(right.saved)).length, 2, 'the second invitation still has its own final slot');
   for (const [index, item] of [left, right].entries()) {
     assert.deepEqual(await json(await request('/api/invitations/' + item.saved.id, { cookie: tabB }), 200), item.saved);

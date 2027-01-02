@@ -46,7 +46,7 @@ test('Exact ordinary return/payment/publication words distinguish actual current
     if(p==='/api/invitations/'+id+'/publication')return reply({...noPublication,entitled:c.entitled,pending:c.pending??null,...(c.checkoutOrderId?{checkoutOrderId:c.checkoutOrderId}:{})});
     return reply({error:'not_found'},404);
    }
-   if(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|design-copy\.js|customer-(?:planning|registration-drafts|registration-presentation|hosting-presentation|payment-presentation)\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
+   if(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|design-copy\.js|invitation-list-cards\.js|customer-(?:planning|registration-drafts|registration-presentation|hosting-presentation|payment-presentation)\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
    const file=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));assert.ok(file.startsWith(dist+sep));
    try{return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html',body:await readFile(file)});}catch{return route.abort();}
   });

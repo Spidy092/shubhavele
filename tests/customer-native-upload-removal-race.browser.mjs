@@ -95,6 +95,7 @@ for(const target of ['cover','section']) test('native owner removes '+target+' b
     const id=JSON.parse(body.toString('utf8')).id;
     assert.ok(typeof id==='string'&&id.length>0);acceptedIds.push(id);
     if(attempt===2){accepted(id);await hold;}
+    if(attempt===3)return route.abort('internetdisconnected'); // committed, acknowledgement lost
    }
    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
   }
@@ -117,7 +118,7 @@ for(const target of ['cover','section']) test('native owner removes '+target+' b
  const file={name:'fictional-replacement.png',mimeType:'image/png',buffer:target==='cover'?pixels[1]:pixels[0]};
  await remove.waitFor();
  await input.setInputFiles(file);
- await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes('Choose the file again to retry'),noticeSelector);
+ await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes('Upload not confirmed'),noticeSelector);
  await page.waitForFunction(sel=>document.querySelector(sel)&&!document.querySelector(sel).disabled,inputSelector);
  assert.equal(posts,1);assert.deepEqual(writes,[]);await confirm(seed);
  let removed;

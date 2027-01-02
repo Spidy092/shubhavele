@@ -157,7 +157,7 @@ test('D23 approved local cold-route engineering roster, five per profile and rou
    const pre=await page.evaluate(()=>({at:performance.now(),observed:window.labRaw?{lcp:[...window.labRaw.lcp],shifts:[...window.labRaw.shifts],supported:window.labRaw.supported}:null}));
    if(action){
     await action.click();
-    if(routeName==='catalogue'){await expect(action).toHaveAttribute('aria-pressed','true');assert.ok(await page.locator('#collection article[data-category="birthday"]:visible').count()>0);await expect(page.locator('#collection article:not([data-category="birthday"]):visible')).toHaveCount(0);}
+    if(routeName==='catalogue'){await expect(action).toHaveAttribute('aria-pressed','true');assert.ok(await page.locator('#collection article[data-category="birthday"]:visible').count()>0);await expect(page.locator('#collection article[data-category]:not([data-category="birthday"]):visible')).toHaveCount(0);}
     else{
      await expect(page.locator('#draft-form [name=title]')).toHaveValue(wording);await expect(page.locator('#draft-form')).toBeVisible();await expect(page.locator('#save-state')).toHaveText('Saved');
      await expect(page.locator('#editor-draft-version')).toContainText('Saved draft version '+persisted.version);await expect(page.locator('#private-preview')).toHaveAttribute('href',previewPath);
