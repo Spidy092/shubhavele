@@ -20,11 +20,37 @@ const wrapper=`
 import app from './workers/application/index.mjs';
 import {getIdentity} from './workers/application/auth.mjs';
 import {queuePublication,getPublicationStatus,PublicationError} from './workers/application/publication.mjs';
+import {queueLocalCalendarReminderIntents,readLocalCalendarReminderIntents} from './tests/fixtures/hosting-calendar-reminder-intents.mjs';
 import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';
 const fixture=checkoutFixture(app);
 let mode='off',firstAttempts=0,firstWrites=0,firstConditions=[];
 export default {async fetch(req,env,ctx){
  const path=new URL(req.url).pathname;
+ if(path==='/__fixture/calendar-reminders'&&req.method==='POST'){
+  if(env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||new URL(req.url).origin!==env.APP_ORIGIN)return new Response(null,{status:404});
+  const identity=await getIdentity(req,env);
+  if(!identity?.emailVerified)return Response.json({error:'not-authorized'},{status:401});
+  const {mode,input}=await req.json();
+  const settings={...input,ownerId:identity.id};
+  let raced=0;
+  if(mode==='race'){
+   const db=env.DB;
+   env={...env,DB:{batch:db.batch.bind(db),withSession:db.withSession.bind(db),prepare(sql){
+    const native=db.prepare(sql);
+    if(!sql.includes('INSERT INTO hosting_reminder_intents'))return native;
+    return {bind(...args){const statement=native.bind(...args);return {async run(){
+     // Disposable synthetic current-owner scope mutation AFTER the existing
+     // verified receipt/body read and immediately before the native INSERT.
+     const update=await db.prepare("UPDATE invitations SET owner_id='fictional-raced-owner' WHERE id=? AND owner_id=?").bind(settings.invitationId,identity.id).run();
+     if(update.meta.changes!==1)throw Error('fixture race did not mutate scope');
+     raced++;
+     return statement.run();
+    }}}};
+   }}};
+  }
+  const value=mode==='read'?await readLocalCalendarReminderIntents(env,settings):await queueLocalCalendarReminderIntents(env,settings);
+  return Response.json(value,{headers:{'x-fixture-reminder-race':String(raced)}});
+ }
  if(path==='/__fixture/grace-clock-status'&&req.method==='POST'){
   // Native session verified at the real clock, then only the disposable
   // owner-status function observes a deterministic future boundary.
@@ -107,7 +133,7 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),
   TEST_HOSTING_SOLD_ORDER_CARRIER:'enabled',TEST_HOSTING_CALENDAR_WITHDRAWAL:'local-v1',TEST_HOSTING_CALENDAR_FIXED_BRIDGE:'local-v1',TEST_HOSTING_CALENDAR_FIRST_EMITTER:'local-v1',
-  ...(grace?{TEST_HOSTING_CALENDAR_GUEST_GRACE:'local-v1'}:{}),
+  ...(grace?{TEST_HOSTING_CALENDAR_GUEST_GRACE:'local-v1',TEST_HOSTING_CALENDAR_REMINDER_INTENTS:'local-v1'}:{}),
   CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'local-checkout-fixture',CASHFREE_CLIENT_SECRET:'local-checkout-fixture-secret',
   PAYMENT_PRICE_PAISA:'12345',PUBLIC_ASSET_ORIGIN:'https://assets.example.test',TEST_GATEWAY_ORIGIN:'https://gateway.fixture.invalid'};
  const {outputFiles}=await build({stdin:{contents:wrapper,resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
@@ -144,6 +170,10 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
   assert.equal(buf.trim(),'');
  }
  for(const file of ['hosting-sold-order-carrier.sql','hosting-calendar-first-live-rehearsal.sql'])await ddl(db,'tests/fixtures/'+file);
+ if(grace){
+  await ddl(db,'workers/application/optional-migrations/hosting-reminders/0001.sql');
+  await ddl(db,'tests/fixtures/hosting-calendar-reminder-intents.sql');
+ }
  await ddl(publicDB,'tools/rehearsal/migrations/public-invitation-offer-journal.local.sql');
  assert.equal((await publicDB.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='payment_orders'").first()).n,0);
  assert.equal((await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='local_public_offer_journal'").first()).n,0);
@@ -206,6 +236,21 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
  const snapshot=async(name=key)=>{const obj=await bucket.get(name);return obj?{uploaded:obj.uploaded.getTime(),version:obj.version,etag:obj.httpEtag,metadata:obj.customMetadata,html:await obj.text()}:null;};
  const financial=async()=>Promise.all(['payment_orders','payment_captures','entitlements','local_hosting_calendar_order_pin'].map(async table=>(await db.prepare('SELECT * FROM '+table).all()).results));
  const evidence=()=>app.fetch(origin+'/__fixture/evidence').then(r=>json(r,200));
+ const reminderRows=async()=> (await db.prepare('SELECT * FROM hosting_reminder_intents ORDER BY kind').all()).results;
+ const reminderConfig=(nowMs,extra={})=>({enabled:true,invitationId:created.id,nowMs,
+  reminderOffsetsDays:[7,1,1],boundaryNotices:[],...extra});
+ const reminders=(mode,input)=>post('/__fixture/calendar-reminders',{mode,input},cookie).then(r=>json(r,200));
+ const reminderUnconfirmed={status:'unavailable',planned:null,inserted:null};
+ const reminderReadUnconfirmed={status:'unavailable',intents:[]};
+ assert.deepEqual(await reminders('queue',{enabled:false}),{status:'disabled',planned:0,inserted:0});
+ if(grace){
+  const config=reminderConfig(Date.now()+1000);
+  assert.deepEqual(await reminders('queue',config),reminderUnconfirmed);
+  assert.deepEqual(await reminders('read',config),reminderReadUnconfirmed);
+  assert.deepEqual(await reminderRows(),[]);
+ }else{
+  assert.deepEqual(await reminders('queue',reminderConfig(Date.now()+1000)),{status:'disabled',planned:0,inserted:0});
+ }
  const fault=mode=>post('/__fixture/calendar-fault',{mode}).then(r=>json(r,200));
  const faultState=()=>app.fetch(origin+'/__fixture/calendar-fault').then(r=>json(r,200));
  const run=()=>post('/__fixture/run-publication',{}).then(r=>json(r,200));
@@ -297,12 +342,41 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
  assert.deepEqual(await financial(),financialBefore);assert.deepEqual(financialBefore[3],[originalPin]);
  const gatewayAfter=await evidence();assert.equal(gatewayAfter.creates,gatewayBefore.creates);assert.equal(gatewayAfter.confirmations,gatewayBefore.confirmations);
  await run();assert.deepEqual(await snapshot(),fixed);assert.deepEqual(await snapshot(archive2),fixedArchive);assert.deepEqual(await receipts(),settled);
+ const reminderAt=activation.expiresAtMs-dayMs;
+ if(grace){
+  const cfg=reminderConfig(reminderAt),noOffsets=reminderConfig(reminderAt,{reminderOffsetsDays:[]});
+  assert.deepEqual(await reminders('queue',noOffsets),{status:'ready',planned:0,inserted:0});
+  assert.deepEqual(await reminders('queue',reminderConfig(activation.expiresAtMs,{reminderOffsetsDays:[]})),{status:'ready',planned:0,inserted:0});
+  assert.deepEqual(await reminderRows(),[]);
+  // Prove a genuine native scope change at the statement, not a substitute DB.
+  const race=await post('/__fixture/calendar-reminders',{mode:'race',input:cfg},cookie);
+  assert.equal(race.headers.get('x-fixture-reminder-race'),'1');
+  assert.deepEqual(await json(race,200),reminderUnconfirmed);
+  assert.deepEqual(await reminderRows(),[]);
+  assert.equal((await db.prepare('SELECT owner_id FROM invitations WHERE id=?').bind(created.id).first()).owner_id,'fictional-raced-owner');
+  assert.deepEqual(await reminders('read',cfg),reminderReadUnconfirmed);
+  assert.equal((await db.prepare("UPDATE invitations SET owner_id=? WHERE id=? AND owner_id='fictional-raced-owner'").bind(identity.id,created.id).run()).meta.changes,1);
+  const queued=await Promise.all([reminders('queue',cfg),reminders('queue',cfg)]);
+  assert.ok(queued.every(x=>x.status==='ready'&&x.planned===2));assert.equal(queued.reduce((a,v)=>a+v.inserted,0),2);
+  assert.deepEqual(await reminders('queue',cfg),{status:'ready',planned:2,inserted:0});
+  const visible=(await reminders('read',cfg)).intents;
+  assert.deepEqual(visible.map(x=>x.kind),['pre-expiry-1d','pre-expiry-7d']);
+  assert.ok(visible.every(x=>x.invitationId===created.id&&x.ownerIdAtPlan===identity.id&&x.orderId===order.orderId&&
+   x.expiresAtMs===activation.expiresAtMs&&x.generationAtPlan===2&&x.plannedAtMs===reminderAt));
+  assert.deepEqual((await reminders('read',reminderConfig(reminderAt-1))).intents,[]);
+  assert.deepEqual((await reminders('read',reminderConfig(reminderAt,{reminderOffsetsDays:[1]}))).intents.map(x=>x.kind),['pre-expiry-1d']);
+  assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(),fixed);assert.deepEqual(await financial(),financialBefore);
+ }
  // Real later owner edit and republish, on the same paid invitation and link.
  // This is a new generation, never a second activation or payment.
  const edited=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({version:saved.version,draft:{...created.draft,title:'Fictional C07 updated invitation',celebrants:'Fictional couple'}})}),200);
  assert.ok(edited.version>saved.version);
  const republished=await json(await post(api+'/publish',{idempotencyKey:'fixture-c07-republish'},cookie),202);
  assert.equal(republished.generation,3);assert.equal((await jobs())[2].expires_at,activation.expiresAtMs);
+ if(grace){
+  assert.deepEqual(await reminders('queue',reminderConfig(reminderAt)),reminderUnconfirmed);
+  assert.deepEqual(await reminders('read',reminderConfig(reminderAt)),reminderReadUnconfirmed);
+ }
  if(grace){
   const beforeHidden=await snapshot(),beforeObserved=await observed(),beforeReceipt=await receipts(),beforeJobs=await jobs();
   assert.deepEqual(beforeHidden,fixed);assert.equal(beforeJobs[2].work_state,'queued');
@@ -322,6 +396,22 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
  if(grace)expectGuestStatus(newer);
  assert.equal(new URL(newer.url,origin).href,guestUrl);
  const repub=await snapshot();assert.equal(repub.metadata.generation,'3');assert.equal(repub.metadata.expiresAt,String(activation.expiresAtMs));
+ if(grace){
+  const cfg=reminderConfig(reminderAt),boundaryNotices=['grace-entered','grace-expired'];
+  assert.deepEqual(await reminders('queue',cfg),{status:'ready',planned:2,inserted:0});
+  assert.ok((await reminders('read',cfg)).intents.every(x=>x.generationAtPlan===2));
+  const graceStart=reminderConfig(activation.expiresAtMs,{boundaryNotices});
+  assert.deepEqual(await reminders('queue',graceStart),{status:'ready',planned:1,inserted:1});
+  assert.deepEqual((await reminders('read',graceStart)).intents.map(x=>x.kind),['grace-entered']);
+  const lastGrace=reminderConfig(activation.expiresAtMs+15*dayMs-1,{boundaryNotices});
+  assert.deepEqual(await reminders('queue',lastGrace),{status:'ready',planned:1,inserted:0});
+  assert.deepEqual((await reminders('read',lastGrace)).intents.map(x=>x.kind),['grace-entered']);
+  const cutoff=reminderConfig(activation.expiresAtMs+15*dayMs,{boundaryNotices});
+  assert.deepEqual(await reminders('queue',cutoff),{status:'ready',planned:1,inserted:1});
+  assert.deepEqual((await reminders('read',cutoff)).intents.map(x=>x.kind),['grace-expired']);
+  assert.equal((await reminderRows()).length,4);
+  assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(),repub);assert.deepEqual(await financial(),financialBefore);
+ }
  if(grace){
   await guestCheck(guest,404);await guestCheck(localGuest,404);
   await assertGrace(repub,activation.expiresAtMs);assert.match(repub.html,/Fictional C07 updated invitation/);
@@ -384,6 +474,10 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
    await denial(await clockRequest(graceGuest,guestUrl,clock,{etag:repub.etag}));
   }
   await assertPaidQueueDenied('after-withdrawal');
+  const deniedConfig=reminderConfig(activation.expiresAtMs+15*dayMs,{boundaryNotices:['grace-entered','grace-expired']});
+  assert.deepEqual(await reminders('queue',deniedConfig),reminderUnconfirmed);
+  assert.deepEqual(await reminders('read',deniedConfig),reminderReadUnconfirmed);
+  assert.equal((await reminderRows()).length,4,'immutable intent history is not delivery');
   assert.deepEqual(await json(await post(api+'/unpublish',{idempotencyKey:withdrawKey},cookie),202),withdrawal);
   await run();
   assert.deepEqual(await snapshot(),tombstone);assert.deepEqual(await receipts(),settled);
