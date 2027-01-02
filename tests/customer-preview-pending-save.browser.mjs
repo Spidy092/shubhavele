@@ -80,7 +80,8 @@ async function expire(f){
  await expect(f.feedback).toContainText('Your draft is still saving',{timeout:13000});
  await expect(f.link).not.toHaveAttribute('aria-busy','true');
  if(f.popup)await until(()=>f.popup.isClosed(),3000);
- await expect(f.save).toHaveText('Saving…');
+ await expect(f.save).toHaveAttribute('data-save-status','saving');
+ await expect(f.save).toHaveText('Still saving. Keep this tab open until the save is confirmed.');
  assert.equal(f.writes.length,1);assert.deepEqual(f.previews,[]);
 }
 test('actual pending preview expires, one held save retains edits, late acknowledgement never auto opens',{timeout:55000},async t=>{
