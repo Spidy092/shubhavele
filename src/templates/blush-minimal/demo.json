@@ -10,11 +10,11 @@
   "date": "2027-06-05T16:00:00+05:30",
   "city": "Mumbai, Maharashtra",
   "venue": "The Ivory Lawn, Bandra West, Mumbai",
-  "description": "The Sheikh family of Mumbai and the Malhotra family of Delhi invite you on Saturday, 5 June 2027.",
+  "description": "The Sheikh family of Mumbai and the Malhotra family of Delhi invite you to join Zara and Dev for their wedding by the sea.",
   "scene": "The blush bloom",
   "art": {
     "src": "/art/blush-minimal.webp",
-    "alt": "Single blush rose bloom with pale leaves and a slender stem centred on warm cream-blush paper."
+    "alt": "Fresh pink garden roses and scattered petals frame ivory paper."
   },
   "gallery": [
     {
@@ -23,11 +23,11 @@
     }
   ],
   "story": {
-    "title": "From Bandra seaface to Delhi.",
-    "body": "Zara and Dev met over morning coffee near Pali Hill. Three summers between Mumbai and Delhi bring both families to The Ivory Lawn this June.",
+    "title": "From Pali Hill to Delhi",
+    "body": "Zara and Dev met over coffee near Pali Hill. Three summers and countless journeys between Mumbai and Delhi later, they’re coming back to Bandra to get married.",
     "art": {
       "src": "/art/blush-minimal-couple.webp",
-      "alt": "Zara in a blush pink embroidered lehenga and Dev in an ivory sherwani with a blush-rose safah standing together on cream paper with botanical sprigs."
+      "alt": "Zara in a blush lehenga and Dev in an ivory sherwani laugh together in the afternoon sun."
     }
   },
   "milestones": [
@@ -44,7 +44,7 @@
     {
       "year": "Spring 2027",
       "title": "The Ivory Lawn",
-      "body": "Bandra West lawns were set for an afternoon ceremony and evening reception under open sky."
+      "body": "Zara and Dev chose a lawn by the sea, just a short walk from where they first met."
     }
   ],
   "families": {
