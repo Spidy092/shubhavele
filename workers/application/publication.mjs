@@ -1,3 +1,4 @@
+import {annualTest,annualTestEnabled} from './annual-razorpay-test.mjs';
 const ID = /^[a-zA-Z0-9_-]{16,96}$/;
 const KEY = /^[a-zA-Z0-9_:-]{8,128}$/;
 const encoder = new TextEncoder();
@@ -482,8 +483,8 @@ async function readLocalCalendarBridgeReceipt(env, invitationId, claimed = null)
       JOIN publication_jobs j ON j.invitation_id=i.id AND j.generation=1
         AND j.revision_id=r.id AND j.kind='live' AND j.expires_at IS NULL AND j.request_key='purchase:'||o.id
       WHERE c.invitation_id=? AND c.activation_json IS NOT NULL AND c.receipt_json IS NOT NULL
-        AND o.provider='cashfree_sandbox' AND o.state='paid' AND o.paid_at>0 AND o.paid_at>=o.created_at
-        AND o.hosting_offer IS NULL AND o.hosting_days IS NULL AND o.currency='INR' AND o.amount_paisa>=100
+        AND ${calendarProviderScope(env,'o')} AND o.state='paid' AND o.paid_at>0 AND o.paid_at>=o.created_at
+        AND o.hosting_days IS NULL AND o.currency='INR' AND o.amount_paisa>=100
         AND p.invitation_id=i.id AND p.paid_revision_id=r.id AND p.amount_paisa=o.amount_paisa
         AND p.currency=o.currency AND p.order_created_at=o.created_at
         AND p.offer_id IN ('standard-invitation','premium-invitation','signature-invitation')
@@ -586,8 +587,8 @@ export async function queueLocalCalendarFixedBridge(env,{ownerId,invitationId}) 
       AND first.expires_at IS NULL AND first.work_state IN ('queued','retry','running') AND first.request_key='purchase:'||?
     JOIN entitlements e ON e.invitation_id=i.id AND e.order_id=?
     JOIN payment_orders paid ON paid.id=e.order_id AND paid.invitation_id=i.id
-      AND paid.revision_id=first.revision_id AND paid.state='paid' AND paid.provider='cashfree_sandbox'
-      AND paid.hosting_offer IS NULL AND paid.hosting_days IS NULL AND paid.paid_at=? AND paid.paid_at>=paid.created_at
+      AND paid.revision_id=first.revision_id AND paid.state='paid' AND ${calendarProviderScope(env,'paid')}
+      AND paid.hosting_days IS NULL AND paid.paid_at=? AND paid.paid_at>=paid.created_at
       AND paid.currency='INR' AND paid.amount_paisa>=100
     JOIN local_hosting_calendar_order_pin pin ON pin.order_id=paid.id AND pin.invitation_id=i.id AND pin.paid_revision_id=first.revision_id
       AND pin.offer_id=? AND pin.offer_version=? AND pin.months=12 AND pin.calendar='Asia/Kolkata'
@@ -739,7 +740,13 @@ function localCalendarOrderCarrierEnabled(env) {
     env.TEST_HOSTING_SOLD_ORDER_CARRIER === 'enabled';
 }
 
-function localCalendarClaimScope(row, leaseId, selected) {
+// Only internal aliases and immutable contract literals enter this SQL.
+function calendarProviderScope(env,alias){
+  if(annualTestEnabled(env))return `${alias}.provider='razorpay' AND ${alias}.provider_mode='test'
+    AND ${alias}.hosting_offer='${annualTest.key}' AND ${alias}.amount_paisa=${annualTest.amountPaisa}`;
+  return `${alias}.provider='cashfree_sandbox' AND ${alias}.hosting_offer IS NULL`;
+}
+function localCalendarClaimScope(env,row, leaseId, selected) {
   let sql = `
       FROM publication_jobs j
       JOIN invitations i ON i.id=j.invitation_id
@@ -750,8 +757,8 @@ function localCalendarClaimScope(row, leaseId, selected) {
       WHERE j.invitation_id=? AND j.generation=? AND j.generation=1 AND j.revision_id=?
         AND j.kind='live' AND j.expires_at IS NULL AND j.request_key='purchase:'||o.id
         AND j.work_state='running' AND j.lease_id=? AND j.lease_until>?
-        AND o.provider='cashfree_sandbox' AND o.state='paid' AND o.paid_at IS NOT NULL
-        AND o.paid_at>=o.created_at AND o.hosting_offer IS NULL AND o.hosting_days IS NULL
+        AND ${calendarProviderScope(env,'o')} AND o.state='paid' AND o.paid_at IS NOT NULL
+        AND o.paid_at>=o.created_at AND o.hosting_days IS NULL
         AND o.currency='INR' AND o.amount_paisa>=100
         AND p.invitation_id=i.id AND p.paid_revision_id=r.id
         AND p.offer_id IN ('standard-invitation','premium-invitation','signature-invitation')
@@ -782,7 +789,7 @@ function localCalendarClaimScope(row, leaseId, selected) {
 async function holdLocalCalendarCandidate(env, row, leaseId) {
   let exact;
   try {
-    const scope=localCalendarClaimScope(row,leaseId);
+    const scope=localCalendarClaimScope(env,row,leaseId);
     exact=await operation(env,'SELECT 1 AS valid '+scope.sql,...scope.args).first();
   } catch {
     throw new PublicationError('calendar-local-paid-scope-unavailable');
@@ -797,7 +804,7 @@ function localCalendarFirstEmitterEnabled(env){
 }
 async function readLocalCalendarFirstClaim(env,row,leaseId,selected=null){
   if(!localCalendarFirstEmitterEnabled(env))throw new PublicationError('calendar-local-publication-carrier-required');
-  let scope=localCalendarClaimScope(row,leaseId,selected),result;
+  let scope=localCalendarClaimScope(env,row,leaseId,selected),result;
   try{
     result=await operation(env,`SELECT i.id AS invitation_id,i.owner_id,i.public_id,r.id AS revision_id,
       o.id AS order_id,o.paid_at,o.amount_paisa,o.currency,o.created_at AS order_created_at,
@@ -880,7 +887,7 @@ async function runLocalCalendarFirst(env,row,leaseId,target,render){
     rendered=await localCalendarRenderedArtifact(selected,target,render,localCalendarGraceEnabled(env));
     // Register immutable target only while exact original paid scope remains
     // valid at DB execution. Do not interpret a returned write as a receipt.
-    const scope=localCalendarClaimScope(row,leaseId,selected);
+    const scope=localCalendarClaimScope(env,row,leaseId,selected);
     await operation(env,`
       INSERT INTO calendar_first_live_rehearsal(invitation_id,order_id,public_id,sold_json,target_json)
       SELECT i.id,o.id,i.public_id,?,? `+scope.sql+`
@@ -937,7 +944,7 @@ async function runLocalCalendarFirst(env,row,leaseId,target,render){
     activation=resolved.activation;
   }catch{throw new PublicationError('calendar-first-receipt-unverified');}
   if(prior.activation_json===null){
-    const scope=localCalendarClaimScope(row,leaseId,selected);
+    const scope=localCalendarClaimScope(env,row,leaseId,selected);
     await operation(env,`
       WITH exact_claim AS MATERIALIZED (SELECT 1 AS valid `+scope.sql+`)
       UPDATE calendar_first_live_rehearsal SET activation_json=?,receipt_json=?

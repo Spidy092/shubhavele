@@ -66,7 +66,7 @@ async function fixture(t,mode,{legacyShell=false}={}){
   if(legacyShell&&u.pathname==='/app/'){
    const old=process.env.RAZORPAY_LEGACY_SHELL;
    const html=old?await readFile(resolve(old),'utf8'):(await readFile(resolve(dist,'app/index.html'),'utf8'))
-    .replace('<p id="checkout-provider" class="studio-small" hidden></p>','')
+    .replace(/<p id="checkout-provider" class="studio-small" hidden[^>]*><\/p>/,'')
     .replace(' aria-describedby="checkout-provider sandbox-price"','')
     .replace(' aria-describedby="checkout-provider"','');
    assert.ok(!html.includes('id="checkout-provider"'),'legacy shell has no provider paragraph');
@@ -95,7 +95,7 @@ test('actual mounted Checkout provider context follows only current explicit ser
  await expect(f.checkout).toBeHidden();await expect(f.page.locator('#publish')).toBeHidden();
  await expect(f.check).toHaveAccessibleDescription(contextText);
  await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  await known(f);assert.deepEqual(f.calls,[['order',{customerPhone:'9999999999',hostingOfferKey:offer.key}],['check',{}]]);
  await f.check.click();const resume=f.checkout.getByRole('button',{name:'Resume existing checkout'});await expect(resume).toBeVisible();await known(f);
  await expect(resume).toHaveAccessibleDescription(/Razorpay · Test mode \(no real charge\).*Existing checkout:/);
@@ -124,7 +124,7 @@ test('previous exact cached shell without provider paragraph still renders exist
  await start(f);await f.page.waitForFunction(()=>window.rzOpens===1);
  await expect(f.checkout).toBeHidden();await expect(f.check).toBeVisible();
  await f.page.evaluate(()=>window.rzOptions.modal.ondismiss());
- await expect(f.page.locator('#studio-status')).toHaveText('Payment isn’t confirmed yet. Check this order before paying.');
+ await expect(f.page.locator('#studio-status')).toHaveText('Checkout closed. Payment isn’t confirmed yet. Check this order before paying.');
  assert.deepEqual(f.calls,[['order',{customerPhone:'9999999999',hostingOfferKey:offer.key}],['check',{}]]);
  assert.deepEqual(f.sdk,['razorpay']);finish(f);
 });

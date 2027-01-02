@@ -1205,7 +1205,9 @@ function updateCheckoutTerms(data) {
     state.features.hostingOffer = data?.hostingOffer;
     if (data?.hostingOffer) {
       const plan = $('hosting-plan');
-      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + (Number(data.hostingOffer.days) === 1 ? ' day' : ' days') + ' from payment confirmation', data.hostingOffer.key));
+      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.months===12 && data.hostingOffer.starts==='first-publication'
+        ? '12 calendar months from first successful publication (India time)'
+        : data.hostingOffer.days + (Number(data.hostingOffer.days) === 1 ? ' day' : ' days') + ' from payment confirmation', data.hostingOffer.key));
     }
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
     state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
@@ -1864,6 +1866,11 @@ function renderCheckoutPrice(inv, resume, selectPlan) {
   $('sandbox-price').textContent = price
     ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
     : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  const term=resume?state.order?.hostingOffer:state.features.hostingOffer;
+  if(price && term?.months===12 && term.calendar==='Asia/Kolkata' && term.starts==='first-publication' &&
+      term.amountPaisa===price.amountPaisa && term.currency===price.currency){
+    $('sandbox-price').textContent += ' Hosting begins on first successful publication and lasts 12 calendar months (India time).';
+  }
   if (selectPlan && price && inv && Number.isSafeInteger(inv.version)) {
     $('sandbox-price').textContent += ' This order covers one invitation, saved version ' + inv.version +
       '. Payment confirmation queues that version for publication. Later edits stay private until you republish.';
