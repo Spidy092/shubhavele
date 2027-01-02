@@ -60,7 +60,7 @@ export function mountPrintPanel(parent,{getPin,originals,format,key}){
    };
    pdf.onclick=getDownload(result.pdf,'album-lab-candidate-v'+pin.layoutRevision+'.pdf');
    receipt.onclick=getDownload(new Blob([JSON.stringify(result.manifest,null,2)+'\n'],{type:'application/json'}),'album-lab-candidate-v'+pin.layoutRevision+'.json');
-  }catch(error){if(mine===generation)note.textContent=error.message;}
+  }catch(error){if(mine===generation){findings.replaceChildren();note.textContent=error.message;}}
   finally{prepare.disabled=false;}
  };
 }
