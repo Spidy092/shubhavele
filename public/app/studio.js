@@ -2978,9 +2978,20 @@ function showPaymentState(order, scoped = true) {
 function retryablePublication(p) {
   return p?.pending?.kind === 'live' && p.pending.work_state === 'retry' && Number.isSafeInteger(p.pending.generation);
 }
+function modernPublicationPaidTermCurrent(status=state.publication,now=Date.now()) {
+  if(!status||!Object.hasOwn(status,'hostingGuestAccess'))return true;
+  const view=customerHostingPresentation(status,{origin:location.origin,now,uncertain:state.publicationUncertain});
+  return view.state==='live'&&view.hostingGuestAccess?.phase==='active'&&now<view.hostingGuestAccess.paidTermEndsAtMs;
+}
+function blockElapsedModernPublish() {
+  if(modernPublicationPaidTermCurrent())return false;
+  renderPublication();
+  tell('error','The paid hosting term is not confirmed as active. Check hosting status before publishing.');
+  return true;
+}
 function canReviewCorrection() {
   const p = state.publication;
-  return Boolean(state.features.catalogueConfirmed && !state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
+  return Boolean(modernPublicationPaidTermCurrent(p)&&state.features.catalogueConfirmed && !state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
     && p.pending?.replaceable === true && retryablePublication(p) && /^shv_[a-f0-9]{32}$/.test(p.checkoutOrderId));
 }
 function renderPublicationCorrection() {
@@ -3571,7 +3582,7 @@ async function refreshOrder(reconcile = false) {
 async function publishInvitation(correction) {
   if(formalCandidate() || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly)return;
   const inv = state.inv;
-  if (!inv || state.publicationUncertain) return;
+  if (!inv || state.publicationUncertain || blockElapsedModernPublish()) return;
   if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
     || !canReviewCorrection() || correction.generation !== state.publication.pending.generation)) return;
   if (!correction && retryablePublication(state.publication)) {
@@ -3601,7 +3612,7 @@ async function publishInvitation(correction) {
     return;
   }
   if (!correction && (state.publication?.pending || !invitationTitlePresent({ publication: true }) || !(await ensureSaved()))) return;
-  if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
+  if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || blockElapsedModernPublish()) return;
   const signature = inv.id + ':' + inv.version + (correction ? ':correct:' + correction.generation : '');
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
   const payload = { idempotencyKey: state.publishKey.key, ...(correction ? {
