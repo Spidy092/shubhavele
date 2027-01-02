@@ -366,8 +366,26 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
     throw new PublicationError('invalid-publication-correction', 400);
   }
   const requestKey = correction ? `correction:${correction.generation}:${idempotencyKey}` : `owner:${idempotencyKey}`;
+  // Guest continuation never extends the paid live queue. Recover the exact
+  // immutable grace registration even after a tombstone, so a withdrawn
+  // grace invitation cannot be requeued once its paid term has ended.
+  let gracePaidEnd=live?.guestAccessEndsAt===undefined?undefined:live.expiresAt;
+  if(kind==='live'&&localCalendarGraceEnabled(env)){
+    const reg=await localCalendarReadRegistration(env,invitationId);
+    if(reg){
+      let registeredKind;
+      try{registeredKind=JSON.parse(reg.target_json).kind;}catch{throw new PublicationError('calendar-guest-grace-receipt-unverified');}
+      if(registeredKind===GRACE_FIRST_KIND){
+        const receipt=await readLocalCalendarBridgeReceipt(env,invitationId);
+        if(receipt.stored.owner_id!==ownerId||receipt.raw.publicId!==invitation.public_id||
+           receipt.guestAccessEndsAt===undefined||(gracePaidEnd!==undefined&&gracePaidEnd!==receipt.activation.expiresAtMs))
+          throw new PublicationError('calendar-guest-grace-receipt-unverified');
+        gracePaidEnd=receipt.activation.expiresAtMs;
+      }
+    }
+  }
   const now = date();
-  if(kind==='live'&&live?.guestAccessEndsAt!==undefined&&live.expiresAt<=now)
+  if(kind==='live'&&gracePaidEnd!==undefined&&gracePaidEnd<=now)
     throw new PublicationError('hosting-term-expired',409);
   const expiration = kind === 'live' ? expirationOf(expiresAt) : null;
   const hasFailedMedia = `EXISTS (
@@ -423,10 +441,10 @@ async function queue(env, { ownerId, invitationId, revisionId = null, expiresAt,
           EXISTS (SELECT 1 FROM revisions r WHERE r.invitation_id = i.id AND r.id = ?))
       END)
       ${extra}
-      ${kind==='live'&&live?.guestAccessEndsAt!==undefined?'AND ?>CAST(unixepoch(\'subsec\')*1000 AS INTEGER)':''}
+      ${kind==='live'&&gracePaidEnd!==undefined?'AND ?>CAST(unixepoch(\'subsec\')*1000 AS INTEGER)':''}
     ON CONFLICT(invitation_id, request_key) DO NOTHING`,
     requestKey, revisionId, kind, kind, expiration, now, now, invitationId, ownerId, kind, revisionId, ...extraParams,
-    ...(kind==='live'&&live?.guestAccessEndsAt!==undefined?[live.expiresAt]:[])).run();
+    ...(kind==='live'&&gracePaidEnd!==undefined?[gracePaidEnd]:[])).run();
   const queued = await operation(env, `
     SELECT generation, kind, revision_id FROM publication_jobs
     WHERE invitation_id = ? AND request_key = ?`, invitationId, requestKey).first();
@@ -1027,6 +1045,13 @@ async function processJob(env, row, leaseId, render) {
     const current=await readFixed(bucket,key,publicId);
     if(current?.kind==='live'&&current.guestAccessEndsAt!==graceReceipt.guestAccessEndsAt)
       throw new PublicationError('calendar-guest-grace-current-conflict');
+    return current;
+  } : row.kind==='live' ? async(bucket,key,publicId)=>{
+    const current=await readFixed(bucket,key,publicId);
+    // A pre-existing queued job or incomplete restore is not a grace policy
+    // source. Do not replace or observe a grace object as ordinary live when
+    // its immutable registration/receipt could not be established.
+    if(current?.guestAccessEndsAt!==undefined)throw new PublicationError('calendar-guest-grace-receipt-unverified');
     return current;
   } : readFixed;
   const before = await readCurrent(env.PUBLISHED_HTML, liveKey(target.publicId), target.publicId);
