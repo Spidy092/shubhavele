@@ -82,6 +82,7 @@ function roseSurface(canvas: HTMLCanvasElement, invalidate: () => void) {
 export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const main = find('.bm-main');
+  const footer = find('.bm-footer');
   const hero = find('.bm-hero');
   const paper = find('.bm-paper');
   const garden = find('.bm-garden');
@@ -133,6 +134,7 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     return {
       height, width: window.innerWidth,
       end: main.getBoundingClientRect().height - height,
+      footerHeight: footer.getBoundingClientRect().height,
       range: Math.max(1, document.documentElement.scrollHeight - height),
       cover: hero.offsetHeight,
       letter: transitions.topOf(intro), letterHeight: intro.offsetHeight,
@@ -150,17 +152,17 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   function scroll(elapsed: number) {
     if (needsMeasure) {
       layout = measure();
+      root.style.setProperty('--main-end', layout.end + 'px');
+      root.style.setProperty('--footer-height', layout.footerHeight + 'px');
       needsMeasure = false;
     }
     const { height: h, width, cover, letter, letterHeight, flower, flowerHeight } = layout;
     const actual = Math.max(0, window.scrollY);
-    const previousTop = following ? Math.min(visualTop, Math.max(actual, layout.end)) : actual;
-    const top = transitions.update(actual, h, width, elapsed, previousTop);
-    // Sticky sheets stop at the end of main. If the fling reaches the
-    // footer early, keep it just below the closing scene until it catches up.
-    const shift = actual - Math.max(layout.end, top);
-    if (shift > 0) root.style.setProperty('--footer-shift', '0 ' + shift + 'px');
-    else root.style.removeProperty('--footer-shift');
+    const top = transitions.update(actual, h, width, elapsed, following ? visualTop : actual);
+    // Pin the end of main and the start of the footer to the same edge.
+    const reveal = Math.max(0, top - layout.end);
+    root.style.setProperty('--footer-reveal', reveal + 'px');
+    root.toggleAttribute('data-bm-at-end', top >= layout.end);
     visualTop = top;
     dirty = top !== actual;
     following = dirty;
@@ -262,7 +264,7 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     root.toggleAttribute('data-bm-motion', active());
     if (!active()) {
       transitions.clear();
-      root.style.removeProperty('--footer-shift');
+      root.removeAttribute('data-bm-at-end');
       paper.style.removeProperty('visibility');
       ctx?.clearRect(0, 0, innerWidth, innerHeight);
     }

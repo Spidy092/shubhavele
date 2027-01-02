@@ -1,3 +1,9 @@
+## 2 January 2027 · Blush Minimal closing scene
+
+The “With love” scene and the footer now share a scroll position. The browser holds their common edge while the animation settles. The footer reserves its measured height, including when the preview editor opens. Removed the frame-by-frame correction that moved both elements after native scrolling.
+
+In local Chromium at 1917 × 963, crossing 80 pixels into the footer previously shifted the rose up, back down and up again. The [browser regression test](../tests/blush-minimal.spec.ts) checks the first frame, direction and resting position at desktop and phone widths. Emulated touch swipes in both directions at 320, 390 and 1917 pixels wide showed no reversal. Verified keyboard access to the editor and footer links. Firefox and physical phones remain unverified.
+
 ## 2 January 2027 · Blush Minimal desktop rose
 
 Removed the separate sticky position on the large flower beside the guest letter. The flower now uses the same scroll position as the letter and moves gently upward until the sunset transition takes over. The single-column layout keeps its existing movement.

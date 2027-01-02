@@ -786,3 +786,51 @@ test('the desktop rose glides with the letter and stays continuous at both hando
     expect(Math.abs(samples[i].before - samples[i - 1].after)).toBeLessThan(1);
   }
 });
+
+test('the closing rose and footer move together without snapping back after a wheel gesture', async ({ page }) => {
+  const start = new Date('2027-01-02T06:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(+start + 5000));
+  for (const [width, height] of [[1917, 963], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(URL);
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('[data-bm-cover-open]').evaluate((el: HTMLElement) => el.click());
+    await page.clock.runFor(1800);
+
+    const end = await page.locator('.bm-main').evaluate(async main => {
+      const y = Math.round(main.getBoundingClientRect().bottom + scrollY - innerHeight);
+      await new Promise<void>(resolve => {
+        window.addEventListener('scroll', () => resolve(), { once: true });
+        scrollTo({ top: y - 65, behavior: 'instant' });
+      });
+      return y;
+    });
+    await page.clock.runFor(80);
+    const position = () => page.evaluate(() => ({
+      rose: document.querySelector('.bm-mark')!.getBoundingClientRect().top,
+      bottom: document.querySelector('#closing')!.getBoundingClientRect().bottom,
+      footer: document.querySelector('.bm-footer')!.getBoundingClientRect().top,
+    }));
+    const initial = await position();
+    for (const offset of [20, 115, -65]) {
+      const before = await position();
+      const delta = end + offset - await page.evaluate(() => scrollY);
+      await page.mouse.wheel(0, delta);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(end + offset);
+      // Native scrolling must not expose the footer before the next frame.
+      let last = await position();
+      expect(Math.abs(last.rose - before.rose)).toBeLessThan(1);
+      for (const ms of [32, 64, 80, 100, 160, 240, 400]) {
+        await page.clock.runFor(ms);
+        const current = await position();
+        expect((last.rose - current.rose) * Math.sign(delta)).toBeGreaterThanOrEqual(-.5);
+        expect(Math.abs(current.bottom - current.rose - (initial.bottom - initial.rose))).toBeLessThan(1);
+        if (current.footer < height) expect(Math.abs(current.footer - current.bottom)).toBeLessThan(1);
+        last = current;
+      }
+      expect(Math.abs(initial.rose - last.rose - Math.max(0, offset))).toBeLessThan(1);
+      expect(await page.evaluate(() => scrollY)).toBe(end + offset);
+    }
+  }
+});
