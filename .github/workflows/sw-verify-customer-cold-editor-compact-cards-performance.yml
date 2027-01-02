@@ -1,0 +1,163 @@
+name: Verify native compact own list and exact current-alias-base performance A/B
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-cold-editor-compact-cards-performance-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 16
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'c33dfe673fc37f744314cd5a1ed5ab233c24528f'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-cold-editor-compact-cards-performance.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '6367bac101cf5fd4abfe631d19f8d84137540bdb'
+          test "$(git hash-object 'public/app/studio.js')" = '17c5d6a92eadff31db48bc54239494b619e5387b'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'tests/customer-approved-lab-performance.browser.mjs')" = '6627e7018bfeaab48e7c9402f85ea23da8270e94'
+          test "$(git hash-object 'tests/customer-native-editor-save-performance.browser.mjs')" = '1d0ec2c29642e28d9b2992c7a69baad3900f1acd'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tests/customer-native-cold-deeplink-reveal.browser.mjs')" = '2d225ab4f6763b32b5ecc77061d1c28a9c41e435'
+          test "$(git hash-object 'public/app/design-copy.js')" = '87e2ce3729ad2f572dcecebe101dabad08682b80'
+          test "$(git hash-object 'public/app/customer-template-switch.js')" = '0a5b2fd358698d3b6212590324b0ec9c35bc27d1'
+          test "$(git hash-object 'tests/customer-template-switch-lazy-native.browser.mjs')" = 'c3e48597cb74bb5405b0405fc654f2ef10de1016'
+          test "$(git hash-object 'workers/application/template-draft-switch.mjs')" = 'a16edd5db29d8d5e2bb4759f7c2c391422101ea1'
+          test "$(git hash-object 'workers/application/template-draft-copy.mjs')" = '9679d2e82ed4da3bf989003caa9711bb741191d7'
+          test "$(git hash-object 'tests/fixtures/template-draft-switch.local.sql')" = 'bfa65c573cc2df67ea7a35a50091ca427827851c'
+          test "$(git hash-object 'workers/application/optional-migrations/template-draft-copy/0001.sql')" = '2c4ccf523db90172d8b66b84d6cf5842fa0cab70'
+          test "$(git hash-object 'workers/application/optional-migrations/formal-invitation-review/0001.sql')" = 'd6f32334bb80212b0976e7805add3a54a68582f1'
+          test "$(git hash-object 'workers/application/optional-migrations/razorpay-test/0001.sql')" = 'fb055467b4d8815c99686dace65a164626469806'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/hosting-alias-ledger.mjs')" = 'b8dda76bb75541a1f0649d493bd71176fd5212ef'
+          test "$(git hash-object 'tools/rehearsal/platform-subdomain-reservation.mjs')" = '699db291260652a0be32432f889b013d64bd1e33'
+          test "$(git hash-object 'tools/rehearsal/hosting-alias.sql')" = '0cc8c73b7b3f0d9abe8f7b3bc0a988ba35d6c297'
+          test "$(git hash-object 'workers/application/customer-alias-readback.mjs')" = 'f5631b54ee0b660332df771cd86b52609f0c0f88'
+          test "$(git hash-object 'tests/customer-local-alias-readback.workerd.test.mjs')" = 'fbaccd3ef436d15c1551c42542e7447ee1084128'
+          test "$(git hash-object 'public/app/customer-alias-readback.js')" = '30c0b5f84279e00db632c81c6a27b56626d21aff'
+          test "$(git hash-object 'tests/customer-alias-readback-presentation.test.mjs')" = 'd87978cb751fa501c819a9b07179c62f2679079e'
+          test "$(git hash-object 'tests/customer-local-alias-mounted-native.workerd.test.mjs')" = 'c61e15eb35059799c4eee0d513fc991ffb11cb61'
+          test "$(git hash-object 'public/app/customer-hosting-presentation.js')" = 'aa2183e26dfc1ff8b884b89b0b9cfe9923040208'
+          test "$(git hash-object 'public/app/customer-ceremony-calendar.js')" = '1fc6a58d7da407ec5558919829a1b571b8a3f585'
+          test "$(git hash-object 'tests/customer-mounted-alias-readback-native.browser.mjs')" = '2d53050f4c86a270901faacf4c664a45e763f726'
+          test "$(git hash-object 'tests/customer-native-paid-source-copy.browser.mjs')" = '798ba1d03b7f6144ae3244eb244bf2ef04117080'
+          test "$(git hash-object 'tests/customer-local-ceremony-review.browser.mjs')" = '993cb9ab9edf86ca9af8146ec966447d9eabaf18'
+          test "$(git hash-object 'tests/customer-atomic-local-settlement.workerd.test.mjs')" = '324bab7d458b046a0a4be3c8dda54b27363e16c3'
+          test "$(git hash-object 'tests/fixtures/customer-local-ceremony-review.sql')" = '22395f590f4ca3fb67c8b6564de5b300bfc2f83e'
+          test "$(git hash-object 'workers/application/local-customer-calendar-review.mjs')" = 'dc34b28ab3c9d143d86c45a410eeade4584149bd'
+          test "$(git hash-object 'workers/application/invitation-list-cards.mjs')" = '072ca90bcfb692b9c3a940d87a8d5084176c2feb'
+          test "$(git hash-object 'public/app/invitation-list-cards.js')" = '7ea8f3260405c9f6217c3d0da6115e67a2a8aae8'
+          test "$(git hash-object 'tests/customer-invitation-cards-v1-native.workerd.test.mjs')" = '4ccbfe53d543bbead0ddb942f0600afa1c3b2722'
+          test "$(git hash-object 'tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs')" = '264f00a6dc8079c2bb87e3160b5f342cfb83de30'
+          git merge-base --is-ancestor 31b0f3a3b677f65b27b6bdd32236abb98f2e025a HEAD
+          test "$(git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/studio.js' | git hash-object --stdin)" = 'bf3fd8e9f81c6f5d4ae039723dc01ac9d9d80a79'
+          test "$(git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/design-copy.js' | git hash-object --stdin)" = '6ff46ad7cbbf2c739cfb429931fd0400be27bc17'
+          test "$(git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/customer-template-switch.js' | git hash-object --stdin)" = '28497b628cab6c90a03786f86e0315d1a7077a0b'
+          test "$(git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' | git hash-object --stdin)" = '76ad168d12e9c15a1b20621ce60e25c0dcf7dab0'
+          test "$(git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:src/pages/app/index.astro' | git hash-object --stdin)" = '7669cb71e987abca4a64b5dbb08734a40a4e0e59'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Independently compile combined ordinary Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run build
+          mv dist dist-candidate
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/design-copy.js' > prior-design-copy.js
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' > prior-native-index.mjs
+      - name: Actual native owner compact HTTP and compiled lifecycle with exact previous Worker
+        env:
+          CUSTOMER_INVITATION_CARDS_DIST: ${{ github.workspace }}/dist-candidate
+          CUSTOMER_INVITATION_CARDS_PRIOR_APP: ${{ github.workspace }}/prior-native-index.mjs
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-candidate
+        run: node --test --test-concurrency=1 tests/customer-invitation-cards-v1-native.workerd.test.mjs tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs tests/customer-native-cold-deeplink-reveal.browser.mjs
+      - name: Explicit local adjacent verified Customer build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+          INVITATION_DESIGN_SWITCH_LOCAL: 'true'
+          INVITATION_DESIGN_COPY_LOCAL: 'true'
+          INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL: local-v1
+          TEST_CUSTOMER_ALIAS_READBACK_LOCAL: local-v1
+          TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1: enabled
+          TEST_CUSTOMER_FROZEN_CEREMONY_REVIEW: local-v1
+        run: npm run build
+      - name: Native local mixed cache switch and adjacent alias/calendar/paid copy
+        env:
+          CUSTOMER_NATIVE_SWITCH_DEFAULT_DIST: ${{ github.workspace }}/dist-candidate
+          CUSTOMER_NATIVE_SWITCH_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_NATIVE_SWITCH_PRIOR_DESIGN_COPY: ${{ github.workspace }}/prior-design-copy.js
+          CUSTOMER_NATIVE_ALIAS_DEFAULT_DIST: ${{ github.workspace }}/dist-candidate
+          CUSTOMER_NATIVE_ALIAS_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_PAID_COPY_DEFAULT_DIST: ${{ github.workspace }}/dist-candidate
+          CUSTOMER_PAID_COPY_NATIVE_DIST: ${{ github.workspace }}/dist
+        run: node --test --test-concurrency=1 tests/customer-template-switch-lazy-native.browser.mjs tests/customer-mounted-alias-readback-native.browser.mjs tests/customer-local-ceremony-review.browser.mjs tests/customer-native-paid-source-copy.browser.mjs
+      - name: Compile exact prior alias-main static artifacts and actual prior native Worker
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          mkdir -p /tmp/sw-cards-candidate
+          cp 'public/app/studio.js' '/tmp/sw-cards-candidate/studio.js'
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/studio.js' > 'public/app/studio.js'
+          test "$(git hash-object 'public/app/studio.js')" = 'bf3fd8e9f81c6f5d4ae039723dc01ac9d9d80a79'
+          cp 'public/app/design-copy.js' '/tmp/sw-cards-candidate/design-copy.js'
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/design-copy.js' > 'public/app/design-copy.js'
+          test "$(git hash-object 'public/app/design-copy.js')" = '6ff46ad7cbbf2c739cfb429931fd0400be27bc17'
+          cp 'public/app/customer-template-switch.js' '/tmp/sw-cards-candidate/customer-template-switch.js'
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:public/app/customer-template-switch.js' > 'public/app/customer-template-switch.js'
+          test "$(git hash-object 'public/app/customer-template-switch.js')" = '28497b628cab6c90a03786f86e0315d1a7077a0b'
+          cp 'workers/application/index.mjs' '/tmp/sw-cards-candidate/index.mjs'
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' > 'workers/application/index.mjs'
+          test "$(git hash-object 'workers/application/index.mjs')" = '76ad168d12e9c15a1b20621ce60e25c0dcf7dab0'
+          cp 'src/pages/app/index.astro' '/tmp/sw-cards-candidate/index.astro'
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:src/pages/app/index.astro' > 'src/pages/app/index.astro'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '7669cb71e987abca4a64b5dbb08734a40a4e0e59'
+          npm run build
+          mv dist dist-baseline
+      - name: Actual current alias-main control native Worker and static performance
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-baseline
+        run: node --test --test-concurrency=1 tests/customer-native-editor-save-performance.browser.mjs
+      - name: Restore exact candidate source and measure actual compact-list performance
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-candidate
+        run: |
+          cp '/tmp/sw-cards-candidate/studio.js' 'public/app/studio.js'
+          test "$(git hash-object 'public/app/studio.js')" = '17c5d6a92eadff31db48bc54239494b619e5387b'
+          cp '/tmp/sw-cards-candidate/design-copy.js' 'public/app/design-copy.js'
+          test "$(git hash-object 'public/app/design-copy.js')" = '87e2ce3729ad2f572dcecebe101dabad08682b80'
+          cp '/tmp/sw-cards-candidate/customer-template-switch.js' 'public/app/customer-template-switch.js'
+          test "$(git hash-object 'public/app/customer-template-switch.js')" = '0a5b2fd358698d3b6212590324b0ec9c35bc27d1'
+          cp '/tmp/sw-cards-candidate/index.mjs' 'workers/application/index.mjs'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          cp '/tmp/sw-cards-candidate/index.astro' 'src/pages/app/index.astro'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '6367bac101cf5fd4abfe631d19f8d84137540bdb'
+          node --test --test-concurrency=1 tests/customer-native-editor-save-performance.browser.mjs
