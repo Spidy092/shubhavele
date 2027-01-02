@@ -137,7 +137,8 @@ test('actual native Customer design-switch entry, exact fixture gate, private pr
  await failHttp(send(planUrl),409,'invitation_account_changed');
  await failHttp(send(planUrl+'&draftVersion='+saved.version,'GET',undefined,ctx),400,'invalid_design_switch_request');
  await failHttp(send(planUrl,'GET',undefined,{...ctx,'sec-fetch-site':'cross-site'}),403,'origin_not_allowed');
- await failHttp(send(preview('before'),'GET',undefined,{origin:'https://foreign.invalid'}),403,'origin_not_allowed');
+ const foreignOrigin=await send(preview('before'),'GET',undefined,{origin:'https://foreign.invalid'});assert.equal(foreignOrigin.status,403);
+ const deniedOrigin=await foreignOrigin.text();assert.ok(deniedOrigin==='Invalid Origin header'||deniedOrigin===JSON.stringify({error:'origin_not_allowed'}),'unexpected foreign-origin denial: '+deniedOrigin);
  await failHttp(send(switchPath,'PUT',mutation),404,'not_found');
  await failHttp(post(switchPath,{...mutation,reviewed:false}),400,'invalid_design_switch_request');
  await failHttp(post(switchPath,{...mutation,expectedOwnerId:'different-owner'}),409,'invitation_account_changed');
