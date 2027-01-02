@@ -1507,58 +1507,44 @@
   "artDirection": "Compact 380x253 landscape mobile crop matching The Rajwada Heritage Palace courtyard at night with illuminated windows and twin fountains."
  },
  {
-  "asset": "public/art/blush-minimal.webp",
-  "createdOn": "2026-12-07",
-  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
-  "creator": "Shubhavele project (Muse image generation)",
-  "method": "Generated illustration, resized to 506w and 380w WebP",
-  "rights": "Fictional demo art. No text in image.",
-  "artDirection": "Square 506x506 minimal botanical illustration of a single blush rose bloom with pale leaves and fine stem centred on warm cream-blush paper."
+  "asset": "public/media/blush-minimal/{roses,roses-square,roses-tall}.webp",
+  "createdOn": "2027-01-02",
+  "source": "Original briefs in design/review/blush-minimal/README.md",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated imagery exported to WebP with Sharp. Three compositions of English garden roses, buds and a silk ribbon on ivory paper. Landscape 1672 × 941, square 1254 × 1254 and portrait 852 × 1847.",
+  "rights": "Fictional demo. Review generation terms, likeness and location accuracy before commercial use. No customer photos or third-party design elements supplied."
  },
  {
-  "asset": "public/art/blush-minimal-small.webp",
-  "createdOn": "2026-12-07",
-  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
-  "creator": "Shubhavele project (Muse image generation)",
-  "method": "Generated illustration, resized to 506w and 380w WebP",
-  "rights": "Fictional demo art. No text in image.",
-  "artDirection": "Compact 380x380 mobile crop matching the single blush rose bloom on warm cream-blush paper."
+  "asset": "public/art/blush-minimal{,-small}.webp",
+  "createdOn": "2027-01-02",
+  "source": "Original briefs in design/review/blush-minimal/README.md",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated imagery exported to WebP with Sharp. Catalogue and share images from the square garden rose composition, 506 and 380 px.",
+  "rights": "Fictional demo. Review generation terms, likeness and location accuracy before commercial use. No customer photos or third-party design elements supplied."
  },
  {
-  "asset": "public/art/blush-minimal-couple.webp",
-  "createdOn": "2026-12-07",
-  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
-  "creator": "Shubhavele project (Muse image generation)",
-  "method": "Generated illustration, resized to 506w and 380w WebP",
-  "rights": "Fictional demo art. No text in image.",
-  "artDirection": "Portrait 506x632 illustration of Zara in a blush pink embroidered lehenga and Dev in an ivory sherwani with a blush-rose safah standing together on cream paper with botanical sprigs."
+  "asset": "public/art/blush-minimal-couple{,-small}.webp",
+  "createdOn": "2027-01-02",
+  "source": "Original briefs in design/review/blush-minimal/README.md",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated imagery exported to WebP with Sharp. Candid portrait of two fictional adults, warm late afternoon sun, blush and ivory wedding clothing. 1122 × 1402 and 560 × 700.",
+  "rights": "Fictional demo. Review generation terms, likeness and location accuracy before commercial use. No customer photos or third-party design elements supplied."
  },
  {
-  "asset": "public/art/blush-minimal-couple-small.webp",
-  "createdOn": "2026-12-07",
-  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
-  "creator": "Shubhavele project (Muse image generation)",
-  "method": "Generated illustration, resized to 506w and 380w WebP",
-  "rights": "Fictional demo art. No text in image.",
-  "artDirection": "Compact 380x475 portrait mobile crop matching Zara and Dev on warm cream paper."
+  "asset": "public/art/blush-minimal-venue{,-small}.webp",
+  "createdOn": "2027-01-02",
+  "source": "Original briefs in design/review/blush-minimal/README.md",
+  "creator": "Shubhavele project using OpenAI ImageGen",
+  "method": "Generated imagery exported to WebP with Sharp. Seaside lawn with rose arches in warm sidelight. Fictional venue shown at 1536 × 1024 and 720 × 480.",
+  "rights": "Fictional demo. Review generation terms, likeness and location accuracy before commercial use. No customer photos or third-party design elements supplied."
  },
  {
-  "asset": "public/art/blush-minimal-venue.webp",
-  "createdOn": "2026-12-07",
-  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
-  "creator": "Shubhavele project (Muse image generation)",
-  "method": "Generated illustration, resized to 506w and 380w WebP",
-  "rights": "Fictional demo art. No text in image.",
-  "artDirection": "Landscape 506x337 golden-hour view of The Ivory Lawn in Bandra West with twin blush-rose floral arches on a green lawn overlooking palms and the Arabian Sea."
- },
- {
-  "asset": "public/art/blush-minimal-venue-small.webp",
-  "createdOn": "2026-12-07",
-  "source": "Muse image generation, 2026-12-07, art direction by Shubhavele project",
-  "creator": "Shubhavele project (Muse image generation)",
-  "method": "Generated illustration, resized to 506w and 380w WebP",
-  "rights": "Fictional demo art. No text in image.",
-  "artDirection": "Compact 380x253 landscape mobile crop matching The Ivory Lawn floral arches and Bandra sea horizon."
+  "asset": "src/templates/blush-minimal/Rose.astro and inline petal paths",
+  "createdOn": "2027-01-02",
+  "source": "Original botanical line drawing for this layout. Existing local Fontsource Cormorant Garamond and DM Sans. Existing public/audio/bollywood-romance.mp3 as registered on 2026-12-06.",
+  "creator": "Shubhavele project",
+  "method": "SVG mark and petal shapes with CSS motion. Existing type and audio assets unchanged.",
+  "rights": "Project-created SVG. See bundled SIL OFL 1.1 notices for fonts and existing audio entry for soundtrack provenance."
  },
  {
   "asset": "public/art/emerald-arch-couple.webp",

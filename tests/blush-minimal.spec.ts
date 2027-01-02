@@ -115,7 +115,7 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and f
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   const bloom10 = Number(await scene.getAttribute('data-bloom-open'));
 
-  // t = 15s: the hero fits one screen; the date and CTA are in the section below.
+  // t = 15s: the hero and its event details action fit one screen.
   await page.waitForTimeout(5000);
   await expect(scene).toHaveClass(/opened/);
   const bloom15 = Number(await scene.getAttribute('data-bloom-open'));
@@ -446,4 +446,56 @@ test('keyboard open, skip link, replay, reduced-motion and no-JS keep content vi
   await expect(noJsPage.getByRole('heading', { name: 'Saturday Programme' })).toBeVisible();
   await expect(noJsPage.getByRole('link', { name: 'Get directions' })).toBeVisible();
   await noJsCtx.close();
+});
+
+test('rose artwork frames both names, date, venue and action on the first screen', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(URL);
+  for (const [width, height, artwork] of [
+    [320, 568, 'roses-tall'],
+    [390, 844, 'roses-tall'],
+    [768, 1024, 'roses-square'],
+    [1440, 900, 'roses'],
+    [1920, 963, 'roses'],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready);
+    const paper = page.locator('.bm-paper img');
+    await expect.poll(() => paper.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('/' + artwork + '.webp');
+    await paper.evaluate((img: HTMLImageElement) => img.decode());
+    const names = page.locator('#invite-title span');
+    await expect(names).toHaveText(['Zara Sheikh', 'Dev Malhotra']);
+    for (const name of await names.all()) {
+      const lines = await name.evaluate(node => node.clientHeight / parseFloat(getComputedStyle(node).lineHeight));
+      expect(lines, 'name wraps at ' + width).toBeLessThan(1.1);
+    }
+    await expect(page.locator('.bm-hero-sub')).toContainText('Saturday, 5 June 2027');
+    await expect(page.locator('.bm-hero-sub')).toContainText('The Ivory Lawn, Mumbai');
+    await expect(page.getByRole('button', { name: 'View event details' })).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('editing and restoring the invitation keeps both names, monogram and directions in sync', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(URL);
+  await page.getByText('Try your own details').click();
+  const form = page.locator('[data-edit]');
+  await form.locator('[name="title"]').fill('Amrita Kapoor & Rohan Joshi');
+  await form.locator('[name="venue"]').fill('Garden House, Mumbai');
+  await form.locator('[name="date"]').fill('2028-02-29T18:00');
+  await form.getByText('Update preview').click();
+  await expect(page.locator('#invite-title span')).toHaveText(['Amrita Kapoor', 'Rohan Joshi']);
+  await expect(page.locator('.bm-hero-sub')).toContainText('29 February 2028');
+  await expect(page.locator('[data-preview-venue]')).toHaveText('Garden House, Mumbai');
+  await expect(page.locator('#venue [data-event-venue]')).toHaveText('Garden House, Mumbai');
+  await expect(page.locator('[data-directions]')).toHaveAttribute('href', /Garden%20House%2C%20Mumbai/);
+  await page.getByText('Replay bloom').click();
+  await expect(page.locator('[data-bm-cover-monogram]')).toHaveText('A & R');
+  await page.locator('[data-bm-cover-open]').click();
+  await form.getByText('Restore demo values').click();
+  await expect(page.locator('#invite-title span')).toHaveText(['Zara Sheikh', 'Dev Malhotra']);
+  await expect(page.locator('[data-preview-venue]')).toHaveText('The Ivory Lawn, Mumbai');
+  await expect(page.locator('[data-bm-cover-monogram]')).toHaveText('Z & D');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

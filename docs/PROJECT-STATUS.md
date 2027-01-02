@@ -1,3 +1,7 @@
+## 2 January 2027 · Blush Minimal invitation
+
+[Local design review, reference notes and captures](../design/review/blush-minimal/README.md). Rebuilt the rose stationery, programme, venue, story, guestbook and closing for the existing public demo. Type check and 43-page build passed. Chromium passed all 18 selected tests across Blush Minimal, the catalogue carousel and initial audio. The Phase 0 quick lane and eight demo readiness tests also passed. The rendered audit retains stylistic findings documented in the review. The generated images depict fictional people and places. Owner review, commercial rights checks and deployment are outstanding.
+
 ## 25 December 2026 · Owner decisions
 
 [Implementation map and template approval record](phase0/owner-2026-12-25.md) covers 16 owner directions and 139 linked requirements. The follow-up approves D06 and D07 for development. [Deployment preflight](phase0/d06-d07-production-preflight.md) records the boundaries for custom domains and opt-in RSVP. All 60 former owner-wait tickets moved to engineering prerequisite review, including LIVE-01 under D16. Implementation and acceptance states stay unchanged.

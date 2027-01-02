@@ -1,4 +1,5 @@
 ---
+import Rose from './Rose.astro';
 import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
 import { formatDate, getTemplateMetaDescription, type Template } from '../shared/details';
@@ -6,9 +7,11 @@ import './styles.css';
 
 const { template } = Astro.props as { template: Template };
 const { date, opening, art, gallery, story, milestones, families } = template;
-const [firstName, secondName] = template.title.split(/\s+&\s+/);
+const [firstName, secondName = ''] = template.title.split(/\s+&\s+/);
 
-const srcsetFor = (src: string) => `${src.replace('.webp', '-small.webp')} 380w, ${src} 506w`;
+const monogram = [firstName[0], secondName[0]].filter(Boolean).join(' & ');
+const shortVenue = template.venue?.split(',')[0] ?? '';
+const location = [shortVenue, template.city.split(',')[0]].filter(Boolean).join(', ');
 
 const localDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Kolkata',
@@ -77,8 +80,11 @@ const bloomPetals = [
     data-duration={opening.duration}
     data-autoplay-ms="6600"
   >
-    <!-- Soft Warm Blush Breeze & Single Floating Petal Canvas (behind ALL content) -->
-    <div class="bm-sunbeams" data-bm-sunbeams aria-hidden="true"></div>
+    <picture class="bm-paper" aria-hidden="true">
+      <source media="(max-aspect-ratio: 3/5)" srcset="/media/blush-minimal/roses-tall.webp" />
+      <source media="(max-aspect-ratio: 13/10)" srcset="/media/blush-minimal/roses-square.webp" />
+      <img src="/media/blush-minimal/roses.webp" fetchpriority="high" alt="" width="1672" height="941" />
+    </picture>
     <canvas
       class="bm-petal-canvas"
       data-bm-petal-canvas
@@ -126,264 +132,83 @@ const bloomPetals = [
       </svg>
     </div>
 
-    <!-- 1. Auto-playing Blush Bloom Unfurl Cover (0-6.6s, SVG draw-on petal by petal) -->
-    <div
-      class="bm-cover"
-      data-bm-cover
-      id="blush-bloom-cover"
-      data-cover-bloom="0"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Blush Minimal wedding invitation cover"
-      hidden
-    >
-      <div class="bm-cover-sheet">
-        <!-- Signature Rose-Stem Monogram Mark -->
-        <div class="bm-cover-mono-wrap" aria-hidden="true">
-          <svg class="bm-stem-monogram-svg" viewBox="0 0 180 42" fill="none">
-            <path
-              class="bm-draw-line bm-draw-line--stem"
-              pathLength="1"
-              d="M10,32 C34,32 42,10 66,18 C78,22 72,34 62,30 C52,26 62,12 90,14 C118,16 128,32 170,28"
-              stroke="currentColor"
-              stroke-width="1.35"
-              stroke-linecap="round"
-            />
-            <path
-              class="bm-draw-line bm-draw-line--leaf"
-              pathLength="1"
-              d="M36,24 C32,16 39,11 45,14 C44,20 40,24 36,24 Z"
-              stroke="currentColor"
-              stroke-width="1.2"
-            />
-          </svg>
-          <p class="bm-cover-monogram" data-bm-cover-monogram>Z &amp; D</p>
-        </div>
-
-        <!-- Single Blush Bloom Unfurling Petal by Petal (SVG draw-on) -->
-        <div class="bm-cover-bloom-wrap" aria-hidden="true">
-          <svg class="bm-cover-bloom-svg" viewBox="0 0 180 190" fill="none">
-            <!-- Stem & leaves draw first (0s -> 1.4s) -->
-            <path
-              class="bm-bloom-stroke bm-bloom-stroke--stem"
-              pathLength="1"
-              d="M90,184 C88,150 92,126 90,98"
-              stroke="var(--bm-stem-ink)"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            />
-            <path
-              class="bm-bloom-stroke bm-bloom-stroke--leaf-l"
-              pathLength="1"
-              d="M90,146 C72,140 58,128 54,116 C69,118 82,128 90,146 Z"
-              stroke="var(--bm-stem-ink)"
-              stroke-width="1.3"
-              fill="var(--bm-leaf-tint)"
-            />
-            <path
-              class="bm-bloom-stroke bm-bloom-stroke--leaf-r"
-              pathLength="1"
-              d="M90,134 C108,128 122,116 126,104 C111,106 98,116 90,134 Z"
-              stroke="var(--bm-stem-ink)"
-              stroke-width="1.3"
-              fill="var(--bm-leaf-tint)"
-            />
-            <!-- Outer, middle and inner rose petals unfurl sequentially -->
-            <g class="bm-cover-petal bm-cover-petal--1">
-              <path
-                class="bm-bloom-stroke bm-bloom-stroke--p1"
-                pathLength="1"
-                d="M90,98 C56,94 42,64 56,42 C72,30 88,52 90,98 Z"
-                stroke="var(--bm-rose)"
-                stroke-width="1.4"
-                fill="var(--bm-petal-fill-1)"
-              />
-            </g>
-            <g class="bm-cover-petal bm-cover-petal--2">
-              <path
-                class="bm-bloom-stroke bm-bloom-stroke--p2"
-                pathLength="1"
-                d="M90,98 C124,94 138,64 124,42 C108,30 92,52 90,98 Z"
-                stroke="var(--bm-rose)"
-                stroke-width="1.4"
-                fill="var(--bm-petal-fill-1)"
-              />
-            </g>
-            <g class="bm-cover-petal bm-cover-petal--3">
-              <path
-                class="bm-bloom-stroke bm-bloom-stroke--p3"
-                pathLength="1"
-                d="M90,98 C64,84 62,48 78,28 C90,22 98,52 90,98 Z"
-                stroke="var(--bm-rose)"
-                stroke-width="1.45"
-                fill="var(--bm-petal-fill-2)"
-              />
-            </g>
-            <g class="bm-cover-petal bm-cover-petal--4">
-              <path
-                class="bm-bloom-stroke bm-bloom-stroke--p4"
-                pathLength="1"
-                d="M90,98 C116,84 118,48 102,28 C90,22 82,52 90,98 Z"
-                stroke="var(--bm-rose)"
-                stroke-width="1.45"
-                fill="var(--bm-petal-fill-2)"
-              />
-            </g>
-            <g class="bm-cover-petal bm-cover-petal--5">
-              <path
-                class="bm-bloom-stroke bm-bloom-stroke--p5"
-                pathLength="1"
-                d="M90,94 C72,76 74,46 90,34 C106,46 108,76 90,94 Z"
-                stroke="var(--bm-rose)"
-                stroke-width="1.5"
-                fill="var(--bm-petal-fill-3)"
-              />
-            </g>
-            <path
-              class="bm-bloom-stroke bm-bloom-stroke--core"
-              pathLength="1"
-              d="M84,60 C88,52 96,54 95,62 C93,69 83,68 83,59"
-              stroke="var(--bm-rose)"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
-          </svg>
-        </div>
-
-        <p class="bm-cover-names">{template.title}</p>
-        <p class="bm-cover-date">
-          {`${formatDate(date)}, ${template.venue ?? template.city}`}
-        </p>
-
-        <div class="bm-cover-actions">
-          <button class="bm-btn bm-btn--primary" data-bm-cover-open type="button">{opening.label}</button>
-          <a href="#details" class="bm-link-quiet" data-cover-skip>Skip opening</a>
-        </div>
-        <p class="bm-cover-hint">{opening.hint ?? 'Tap to open the bloom'}</p>
-      </div>
-    </div>
-
     <main class="bm-main" id="main">
-      <!-- 2. Hero Minimal Composition + Rose-Stem Monogram + Living Bloom -->
-      <section class="bm-hero bm-wrap" aria-labelledby="invite-title">
-        <div class="bm-hero-copy">
-          <p class="bm-hero-eyebrow">Together with their families, with love</p>
-          <h1 id="invite-title" tabindex="-1" class="bm-hero-title" data-event-title><span>{firstName}</span><span class="bm-hero-amp">{' & '}</span><span>{secondName}</span></h1>
-          <p class="bm-hero-sub">Invite you to share in their wedding celebration by the sea.</p>
-        </div>
-
-        <!-- Living Single Blush Bloom Stage (continues unfurling 0-15s, drag petals to drift & regather) -->
-        <div class="bm-hero-visual">
-          <figure
-            id="opening-scene"
-            class="bm-bloom-stage"
-            data-scene={opening.type}
-            data-bm-bloom-stage
-            data-bloom-open="0.35"
-            data-bloom-drift="0"
-            data-bloom-state="gathered"
-            tabindex="0"
-            role="group"
-            aria-label="Single blush rose bloom. Drag across the bloom to drift the petals outward and watch them regather, or press Right and Left arrows."
-          >
-            <div class="bm-bloom-frame" data-bm-bloom-frame>
-
-
-              <!-- Living SVG Petals layered lightly around the bloom rim for unfurl & pointer drag -->
-              <svg class="bm-bloom-petals-svg" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+      <section aria-labelledby="save-date-title">
+        <div class="bm-hero">
+          <div class="bm-letter">
+            <p class="bm-eyebrow">The wedding of</p>
+            <h1 id="invite-title" tabindex="-1" class="bm-hero-title" data-event-title><span>{firstName}</span>{secondName && <><i>{' & '}</i><span>{secondName}</span></>}</h1>
+            <p class="bm-hero-sub">
+              <span data-scratch-date>{formatDate(date)}</span>
+              <em data-preview-venue>{location}</em>
+            </p>
+            <figure
+              id="opening-scene"
+              class="bm-bloom-stage"
+              data-scene={opening.type}
+              data-bm-bloom-stage
+              data-bloom-open="0.35"
+              data-bloom-drift="0"
+              data-bloom-state="gathered"
+              tabindex="0"
+              role="group"
+              aria-label="Single blush rose bloom. Drag or use the right and left arrows to scatter and gather petals."
+            >
+              <Rose />
+              <svg class="bm-petals" viewBox="0 0 80 94" aria-hidden="true">
                 {bloomPetals.map((petal) => (
-                  <g
-                    class="bm-drift-petal"
-                    data-bm-petal={String(petal.id)}
-                    data-base-angle={String(petal.angle)}
-                    data-drift-x={String(petal.tx)}
-                    data-drift-y={String(petal.ty)}
-                    data-drift-rot={String(petal.rot)}
-                  >
-                    <g transform={`translate(160 150) rotate(${petal.angle})`}>
-                      <path
-                        d="M0,-42 C14,-36 16,-16 0,-8 C-16,-16 -14,-36 0,-42 Z"
-                        fill="var(--bm-petal-halo)"
-                        stroke="var(--bm-petal-vein)"
-                        stroke-width="0.7"
-                      />
-                    </g>
+                  <g data-bm-petal={petal.id} data-drift-x={petal.tx} data-drift-y={petal.ty} data-drift-rot={petal.rot}
+                    style={`--dx:${petal.tx * 2}px;--dy:${petal.ty * 1.6}px`}>
+                    <path transform={`translate(40 26) rotate(${petal.angle})`} d="M0 -5Q-16 -9 -10 -21Q-7 -28 0 -25Q8 -31 10 -20Q12 -9 0 -5" />
                   </g>
                 ))}
               </svg>
-            </div>
-            <figcaption class="bm-bloom-caption">
-              Drag the bloom to scatter petals.
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section class="bm-section bm-wrap bm-save-date" aria-labelledby="save-date-title">
-        <h2 id="save-date-title" class="bm-section-title">Save the Date</h2>
-        <p class="bm-hero-canonical"><time datetime={date} data-event-date>{canonicalDateText}</time><br /><span>Wedding ceremony, </span><span data-event-venue>{template.venue ?? template.city}</span></p>
-        <div class="bm-countdown" role="timer" aria-label="Countdown to wedding ceremony">
-          <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-days>--</span><span class="bm-cd-lbl">Days</span></div>
-          <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-hours>--</span><span class="bm-cd-lbl">Hours</span></div>
-          <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-mins>--</span><span class="bm-cd-lbl">Minutes</span></div>
-          <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-secs>--</span><span class="bm-cd-lbl">Seconds</span></div>
-        </div>
-        <p class="bm-countdown-text" data-countdown hidden></p>
-        <div class="bm-hero-actions">
-          <button type="button" class="bm-btn bm-btn--primary" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
-          <button type="button" class="bm-link-quiet" data-replay data-static-cover-replay aria-controls="blush-bloom-cover" hidden>Replay bloom</button>
-          <a class="bm-link-quiet" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
-        </div>
-        <audio data-audio src="/audio/bollywood-romance.mp3" preload="none" loop></audio>
-        <p role="status" class="bm-status" data-status></p>
-      </section>
-
-      <!-- 3. Families, Greeting & Invocation (#details) -->
-      <section id="details" class="bm-section bm-wrap" aria-labelledby="details-title" data-bm-reveal>
-        <hr class="bm-rule bm-rule--bar" />
-        <div class="bm-section-head">
-          <h2 id="details-title" class="bm-section-title" tabindex="-1">With Both Families</h2>
-        </div>
-
-        <div class="bm-details-grid">
-          <div class="bm-details-lead">
-            <p class="bm-guest-note" data-guest-panel>Dear <span data-guest-name>Guest</span>,</p>
-            <p class="bm-lead" data-event-description>{template.description}</p>
-            <div class="bm-dayof-line" data-dayof-banner data-event-day={eventDay}>
-              <p data-dayof-text>{`Save the date: ${formatDate(date)}`}</p>
-            </div>
-          </div>
-
-          <div class="bm-details-side">
-            <blockquote class="bm-verse">
-              <p>“Two homes, one afternoon by the sea.”</p>
-              <cite>Sheikh &amp; Malhotra families</cite>
-            </blockquote>
-
-            {families && (
-              <div class="bm-families-list">
-                <div class="bm-family-row">
-                  <span class="bm-family-role">Bride’s family</span>
-                  <span class="bm-family-name">{families.bride}</span>
-                </div>
-                <div class="bm-family-row">
-                  <span class="bm-family-role">Groom’s family</span>
-                  <span class="bm-family-name">{families.groom}</span>
-                </div>
+              <figcaption>Drag to scatter petals</figcaption>
+            </figure>
+            <div class="bm-actions">
+              <div class="bm-cover" data-bm-cover id="blush-bloom-cover" hidden>
+                <span class="bm-cover-monogram" data-bm-cover-monogram aria-hidden="true"><span>{firstName[0]}</span><i>{" & "}</i><span>{secondName[0]}</span></span>
+                <button class="bm-btn" data-bm-cover-open type="button">{opening.label}</button>
+                <a href="#details" class="bm-skip" data-cover-skip>Skip opening</a>
               </div>
-            )}
+              <button type="button" class="bm-btn" data-open aria-controls="opening-scene" hidden>{opening.label}</button>
+              <noscript><a class="bm-btn" href="#details">View event details</a></noscript>
+            </div>
+          </div>
+        </div>
+        <div id="details" class="bm-section bm-save-date">
+          <div class="bm-wrap bm-intro">
+            <div class="bm-family-letter">
+              <h2 id="details-title" tabindex="-1" class="bm-section-title" data-guest-panel>Dear <span data-guest-name>Guest</span>,</h2>
+              <p class="bm-lead" data-event-description>{template.description}</p>
+              {families && (
+                <div class="bm-families-list">
+                  <p><span class="bm-eyebrow">Bride’s family</span>{families.bride}</p>
+                  <p><span class="bm-eyebrow">Groom’s family</span>{families.groom}</p>
+                </div>
+              )}
+            </div>
+            <div class="bm-occasion">
+              <h2 id="save-date-title" class="bm-section-title">Save the Date</h2>
+              <p class="bm-hero-canonical"><time datetime={date} data-event-date>{canonicalDateText}</time><br />Wedding ceremony<br /><span data-event-venue>{template.venue ?? template.city}</span></p>
+              <p class="bm-dayof-line" data-dayof-banner data-event-day={eventDay}><span data-dayof-text></span></p>
+              <div class="bm-countdown" role="timer" aria-label="Countdown to wedding ceremony">
+                <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-days>--</span><span class="bm-cd-lbl">Days</span></div>
+                <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-hours>--</span><span class="bm-cd-lbl">Hours</span></div>
+                <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-mins>--</span><span class="bm-cd-lbl">Minutes</span></div>
+                <div class="bm-cd-unit"><span class="bm-cd-num" data-cd-secs>--</span><span class="bm-cd-lbl">Seconds</span></div>
+              </div>
+              <a class="bm-link-quiet" data-calendar={template.id} download={`${template.id}.ics`} href={`/invitations/${template.id}.ics`}>Add to calendar</a>
+              <button type="button" class="bm-link-quiet" data-replay data-static-cover-replay aria-controls="blush-bloom-cover" hidden>Replay bloom</button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- 4. THE ONE Canonical Programme & Dress Code -->
       <section id="programme" class="bm-section bm-wrap" aria-labelledby="programme-title" data-bm-reveal>
-        <hr class="bm-rule bm-rule--bar" />
         <div class="bm-section-head">
           <h2 id="programme-title" class="bm-section-title">Saturday Programme</h2>
-          <p class="bm-lead">Saturday, 5 June 2027 (IST).</p>
         </div>
-
         <ol class="bm-programme-list">
           {eventsList.map((ev) => (
             <li class="bm-programme-row">
@@ -404,21 +229,9 @@ const bloomPetals = [
           ))}
         </ol>
 
-        <!-- Dedicated Dress Code Colour Tiles (flat Formwork planes, zero borders) -->
-        <div class="bm-dress-strip" aria-label="Dress code palette">
-          <div class="bm-dress-tile bm-dress-tile--blush">
-            <p class="bm-dress-event">Ceremony</p>
-            <p class="bm-dress-note">Blush &amp; ivory</p>
-          </div>
-          <div class="bm-dress-tile bm-dress-tile--rose">
-            <p class="bm-dress-event">Reception</p>
-            <p class="bm-dress-note">Rose &amp; gold</p>
-          </div>
-        </div>
-
         <div class="bm-programme-actions">
           <a
-            class="bm-btn bm-btn--primary"
+            class="bm-btn"
             data-calendar={template.id}
             download={`${template.id}.ics`}
             href={`/invitations/${template.id}.ics`}
@@ -428,39 +241,29 @@ const bloomPetals = [
         </div>
       </section>
 
-      <!-- 5. Venue, Travel & Guest Info -->
-      <section id="venue" class="bm-section bm-wrap" aria-labelledby="venue-title" data-bm-reveal>
-        <hr class="bm-rule bm-rule--bar" />
-        <div class="bm-section-head">
-          <h2 id="venue-title" class="bm-section-title">The Ivory Lawn &amp; Travel</h2>
-        </div>
-
-        <div class="bm-venue-grid">
-          <figure class="bm-figure bm-figure--landscape">
-            <img
-              src={venueArt.src}
-              srcset={srcsetFor(venueArt.src)}
-              sizes="(max-width: 760px) calc(100vw - 32px), 480px"
-              alt={venueArt.alt}
-              width="506"
-              height="337"
-              loading="lazy"
-            />
-            <figcaption>The Ivory Lawn by the sea.</figcaption>
-          </figure>
-
+      <section id="venue" class="bm-section" aria-label={`${shortVenue} & Travel`} data-bm-reveal>
+        <div class="bm-wrap bm-venue-grid">
+          <img
+            src={venueArt.src}
+            srcset={`${venueArt.src.replace('.webp', '-small.webp')} 720w, ${venueArt.src} 1536w`}
+            sizes="(max-width: 800px) 90vw, (max-width: 1300px) 50vw, 640px"
+            alt={venueArt.alt}
+            width="1536"
+            height="1024"
+            loading="lazy"
+          />
           <div class="bm-venue-copy">
-            <h3>The Ivory Lawn, Bandra West</h3>
+            <p class="bm-eyebrow">Venue &amp; travel</p>
+            <h2 id="venue-title" class="bm-section-title">{shortVenue}</h2>
             <p class="bm-venue-lead" data-event-venue>{template.venue ?? template.city}</p>
-
             <dl class="bm-faq-list">
               <div class="bm-faq-row">
                 <dt>Arrival</dt>
-                <dd>Gates open at 3:30 PM IST; valet off Carter Road.</dd>
+                <dd>Gates open at 3:30 PM IST. Valet parking is available off Carter Road.</dd>
               </div>
               <div class="bm-faq-row">
                 <dt>Between events</dt>
-                <dd>Both gatherings share the lawn; refreshments follow vows.</dd>
+                <dd>Stay on the lawn for refreshments after the ceremony.</dd>
               </div>
               <div class="bm-faq-row">
                 <dt>Stays nearby</dt>
@@ -470,7 +273,7 @@ const bloomPetals = [
 
             {directions && (
               <div class="bm-venue-actions">
-                <a class="bm-btn bm-btn--primary" data-directions href={directions} target="_blank" rel="noopener noreferrer">
+                <a class="bm-btn" data-directions href={directions} target="_blank" rel="noopener noreferrer">
                   Get directions
                 </a>
               </div>
@@ -479,142 +282,118 @@ const bloomPetals = [
         </div>
       </section>
 
-      <!-- 6. Meet the Couple -->
       {story && (
-        <section id="couple" class="bm-section bm-wrap" aria-labelledby="couple-title" data-bm-reveal>
-          <hr class="bm-rule bm-rule--bar" />
-          <div class="bm-section-head">
-            <h2 id="couple-title" class="bm-section-title">Meet the Couple</h2>
-          </div>
-
-          <div class="bm-couple-grid">
-            <figure class="bm-figure bm-figure--portrait">
-              <img
-                src={story.art.src}
-                srcset={srcsetFor(story.art.src)}
-                sizes="(max-width: 760px) calc(100vw - 32px), 380px"
-                alt={story.art.alt}
-                width="506"
-                height="632"
-                loading="lazy"
-              />
-              <figcaption>Zara and Dev in blush and ivory.</figcaption>
-            </figure>
-
-            <div class="bm-couple-editorial">
-              <h3>{story.title}</h3>
-              <p>{story.body}</p>
-
-              {milestones && milestones.length > 0 && (
-                <ol class="bm-milestones-list">
-                  {milestones.map((m) => (
-                    <li class="bm-milestone-row">
-                      <span class="bm-milestone-year">{m.year}</span>
-                      <div class="bm-milestone-copy">
-                        <h4>{m.title}</h4>
-                        <p>{m.body}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+        <section id="couple" class="bm-section bm-wrap bm-couple-grid" aria-labelledby="couple-title" data-bm-reveal>
+          <figure class="bm-portrait">
+            <img
+              src={story.art.src}
+              srcset={`${story.art.src.replace('.webp', '-small.webp')} 560w, ${story.art.src} 1122w`}
+              sizes="(max-width: 800px) 85vw, (max-width: 1300px) 40vw, 490px"
+              alt={story.art.alt}
+              width="1122"
+              height="1402"
+              loading="lazy"
+            />
+          </figure>
+          <div class="bm-couple-editorial">
+            <p class="bm-eyebrow">Meet the couple</p>
+            <h2 id="couple-title" class="bm-section-title">{story.title}</h2>
+            <p>{story.body}</p>
+            {milestones && milestones.length > 0 && (
+              <ol class="bm-milestones-list">
+                {milestones.map((m) => (
+                  <li class="bm-milestone-row">
+                    <span class="bm-milestone-year">{m.year}</span>
+                    <div class="bm-milestone-copy">
+                      <h3>{m.title}</h3>
+                      <p>{m.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </section>
       )}
 
-      <!-- 7. Wishes Wall -->
-      <section id="wishes" class="bm-section bm-wrap" aria-labelledby="wishes-title" data-bm-reveal>
-        <hr class="bm-rule bm-rule--bar" />
-        <div class="bm-section-head">
-          <h2 id="wishes-title" class="bm-section-title">Wishes</h2>
-          <p class="bm-lead">Notes from Mumbai and Delhi.</p>
-        </div>
-
-        <ul class="bm-wishes-list" data-wishes-list>
-          <li class="wish-card">
-            <p>Wishing you quiet June sunsets and steady joy.</p>
-            <span class="wish-author">Farah Khala</span>
-          </li>
-          <li class="wish-card">
-            <p>From Pali Hill mornings to The Ivory Lawn, warmest love.</p>
-            <span class="wish-author">Rohan &amp; Tara</span>
-          </li>
-          <li class="wish-card">
-            <p>Counting the days until the Bandra lawn reception.</p>
-            <span class="wish-author">Malhotra Cousins</span>
-          </li>
-        </ul>
-
-        <form class="bm-form" data-wish-form>
-          <label class="bm-field">
-            <span>Your name</span>
-            <input type="text" name="author" required maxlength="60" />
-          </label>
-          <label class="bm-field">
-            <span>Your wish</span>
-            <textarea name="message" required maxlength="280" rows="3"></textarea>
-          </label>
+      <section id="wishes" class="bm-section" aria-labelledby="wishes-title" data-bm-reveal>
+        <div class="bm-wrap bm-guestbook">
           <div>
-            <button type="submit" class="bm-btn bm-btn--primary">Leave a wish (demo)</button>
+            <h2 id="wishes-title" class="bm-section-title">Wedding wishes</h2>
+            <ul class="bm-wishes-list" data-wishes-list>
+              <li class="wish-card">
+                <p>Wishing you quiet June sunsets and steady joy.</p>
+                <span class="wish-author">Farah Khala</span>
+              </li>
+              <li class="wish-card">
+                <p>From Pali Hill mornings to The Ivory Lawn, warmest love.</p>
+                <span class="wish-author">Rohan &amp; Tara</span>
+              </li>
+              <li class="wish-card">
+                <p>Counting the days until the Bandra lawn reception.</p>
+                <span class="wish-author">Malhotra Cousins</span>
+              </li>
+            </ul>
           </div>
-          <p class="bm-wish-status" role="status" data-wish-status></p>
-          <div class="bm-confirm-brand" data-bm-wish-brand>
-            <span class="bm-confirm-mono" aria-hidden="true">Z &amp; D</span>
-            <span>Made with Shubhavele</span>
-          </div>
-        </form>
+          <form class="bm-form" data-wish-form>
+            <h3>Leave a note for the couple</h3>
+            <label class="bm-field">
+              <span>Your name</span>
+              <input type="text" name="author" required maxlength="60" />
+            </label>
+            <label class="bm-field">
+              <span>Your wish</span>
+              <textarea name="message" required maxlength="280" rows="3"></textarea>
+            </label>
+            <div>
+              <button type="submit" class="bm-btn">Leave a wish (demo)</button>
+            </div>
+            <p class="bm-wish-status" role="status" data-wish-status></p>
+            <div class="bm-confirm-brand" data-bm-wish-brand>
+              <span class="bm-confirm-mono" aria-hidden="true">{monogram}</span>
+              <span>Made with Shubhavele</span>
+            </div>
+          </form>
+        </div>
       </section>
 
-      <!-- 9. Thank-you & Closing + Editable Preview -->
-      <section id="closing" class="bm-section bm-wrap" aria-labelledby="closing-title" data-bm-reveal>
-        <hr class="bm-rule bm-rule--bar" />
-        <div class="bm-section-head">
-          <h2 id="closing-title" class="bm-section-title">With Gratitude</h2>
-          <p class="bm-lead">
-            With love from Zara, Dev, and both families.
-          </p>
-        </div>
-
-        <details class="bm-edit-details" data-edit-panel hidden>
-          <summary>Try your own details</summary>
-          <p class="bm-edit-note">Temporary edits on this page only: names or event title, date and time, venue and invitation message. The sample programme entries, story, family details and images remain examples. Updating the preview does not save or publish an invitation.</p>
-          <form class="bm-form" data-edit>
-            <label class="bm-field">
-              <span>Names or event title</span>
-              <input type="text" name="title" required maxlength="160" value={template.title} />
-            </label>
-            <label class="bm-field">
-              <span>Date and time in India</span>
-              <input type="datetime-local" name="date" required value={localDate} />
-            </label>
-            <label class="bm-field">
-              <span>Venue (optional)</span>
-              <input type="text" name="venue" maxlength="160" value={template.venue ?? ''} />
-            </label>
-            <label class="bm-field">
-              <span>Invitation message</span>
-              <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
-            </label>
-            <div class="bm-edit-actions">
-              <button class="bm-btn bm-btn--primary" type="submit">Update preview</button>
-              <button class="bm-btn bm-btn--secondary" type="reset">Restore demo values</button>
-            </div>
-            <p class="bm-edit-status" role="status" data-edit-status></p>
-          </form>
-        </details>
+      <section id="closing" class="bm-section" aria-labelledby="closing-title" data-bm-reveal>
+        <Rose />
+        <h2 id="closing-title" class="bm-section-title">With love</h2>
+        <p class="bm-lead" data-preview-title>{template.title}</p>
       </section>
     </main>
 
-    <!-- 10. Footer -->
     <footer class="bm-footer bm-wrap">
-      <hr class="bm-rule bm-rule--bar" />
-      <p class="bm-footer-monogram" aria-hidden="true">Z &amp; D</p>
-      <p class="bm-footer-couple">
-        {template.title}
-        <br />
-        {`${formatDate(date)}, ${template.venue ?? template.city}`}
-      </p>
+      <details class="bm-edit-details" data-edit-panel hidden>
+        <summary>Try your own details</summary>
+        <p class="bm-edit-note">Temporary edits on this page only: names or event title, date and time, venue and invitation message. The sample programme entries, story, family details and images remain examples. Updating the preview does not save or publish an invitation.</p>
+        <form class="bm-form" data-edit>
+          <label class="bm-field">
+            <span>Names or event title</span>
+            <input type="text" name="title" required maxlength="160" value={template.title} />
+          </label>
+          <label class="bm-field">
+            <span>Date and time in India</span>
+            <input type="datetime-local" name="date" required value={localDate} />
+          </label>
+          <label class="bm-field">
+            <span>Venue (optional)</span>
+            <input type="text" name="venue" maxlength="160" value={template.venue ?? ''} />
+          </label>
+          <label class="bm-field">
+            <span>Invitation message</span>
+            <textarea name="description" required maxlength="500" rows="3">{template.description}</textarea>
+          </label>
+          <div class="bm-edit-actions">
+            <button class="bm-btn" type="submit">Update preview</button>
+            <button class="bm-btn bm-btn--secondary" type="reset">Restore demo values</button>
+          </div>
+          <p class="bm-edit-status" role="status" data-edit-status></p>
+        </form>
+      </details>
+      <audio data-audio src="/audio/bollywood-romance.mp3" preload="none" loop></audio>
+      <p role="status" class="bm-status" data-status></p>
       <div class="bm-footer-bar">
         <BrandLogo />
         <a class="bm-made-with" href="/">Made with Shubhavele</a>
@@ -662,102 +441,73 @@ const bloomPetals = [
     const coverOpenBtn = root.querySelector<HTMLButtonElement>('[data-bm-cover-open]');
     const musicFab = root.querySelector<HTMLButtonElement>('[data-bm-music-fab]');
 
-    /* ---------- 1. Blush Bloom Cover Unfurl & Open Sync ---------- */
-    let hideCoverTimer: number | undefined;
-    let wasOpened = false;
-    let keyboardOpen = false;
-    const coverStartTs = performance.now();
-
-    const applyCoverState = (opened: boolean, initial = false) => {
-      window.clearTimeout(hideCoverTimer);
-      hideCoverTimer = undefined;
-      if (!cover) return;
-
-      if (opened) {
-        const restoreFocus = !initial && cover.contains(document.activeElement);
-        document.body.classList.remove('bm-locked');
-        if (musicFab) musicFab.hidden = false;
-
-        const isKeyboard = keyboardOpen;
-        keyboardOpen = false;
-        if (isKeyboard) scene?.classList.add('skipped');
-
-        const instant =
-          reducedMotion.matches ||
-          initial ||
-          isKeyboard ||
-          scene?.classList.contains('skipped');
-
-        if (instant) {
-          cover.classList.add('bm-cover--open', 'bm-cover--gone');
-          cover.hidden = true;
-          if (restoreFocus) invitationTitle?.focus({ preventScroll: true });
-        } else {
-          cover.classList.add('bm-cover--open');
-          hideCoverTimer = window.setTimeout(() => {
-            cover.classList.add('bm-cover--gone');
-            cover.hidden = true;
-            if (restoreFocus && (cover.contains(document.activeElement) || document.activeElement === document.body)) {
-              invitationTitle?.focus({ preventScroll: true });
-            }
-          }, 940);
-        }
-      } else {
-        keyboardOpen = false;
-        cover.hidden = false;
-        cover.classList.remove('bm-cover--open', 'bm-cover--gone');
-        document.body.classList.add('bm-locked');
-        if (musicFab) musicFab.hidden = true;
-        if (!initial) {
+    // The cover and the opened invitation share the same readable letter.
+    if (cover && scene && heroOpenBtn && coverOpenBtn) {
+      const syncOpening = (initial = false) => {
+        const opened = scene.classList.contains('opened');
+        const focusInside = cover.contains(document.activeElement);
+        cover.hidden = opened;
+        heroOpenBtn.hidden = !opened;
+        if (musicFab) musicFab.hidden = !opened;
+        if (opened && focusInside) invitationTitle?.focus({ preventScroll: true });
+        if (!opened && !initial) {
+          coverOpenBtn.focus({ preventScroll: true });
+          // Cancel an in-flight details scroll before replaying the cover.
           window.scrollTo({ top: 0, behavior: 'instant' });
-          coverOpenBtn?.focus({ preventScroll: true });
-        }
-      }
-    };
-
-    if (cover && scene && document.documentElement.classList.contains('js')) {
-      wasOpened = scene.classList.contains('opened');
-      applyCoverState(wasOpened, true);
-
-      const updateCoverBloomAttr = () => {
-        if (cover.hidden) return;
-        const pct = Math.min(1, (performance.now() - coverStartTs) / 5200);
-        cover.setAttribute('data-cover-bloom', pct.toFixed(2));
-        if (pct < 1 && !cover.classList.contains('bm-cover--open')) {
-          window.requestAnimationFrame(updateCoverBloomAttr);
+          requestAnimationFrame(() => {
+            if (!cover.hidden) window.scrollTo({ top: 0, behavior: 'instant' });
+          });
         }
       };
-      if (!reducedMotion.matches) {
-        window.requestAnimationFrame(updateCoverBloomAttr);
-      } else {
-        cover.setAttribute('data-cover-bloom', '1.00');
-      }
+      syncOpening(true);
+      new MutationObserver(() => {
+        if (scene.classList.contains('opened') !== cover.hidden) syncOpening();
+      }).observe(scene, { attributes: true, attributeFilter: ['class'] });
+      coverOpenBtn.addEventListener('click', () => heroOpenBtn.click());
+    }
 
-      const observer = new MutationObserver(() => {
-        const isOpened = scene.classList.contains('opened');
-        if (isOpened === wasOpened) return;
-        wasOpened = isOpened;
-        applyCoverState(isOpened, false);
-      });
-      observer.observe(scene, { attributes: true, attributeFilter: ['class'] });
+    // Restore the typeset names when the shared demo editor supplies plain text.
+    if (invitationTitle) {
+      new MutationObserver(() => {
+        if (invitationTitle.children.length) return;
+        const names = (invitationTitle.textContent ?? '').split(/\s+&\s+/);
+        const initials = names.map(name => Array.from(name)[0]);
+        invitationTitle.toggleAttribute('data-long', names.some(name => name.length > 14));
+        const monogram = root.querySelector<HTMLElement>('[data-bm-cover-monogram]');
+        if (monogram) {
+          monogram.hidden = names.length !== 2;
+          monogram.querySelectorAll('span').forEach((node, index) => {
+            node.textContent = initials[index] ?? '';
+          });
+        }
+        const signature = root.querySelector('.bm-confirm-mono');
+        if (signature) signature.textContent = initials.join(' & ');
+        if (names.length !== 2) return;
+        const first = document.createElement('span');
+        const amp = document.createElement('i');
+        const second = document.createElement('span');
+        first.textContent = names[0];
+        amp.textContent = ' & ';
+        second.textContent = names[1];
+        invitationTitle.replaceChildren(first, amp, second);
+      }).observe(invitationTitle, { childList: true });
+    }
 
-      heroOpenBtn?.addEventListener(
-        'click',
-        (event) => {
-          keyboardOpen = event.detail === 0;
-        },
-        { capture: true },
-      );
-
-      coverOpenBtn?.addEventListener('click', (event) => {
-        heroOpenBtn?.dispatchEvent(
-          new MouseEvent('click', {
-            bubbles: true,
-            cancelable: true,
-            detail: event.detail,
-          }),
-        );
-      });
+    const venue = root.querySelector<HTMLElement>('[data-event-venue]');
+    const travel = root.querySelector<HTMLElement>('#venue [data-event-venue]');
+    const venueLine = root.querySelector<HTMLElement>('[data-preview-venue]');
+    if (venue && travel && venueLine) {
+      const original = venue.textContent;
+      const short = venueLine.textContent;
+      new MutationObserver(() => {
+        travel.textContent = venue.textContent;
+        const heading = root.querySelector('#venue-title');
+        const place = venue.textContent?.split(',')[0] || 'Venue';
+        if (heading) heading.textContent = place;
+        travel.closest('section')?.setAttribute('aria-label', place + ' & Travel');
+        if (original === venue.textContent) venueLine.textContent = short;
+        venueLine.toggleAttribute('data-long', (venueLine.textContent?.length ?? 0) > 36);
+      }).observe(venue, { childList: true });
     }
 
     /* ---------- 2. Hero Living Blush Bloom (0-15s continuous unfurl + drag petals drift & spring regather) ---------- */
@@ -802,6 +552,7 @@ const bloomPetals = [
           p.node.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${r.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
           maxDisp = Math.max(maxDisp, Math.hypot(p.cx, p.cy));
         }
+        bloomStage.style.setProperty('--bloom-scale', String(.83 + .17 * bloomOpen));
         bloomStage.setAttribute('data-bloom-open', bloomOpen.toFixed(3));
         bloomStage.setAttribute('data-bloom-drift', maxDisp.toFixed(1));
         bloomStage.setAttribute('data-bloom-state', maxDisp > 6 ? 'drifting' : 'gathered');
@@ -817,10 +568,9 @@ const bloomPetals = [
         const elapsed = now - bloomStartTs;
         // Bloom continues opening from 0.35 -> 1.00 across 0..15s so a second look sees it opened further
         const base = Math.min(1, 0.35 + (elapsed / 14500) * 0.65);
-        const breath = Math.sin(elapsed / 1800) * 0.03;
-        bloomOpen = Math.min(1, Math.max(0.35, base + breath));
+        bloomOpen = base;
         applyPetals();
-        if (!document.hidden) {
+        if (base < 1 && !document.hidden) {
           unfurlRaf = window.requestAnimationFrame(stepUnfurl);
         } else {
           unfurlRaf = 0;
@@ -965,6 +715,9 @@ const bloomPetals = [
       if (!reducedMotion.matches) {
         unfurlRaf = window.requestAnimationFrame(stepUnfurl);
       }
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !unfurlRaf && bloomOpen < 1) unfurlRaf = requestAnimationFrame(stepUnfurl);
+      });
       reducedMotion.addEventListener('change', () => {
         if (reducedMotion.matches) {
           window.cancelAnimationFrame(unfurlRaf);
@@ -1034,8 +787,7 @@ const bloomPetals = [
       }
     }
 
-    /* ---------- 4. Single Floating Petal & Warm Blush Sunlight Breeze Canvas (1 petal, never a shower) ---------- */
-    const sunbeamsEl = root.querySelector<HTMLElement>('[data-bm-sunbeams]');
+    // One falling petal, kept clear of the invitation text.
     const petalCanvas = root.querySelector<HTMLCanvasElement>('[data-bm-petal-canvas]');
     const petalCtx = petalCanvas?.getContext('2d');
 
@@ -1080,17 +832,6 @@ const bloomPetals = [
       const drawFrame = (tSec: number) => {
         keepOut.refresh();
         petalCtx.clearRect(0, 0, width, height);
-
-        // Soft warm-blush afternoon sunbeams drifting across the paper on CSS backdrop
-        if (sunbeamsEl) {
-          const breezeX = Math.round(width * (0.18 + 0.64 * (0.5 + 0.5 * Math.sin(tSec * 1.15))));
-          const breezeY = Math.round(height * (0.28 + 0.34 * (0.5 + 0.5 * Math.cos(tSec * 0.85))));
-          const breeze2X = Math.round(width * (0.82 - 0.58 * (0.5 + 0.5 * Math.sin(tSec * 0.95))));
-          const breeze2Y = Math.round(height * (0.68 - 0.28 * (0.5 + 0.5 * Math.sin(tSec * 0.72))));
-          sunbeamsEl.style.backgroundImage =
-            `radial-gradient(64vmax 64vmax at ${breezeX}px ${breezeY}px, rgba(212, 140, 154, 0.21) 0%, rgba(222, 166, 174, 0.11) 55%, rgba(232, 188, 192, 0) 100%), ` +
-            `radial-gradient(54vmax 54vmax at ${breeze2X}px ${breeze2Y}px, rgba(226, 172, 146, 0.16) 0%, rgba(232, 188, 172, 0.07) 60%, rgba(232, 188, 172, 0) 100%)`;
-        }
 
         // Draw the single drifting blush petal (clear of text line boxes)
         const px = petal.x + Math.sin(tSec * 1.4 + petal.phase) * 24;
@@ -1150,9 +891,7 @@ const bloomPetals = [
         if (reducedMotion.matches) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
-          petal.x = width * 0.78;
-          petal.y = height * 0.24;
-          drawFrame(0);
+          petalCtx.clearRect(0, 0, width, height);
         } else if (!document.hidden && !rafId) {
           lastTs = 0;
           rafId = window.requestAnimationFrame(loop);
@@ -1166,7 +905,7 @@ const bloomPetals = [
 
       window.addEventListener('resize', () => {
         sizeCanvas();
-        if (reducedMotion.matches) drawFrame(0);
+        if (reducedMotion.matches) petalCtx.clearRect(0, 0, width, height);
       });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
