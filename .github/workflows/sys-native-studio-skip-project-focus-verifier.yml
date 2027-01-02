@@ -1,0 +1,32 @@
+name: SYS ordinary Studio skip and Projects focus native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-skip-project-focus-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-skip-project-focus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object studio-source/web/app.js)" = "060e66d663dd8519a07886a9cd20af430f509e5c"
+          test "$(git hash-object studio-source/web/index.html)" = "3ba0846215bb3c41a16813c6d7645aa8231de8fe"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object package.json)" = "5fc5cf7293ab37a6da72065a4952a36220a38331"
+          test "$(git hash-object package-lock.json)" = "34a8b648a1916b017b612aa54d1cc595d95735c2"
+          test "$(git hash-object tests/sys-native-studio-skip-project-focus.browser.mjs)" = "c683edd6d916f7415f042158b920bbaa55455a4f"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify one ordinary inert skip and Projects focus file (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-skip-project-focus.browser.mjs
