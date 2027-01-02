@@ -20,7 +20,7 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'c66791e980ba1ea7c22bc656c6aa028b491b09fa'
+          test "$(git rev-parse HEAD^)" = 'abe6d7dd43501999398e93279849a7500897f3b0'
           git merge-base --is-ancestor fd217ad07e79cad24c0694c0ad33346db439c49a HEAD
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-static-module-product-hook.yml'
           test "$(git hash-object 'docs/phase0/evidence/customer-static-module-artifact-contract.md')" = 'e55192641cc09396437f8144d61a124138b76be6'
@@ -29,6 +29,7 @@ jobs:
           test "$(git hash-object 'public/app/customer-hosting-presentation.js')" = 'aa2183e26dfc1ff8b884b89b0b9cfe9923040208'
           test "$(git hash-object 'public/app/customer-alias-readback.js')" = '30c0b5f84279e00db632c81c6a27b56626d21aff'
           test "$(git hash-object 'public/app/customer-ceremony-calendar.js')" = '1fc6a58d7da407ec5558919829a1b571b8a3f585'
+          test "$(git hash-object 'src/templates/shared/ics.ts')" = 'e91b0c8d8d489763d41ba814a5eb2303fe5c2dd2'
           test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
           test "$(git hash-object 'src/printable/local-astro-integration.mjs')" = '8c053f54f88474b22ea3584a22151244555cf6eb'
       - name: Install locked dependencies and Chromium
@@ -78,7 +79,9 @@ jobs:
           git show 'fd217ad07e79cad24c0694c0ad33346db439c49a^:astro.config.mjs' > .customer-raw-control.config.mjs
           test "$(git hash-object .customer-raw-control.config.mjs)" = e6142d13f6e38b61a989f79c411c92646468f638
           trap 'rm -f .customer-raw-control.config.mjs' EXIT
+          date -u +%s > raw-build-window.txt
           ./node_modules/.bin/astro build --config .customer-raw-control.config.mjs
+          date -u +%s >> raw-build-window.txt
           cmp public/app/studio.js dist/app/studio.js
           test "$(sha256sum dist/app/studio.js | cut -d' ' -f1)" = 70415cf1fff3f23f4b9316fb17d96351ad1bb685926e6b5f1548509090876ff3
           test "$(wc -c <dist/app/studio.js)" = 277597
@@ -87,7 +90,9 @@ jobs:
         env:
           SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
         run: |
+          date -u +%s > product-build-window.txt
           npm run build
+          date -u +%s >> product-build-window.txt
           mv dist dist-product
           node --check dist-product/app/studio.js
           node --input-type=module - dist-product <<'NODE'
@@ -101,13 +106,53 @@ jobs:
           assert.equal(e.sourceBytes,277597);assert.equal(e.servedBytes,172782);
           console.log('CUSTOMER_PRODUCT_HOOK_EXACT '+JSON.stringify(e));
           NODE
-          set +e
-          LC_ALL=C diff -qr dist-raw-control dist-product > full-output-difference.txt
-          result=$?
-          set -e
-          cat full-output-difference.txt
-          test "$result" = 1
-          test "$(cat full-output-difference.txt)" = 'Files dist-raw-control/app/studio.js and dist-product/app/studio.js differ'
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          const allowed=new Set(["invitations/bengaluru-in-bloom/breakfast.ics","invitations/bengaluru-in-bloom/dinner.ics","invitations/bengaluru-in-bloom/lunch.ics","invitations/bengaluru-in-bloom/wedding.ics","invitations/bengaluru-in-bloom.ics","invitations/blush-minimal.ics","invitations/chandni-mahal-3d.ics","invitations/cinematic-night.ics","invitations/classic-ivory.ics","invitations/deepa-muhurtham.ics","invitations/deepotsav.ics","invitations/emerald-arch.ics","invitations/ivory-editorial.ics","invitations/kalyanam.ics","invitations/kankotri.ics","invitations/little-moon.ics","invitations/lotus-lights.ics","invitations/mallige-morning/event-1.ics","invitations/mallige-morning/event-2.ics","invitations/mallige-morning/event-3.ics","invitations/mallige-morning.ics","invitations/marigold-courtyard.ics","invitations/midnight-groove.ics","invitations/mysuru-royal.ics","invitations/naadu.ics","invitations/nam-mane.ics","invitations/panna.ics","invitations/peacock-hall-3d.ics","invitations/petal-post.ics","invitations/rajdwar.ics","invitations/royal-nikah-emerald.ics","invitations/sealed-in-gold.ics","invitations/silk-and-kolam.ics","invitations/temple-doors.ics","invitations/thiruvathira.ics","invitations/woodland-birthday.ics"]);
+          const walk=async(root,rel='')=>{
+            const files=[];
+            for(const ent of await fs.readdir(path.join(root,rel),{withFileTypes:true})){
+              const p=path.posix.join(rel,ent.name);
+              if(ent.isDirectory()) files.push(...await walk(root,p));
+              else {assert.ok(ent.isFile(),'Unexpected nonregular artifact: '+p);files.push(p);}
+            }
+            return files.sort();
+          };
+          const baseline=await walk('dist-raw-control'),candidate=await walk('dist-product');
+          assert.deepEqual(baseline,candidate,'Artifact path set changed');
+          assert.ok(baseline.includes('app/studio.js'));
+          for(const p of allowed) assert.ok(baseline.includes(p),'Expected existing build-generated calendar missing: '+p);
+          const normalize=(bytes,p,start,end)=>{
+            const s=bytes.toString('utf8');
+            assert.ok(Buffer.from(s,'utf8').equals(bytes),'Calendar UTF-8 changed: '+p);
+            assert.equal((s.match(/^BEGIN:VEVENT\r$/gm)||[]).length,1,'Single formatter-owned event: '+p);
+            assert.equal((s.match(/^END:VEVENT\r$/gm)||[]).length,1,'Single formatter-owned event close: '+p);
+            const stamps=[...s.matchAll(/^DTSTAMP:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\r$/gm)];
+            assert.equal(stamps.length,1,'Exact dynamic stamp occurrence: '+p);
+            const [,y,mo,d,h,m,sec]=stamps[0];
+            const iso=y+'-'+mo+'-'+d+'T'+h+':'+m+':'+sec+'.000Z',t=Date.parse(iso);
+            assert.equal(new Date(t).toISOString(),iso,'Valid generated UTC stamp: '+p);
+            assert.ok(t>=start*1000&&t<=end*1000,'Stamp must be generated in this exact build: '+p);
+            assert.ok(stamps[0].index>s.indexOf('BEGIN:VEVENT\r\n')&&stamps[0].index<s.indexOf('END:VEVENT\r\n'),'Timestamp inside same actual event: '+p);
+            return s.replace(/^DTSTAMP:\d{8}T\d{6}Z\r$/m,'DTSTAMP:20000101T000000Z\r');
+          };
+          const bounds=async(label)=>(await fs.readFile(label+'-build-window.txt','utf8')).trim().split(/\s+/).map(Number);
+          const [rs,re]=await bounds('raw'),[ps,pe]=await bounds('product');
+          assert.ok([rs,re,ps,pe].every(Number.isSafeInteger)&&rs<=re&&ps<=pe&&re<=ps);
+          let changed=0,stampOnly=0;
+          for(const p of baseline){
+            const raw=await fs.readFile(path.join('dist-raw-control',p)),out=await fs.readFile(path.join('dist-product',p));
+            if(p==='app/studio.js'){assert.ok(!raw.equals(out));changed++;continue;}
+            if(allowed.has(p)){
+              assert.equal(normalize(raw,p,rs,re),normalize(out,p,ps,pe),'Calendar differs beyond its exact current build DTSTAMP: '+p);
+              if(!raw.equals(out))stampOnly++;
+            }else assert.ok(raw.equals(out),'Unexpected artifact byte change: '+p);
+          }
+          assert.equal(changed,1);
+          console.log('CUSTOMER_FULL_OUTPUT_EXACT '+JSON.stringify({files:baseline.length,targetChanges:changed,calendarStampOnly:stampOnly,calendarNormalized:allowed.size}));
+          NODE
           cmp public/app/studio.js dist-raw-control/app/studio.js
           git diff --exit-code -- public/app/studio.js workers/application/index.mjs src/pages/app/index.astro astro.config.mjs package.json package-lock.json
       - name: Actual direct Astro configured Customer staging output (local build only)
