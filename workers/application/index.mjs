@@ -22,7 +22,7 @@ import { isStudyVersion, privateWoodlandSnapshot, renderPrivateWoodlandSnapshot,
 import { handleWoodlandChapters } from './woodland-chapters.mjs';
 import * as payments from './payments.mjs';
 import { getPublicationStatus, queuePublication, queueUnpublication, runPublicationJobs, retryPublication, PublicationError, PUBLICATION_MEDIA_UNAVAILABLE } from './publication.mjs';
-import { boundedBody, imageInfo } from './media.mjs';
+import { boundedBody, imageInfo, validPngScanlines } from './media.mjs';
 import { privateDraftUploadAllowed } from './private-draft-upload-pilot.mjs';
 import { readSharedPreviewMaterial } from './shared-preview-read.mjs';
 import {classifyPrivateSharedPreviewRecipients,privateSharedPreviewPilotKeys,privateSharedPreviewPilotIssuanceReady} from './private-shared-preview-pilot.mjs';
@@ -302,6 +302,7 @@ async function storeMedia(env,request,row){
  if(!bytes)fail(413,'image_too_large');
  const image=imageInfo(bytes);
  if(!image||request.headers.get('content-type')?.split(';')[0].trim()!==image.mime||image.width<1||image.height<1||image.width>dim||image.height>dim||image.width*image.height>16_000_000)fail(415,'invalid_image');
+ if(image.mime==='image/png'&&!(await validPngScanlines(bytes)))fail(415,'invalid_image');
  const id=uuid(), key='owned/'+row.id+'/'+id+'.'+image.ext;
  const sha=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).reduce((a,b)=>a+b.toString(16).padStart(2,'0'),'');
  // Write immutable private bytes before DB attachment. A crash may leave a private orphan, never an exposed asset.
