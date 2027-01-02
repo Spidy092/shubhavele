@@ -1,6 +1,7 @@
 import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
-import { createDesignCopyController } from './design-copy.js';
-import { createCustomerTemplateSwitchController, normalizeCustomerTemplateSwitchMarker } from './customer-template-switch.js';
+import * as designCopyModule from './design-copy.js';
+const {createDesignCopyController}=designCopyModule;
+const normalizeCustomerTemplateSwitchMarker=v=>typeof designCopyModule.normalizeCustomerTemplateSwitchMarker==='function'?designCopyModule.normalizeCustomerTemplateSwitchMarker(v):null;
 import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
@@ -4348,9 +4349,17 @@ async function refreshCalendarReviewMarker(c){
 
 // Explicit local Customer same-draft design review. Only exact native
 // selected-detail capability can show it; local flags alone grant nothing.
+function localDesignSwitchPanel(){
+  if(typeof designCopyModule.normalizeCustomerTemplateSwitchMarker!=='function')return null;
+  const panel=$('design-switch-panel');
+  try{
+    const u=new URL(panel?.dataset.localOrigin);
+    return u.origin===panel.dataset.localOrigin&&u.origin===location.origin&&u.protocol==='https:'&&['localhost','127.0.0.1'].includes(u.hostname)?panel:null;
+  }catch{return null;}
+}
 function readDesignSwitchContext(){
   const inv=state.inv,owner=verifiedOwner();
-  if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||
+  if(!localDesignSwitchPanel()||!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||
     inv.designSwitchOwner!==owner||inv.designSwitchSelection!==state.choosing||state.features.teamTestCheckoutOnly||knownTeamContext)return null;
   return {inv,ownerId:owner,invitationId:inv.id,sourceVersion:inv.version,marker:inv.designSwitch,epoch:scopeEpoch,selection:state.choosing,ready:true,
     blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||createInFlight||authInFlight||customerMutationRequests||customerBusyJobs||
@@ -4395,7 +4404,12 @@ async function reloadDesignSwitchReceipt(c,result){
   return Boolean(confirmed&&designSwitchLock===lock&&verifiedOwner()===c.ownerId&&scopeEpoch===c.epoch&&!scopeMask&&!document.hidden&&
     state.inv?.id===c.invitationId&&state.inv.version===result.version&&state.inv.draft.templateId===result.templateId&&!state.dirty&&!state.flight&&!state.saveConflict);
 }
-designSwitchUI=createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
+const switchPanel=localDesignSwitchPanel();
+if(switchPanel)import('./customer-template-switch.js').then(module=>{
+  if(localDesignSwitchPanel()!==switchPanel||typeof module.createCustomerTemplateSwitchController!=='function')return;
+  designSwitchUI=module.createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
+  designSwitchUI.render();
+}).catch(()=>{}); // Absent/failed optional local controller never offers an action.
 // Inert containers prevent real interaction; capture also stops artificially
 // dispatched events in the locked workspace before any ordinary handler.
 for(const type of ['click','auxclick','contextmenu','submit','input','change','keydown','keyup'])document.addEventListener(type,event=>{
