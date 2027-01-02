@@ -143,6 +143,17 @@ for(const mode of ['copy','open','qr','middle'])test('grace final cutoff with pa
  await controlsOff(f);noOps(f,before);
 });
 
+test('stale republish control cannot submit after recorded paid boundary even if render timer is paused',{timeout:90000},async t=>{
+ const f=await fixture(t,{phase:'active'}),p=f.page;
+ await expect(f.publish).toBeVisible();const before=f.requests.slice();
+ await p.clock.setFixedTime(new Date(f.paid));
+ await f.publish.click();
+ await expect(f.publish).toHaveCount(0);
+ await expect(f.error).toContainText('paid hosting term is not confirmed as active');
+ await expect(f.current).toBeVisible();await expect(copyControl(p)).toBeVisible();await expect(f.qr).toBeVisible();
+ noOps(f,before);
+});
+
 test('malformed explicit grace receipt suppresses canonical controls, no legacy fallback',{timeout:90000},async t=>{
  const f=await fixture(t,{phase:'active'});
  // Legacy paid expiry is still in the future, so fallback would wrongly allow.
