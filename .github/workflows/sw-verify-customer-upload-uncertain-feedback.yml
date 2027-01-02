@@ -1,0 +1,55 @@
+name: Verify ordinary uncertain upload warning
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-upload-uncertain-feedback-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'd6a3b4f8ebe4599f7cb85f297c9fdd58c7b7b389'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-upload-uncertain-feedback.yml'
+          git diff --exit-code '53fc1daf21fa8cf4d580556f72cfeee5f829f031' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object 'public/app/studio.js')" = 'f4050bf0b7f0509db32c69e9afe943058ff9a763'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'workers/application/media.mjs')" = '4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf'
+          test "$(git hash-object 'src/lib/customer-workspace-static-build.mjs')" = '789c5ada1f3c19cb478cd751de6df7549af52fec'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '78e1a09bca36014b40ec31452b670de48b88fdaf'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'tests/customer-private-upload-uncertain-feedback-native.browser.mjs')" = '722d6fdb7189575c8e818c86b0499cf1227a7184'
+          test "$(git hash-object 'tests/customer-upload-uncertain-feedback-source-unit.test.mjs')" = '11610431a4c9ef06e6a7f2efe30078735611c747'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Exact pure source feedback and validation controls
+        run: node --test --test-concurrency=1 tests/customer-upload-uncertain-feedback-source-unit.test.mjs
+      - name: Normal application check
+        run: npm run check
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Actual native one generated upload and lost acknowledgement
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-private-upload-uncertain-feedback-native.browser.mjs
