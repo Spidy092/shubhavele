@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
+import {INVITATION_TEMPLATES} from '../workers/shared/invitations.mjs';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
@@ -105,6 +106,52 @@ test('AT-F03 published Naadu static event and directions fallback with unavailab
   await link.focus();await expect(link).toBeFocused();await page.keyboard.press('Enter');await expect.poll(()=>clicked.length).toBe(1);assert.deepEqual(clicked,[directions]);
   await Promise.all(context.pages().map(p=>p.close()));await context.unrouteAll({behavior:'wait'});await context.close();guestContext=undefined;
  }
+ // Exercise every catalogue renderer through the native order, publication
+ // and anonymous delivery Workers. This uses only the local transport above.
+ const deliveredDesigns=new Set(['naadu']);
+ guestContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
+ const reader=await guestContext.newPage();
+ let publicUrl;
+ await guestContext.route('**/*',async route=>{
+  if(route.request().url()!==publicUrl || route.request().method()!=='GET'){
+   unexpected.push(new URL(route.request().url()).pathname);
+   return route.abort();
+  }
+  const response=await guest.fetch(publicUrl);
+  return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+ });
+ const catalogue=await json(await app.fetch(origin+'/api/templates',{headers:{cookie}}),200);
+ for(const {id:templateId,name} of catalogue.templates){
+  if(templateId==='naadu')continue;
+  const item=await json(await post('/api/invitations/create-intent',{
+   templateId,expectedOwnerId:session.user.id,createIntentId:randomUUID()
+  },cookie),201);
+  const endpoint='/api/invitations/'+item.id;
+  const wording=name+' · ಅಕ್ಷಯ · Café · e\u0301';
+  const content={...item.draft,title:wording,celebrants:'Fictional hosts',eventDate:date,eventTime:time,venue,address,mapUrl:directions};
+  const ack=await json(await app.fetch(origin+endpoint,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
+   body:JSON.stringify({version:item.version,draft:content})}),200);
+  assert.equal(ack.draft.title,wording);
+  const checkout=await json(await post(endpoint+'/orders',{customerPhone:'9000000000'},cookie),200);
+  const receipt=await post('/__fixture/pay-owned-local-order',{session:checkout.paymentSessionId});
+  assert.equal(receipt.status,303);await receipt.body?.cancel();
+  assert.equal((await json(await post('/api/orders/'+checkout.orderId,{},cookie),200)).entitled,true);
+  await json(await post('/__fixture/run-publication',{}),200);
+  const publication=await json(await app.fetch(origin+endpoint+'/publication',{headers:{cookie}}),200);
+  assert.equal(publication.liveGeneration,1,templateId);
+  publicUrl=new URL(publication.url,origin).href;
+  assert.equal(new URL(publicUrl).origin,origin);
+  assert.equal((await reader.goto(publicUrl)).status(),200);
+  await expect(reader.locator('html')).toHaveAttribute('data-template',templateId);
+  await expect(reader.locator('h1')).toHaveText(wording);
+  await expect(reader.locator('form,script,input[name*=attendance i]')).toHaveCount(0);
+  await expect(reader.getByRole('link',{name:'Get directions',exact:true})).toHaveAttribute('href',directions);
+  assert.ok(await reader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),templateId);
+  deliveredDesigns.add(templateId);
+ }
+ assert.deepEqual([...deliveredDesigns].sort(),Object.keys(INVITATION_TEMPLATES).sort());
+ assert.deepEqual(await guestContext.cookies(),[]);
+ t.diagnostic('Anonymous no-script delivery verified for '+deliveredDesigns.size+' catalogue designs');
  const unchanged=await guest.fetch(url);assert.equal(unchanged.status,200);assert.equal(unchanged.headers.get('etag'),etag);assert.equal(await unchanged.text(),html);
  assert.equal((await db.prepare('SELECT count(*) AS n FROM payment_orders WHERE invitation_id=?').bind(created.id).first()).n,1);
  assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);

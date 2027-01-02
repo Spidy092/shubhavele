@@ -13,20 +13,20 @@ import { currentTemplatePins } from '../workers/application/template-version.mjs
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dist=path.join(root,'dist');
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.woff2':'font/woff2','.webp':'image/webp','.svg':'image/svg+xml'};
-const owner='synthetic-a01-owner';
+import {localAuth,signInOwner} from './fixtures/a01-owner.mjs';
 const fakeAssets='https://assets.at-a01.invalid';
 
 test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional content survive reopening and publication', {timeout:90000},async t=>{
  const server=http.createServer();let mf,browser;
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port;
+ const auth=localAuth();
  const external=[],blocked=[],writes=[];
  t.after(async()=>{await browser?.close();await mf?.dispose();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});});
  const {outputFiles}=await build({
   stdin:{resolveDir:root,contents:`
    import { createApp } from './workers/application/index.mjs';
-   const app=createApp({getIdentity:async r=>r.headers.get('cookie')==='at-a01=${owner}'?
-    {id:'${owner}',email:'owner@example.invalid',name:'Synthetic owner',emailVerified:true,membershipEmailVerified:true}:null});
+   const app=createApp();
    export default {async fetch(r,env,ctx) {
     if(new URL(r.url).pathname==='/__fixture/tick'){
      const pending=[];await app.scheduled({},env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return Response.json({ok:true});
@@ -38,7 +38,7 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
  });
  mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[
   {name:'a01-application',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],
-   bindings:{APP_ORIGIN:origin,APP_ENV:'development',MAX_UPLOAD_BYTES:'500000',MAX_IMAGE_DIMENSION:'1000',MAX_IMAGES_PER_INVITATION:'3',PUBLIC_ASSET_ORIGIN:fakeAssets},
+   bindings:{...auth,APP_ORIGIN:origin,APP_ENV:'development',MAX_UPLOAD_BYTES:'500000',MAX_IMAGE_DIMENSION:'1000',MAX_IMAGES_PER_INVITATION:'3',PUBLIC_ASSET_ORIGIN:fakeAssets},
    modules:[{type:'ESModule',path:'at-a01.mjs',contents:outputFiles[0].text}],outboundService:'a01-deny',
    d1Databases:{DB:'a01-test-db'},r2Buckets:{DRAFTS:'a01-drafts',PUBLISHED_HTML:'a01-live',PUBLIC_ASSETS:'a01-assets'}},
   {name:'a01-delivery',compatibilityDate:'2026-12-01',modules:[{type:'ESModule',path:'delivery.mjs',contents:await fs.readFile(path.join(root,'workers/delivery/index.mjs'),'utf8')}],
@@ -54,9 +54,10 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
   const sql=(await fs.readFile(path.join(dir,file),'utf8')).replace(/^\s*--.*$/gm,'');
   await db.batch(sql.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
  }
- const native=(pathname,{method='GET',json,actor=owner}={})=>app.fetch(origin+pathname,{method,redirect:'manual',
-  headers:{...(actor?{cookie:'at-a01='+actor}:{}),...(['GET','HEAD'].includes(method)?{}:{origin}),'Content-Type':'application/json'},
-  ...(json?{body:JSON.stringify(json)}:{})});
+ const native=async pathname=>{
+  const reply=await ownerContext.request.get(origin+pathname,{maxRedirects:0});
+  return new Response(await reply.body(),{status:reply.status(),headers:reply.headers()});
+ };
  async function out(response,status){assert.equal(response.status,status,await response.clone().text());return response.json();}
  let detail='';
  const read=()=>native(detail).then(r=>out(r,200));
@@ -65,15 +66,9 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
   try {
    const url=new URL(req.url,origin),name=url.pathname;
    if(url.origin!==origin)return res.writeHead(404).end();
-   if(name==='/api/auth/capabilities'||name==='/api/auth/get-session'){
-    if(req.method!=='GET'){blocked.push(req.method+' '+name);return res.writeHead(405).end();}
-    const data=name.endsWith('/capabilities')?{google:false,password:true}:req.headers.cookie==='at-a01='+owner?
-      {user:{id:owner,email:'owner@example.invalid',emailVerified:true},session:{}}:null;
-    return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data));
-   }
    if(name.startsWith('/api/')||name.startsWith('/preview/')||name.startsWith('/i/')){
-    if(!['GET','HEAD'].includes(req.method)){
-     if(!((req.method==='PUT'&&name===detail)||(req.method==='POST'&&(name==='/api/invitations'||(detail&&name===detail+'/publish'))))){
+    if(!['GET','HEAD'].includes(req.method)&&name!=='/api/auth/sign-in/email'){
+     if(!((req.method==='PUT'&&name===detail)||(req.method==='POST'&&(name==='/api/invitations/create-intent'||(detail&&name===detail+'/publish'))))){
       blocked.push(req.method+' '+name);return res.writeHead(405).end();
      }
      writes.push(req.method+' '+name);
@@ -106,7 +101,7 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
   unknown.push(u.origin);return route.abort();
  });
  await routeRequests(ownerContext);await routeRequests(guestContext);
- await ownerContext.addCookies([{name:'at-a01',value:owner,url:origin}]);
+ await signInOwner({app,db,auth,origin,context:ownerContext});
  const catalogue=await guestContext.newPage();
  await catalogue.goto(origin+'/#collection');
  const collection=catalogue.locator('#collection');
@@ -143,7 +138,7 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
  const templates=await out(await native('/api/templates'),200);
  assert.equal(templates.templates.find(t=>t.id==='nam-mane').category,'housewarming');
  assert.equal(templates.sectionTypes.includes('rsvp'),false);
- const createReply=page.waitForResponse(r=>r.url()===origin+'/api/invitations'&&r.request().method()==='POST');
+ const createReply=page.waitForResponse(r=>r.url()===origin+'/api/invitations/create-intent'&&r.request().method()==='POST');
  await page.getByRole('button',{name:'Create a draft',exact:true}).click();
  const resp=await createReply;
  assert.equal(resp.status(),201,await resp.text());
@@ -184,7 +179,7 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
  await section.locator('[data-field="text"]').fill(message);
  const saveState=page.locator('#save-state');
  async function save(){
-  await form.getByRole('button',{name:'Save changes',exact:true}).click();
+  await page.locator('#draft-save-primary').click();
   await expect(saveState).toHaveText('Saved',{timeout:12000});
  }
  await save();
@@ -272,7 +267,7 @@ test('AT-A01 Nam Mane: housewarming wording, no attendance, and hidden optional 
  assert.deepEqual(blocked,[]);assert.deepEqual(external,[]);assert.deepEqual(unknown,[]);
  assert.deepEqual(reopened,{context:'Nam Mane · Housewarming',people:'Housewarming host names (optional)'});
  await chooser.selectOption('naadu');
- const another=page.waitForResponse(r=>r.url()===origin+'/api/invitations'&&r.request().method()==='POST');
+ const another=page.waitForResponse(r=>r.url()===origin+'/api/invitations/create-intent'&&r.request().method()==='POST');
  await page.getByRole('button',{name:'Create a draft',exact:true}).click();
  const second=await another;assert.equal(second.status(),201);
  await expect(page.locator('#chosen-template')).toHaveText('Naadu');
