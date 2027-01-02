@@ -301,7 +301,7 @@ function renderCustomerDirectoryUnavailable(url) {
   if (q) params.set('q', q);
   const search = params.toString();
   const retryHref = '/admin/customers/' + (search ? '?' + search : '');
-  return htmlPage('Customer directory unavailable', `<h1>Customer directory unavailable</h1><p>The service could not confirm matching customers. This does not mean no customers exist.</p><p><a href="${escapeHtml(retryHref)}">Reload customer directory</a> · <a href="/admin/">Back to Super Admin</a></p>`, 503);
+  return htmlPage('Customer directory unavailable', `<h1>Customer directory unavailable</h1><p>The service could not confirm matching customers. This does not mean no customers exist.</p><nav aria-label="Customer directory recovery"><a href="${escapeHtml(retryHref)}">Reload customer directory</a><a href="/admin/">Back to Super Admin</a></nav>`, 503);
 }
 
 // Preserve a genuine empty result, never present an unconfirmed read as empty.
@@ -347,7 +347,7 @@ function renderAuditHtml(events) {
 
 // Both existing audit surfaces consume only the exact bounded producer shape.
 const auditUnavailable = (asHtml) => asHtml
-  ? htmlPage('Audit history unavailable', '<h1>Audit history unavailable</h1><p>The service could not confirm the recorded history. This does not mean no entries exist.</p><p><a href="/admin/audit/">Reload audit history</a> · <a href="/admin/">Back to Super Admin</a></p>', 503)
+  ? htmlPage('Audit history unavailable', '<h1>Audit history unavailable</h1><p>The service could not confirm the recorded history. This does not mean no entries exist.</p><nav aria-label="Audit history recovery"><a href="/admin/audit/">Reload audit history</a><a href="/admin/">Back to Super Admin</a></nav>', 503)
   : json({ error: 'operator_service_unavailable' }, 503);
 function validAuditEvent(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event) ||
