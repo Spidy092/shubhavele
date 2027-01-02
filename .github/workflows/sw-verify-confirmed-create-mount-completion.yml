@@ -1,0 +1,53 @@
+name: Verify corrected ordinary draft creation after mounted receipt
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-confirmed-create-mount-completion-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '41f0ff60377af1ac07f3d986a0cff46c6d9e5475'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-confirmed-create-mount-completion.yml'
+          git diff --exit-code 'e1386a7a8b6b6655854e7cc4c4f2e10f93143658' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object 'public/app/studio.js')" = '51863bf87168bd12f200e2cd2fc26cf716eea709'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'src/lib/customer-workspace-static-build.mjs')" = '789c5ada1f3c19cb478cd751de6df7549af52fec'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '78e1a09bca36014b40ec31452b670de48b88fdaf'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'tests/customer-create-ancillary-status-pending-native.browser.mjs')" = '72f173f363c7b0288c5963b6c10ccd9bcbc1924e'
+          test "$(git hash-object 'tests/customer-create-confirmed-detail-recovery.browser.mjs')" = 'bcc7b9ef61864551f5e055bfd4b2fbe96b6253dd'
+          test "$(git hash-object 'tests/customer-native-draft-open-read-recovery.browser.mjs')" = '1c4e4730d4ebcc1b825b87e4f3c1156cdf004b1d'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Normal application check
+        run: npm run check
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Actual native create plus exact known detail and saved recovery
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-create-ancillary-status-pending-native.browser.mjs tests/customer-create-confirmed-detail-recovery.browser.mjs tests/customer-native-draft-open-read-recovery.browser.mjs
