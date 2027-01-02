@@ -36,6 +36,10 @@ const calendarReviewLocal=publicBuild.target==='apex-primary'&&process.env.SHUBH
  process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.TEST_CUSTOMER_FROZEN_CEREMONY_REVIEW==='local-v1'&&
  process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
  typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
+const aliasReadbackLocal=publicBuild.target==='apex-primary'&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
+ process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.TEST_CUSTOMER_ALIAS_READBACK_LOCAL==='local-v1'&&process.env.TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1==='enabled'&&
+ process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
+ typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 const guestbookOrigin=process.env.APP_ORIGIN;
@@ -99,6 +103,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
     <style>
       #design-switch-compare :global(.design-switch-comparison-frame){width:100%;min-width:0;height:min(65vh,35rem);border:1px solid var(--line);border-radius:.35rem;}
       #design-switch-compare .studio-fields>div{min-width:0}
+      #customer-alias-readback :global(.studio-fields>div),#customer-alias-readback :global(.studio-fields dd){min-width:0;overflow-wrap:anywhere}
     </style>
   </head>
   <body>
@@ -643,6 +648,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
                 </section>
                 <button class="studio-button" type="button" data-action="refresh-publication" id="refresh-publication" hidden>Check publishing status</button>
                 <ul class="studio-link-list" id="publication-link"></ul>
+                {aliasReadbackLocal && <section class="studio-card" id="customer-alias-readback" data-local-origin={switchOrigin} hidden></section>}
               </div>
             </div>
           </section>

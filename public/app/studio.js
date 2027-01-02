@@ -5,7 +5,8 @@ import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
 import { customerPaymentPresentation } from './customer-payment-presentation.js';
-let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null,designSwitchUI=null,calendarReviewUI=null;
+let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null,designSwitchUI=null,calendarReviewUI=null,aliasReadbackUI=null;
+let aliasPublicationPending=null;
 let designSwitchLock=null,customerMutationRequests=0,customerBusyJobs=0;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
@@ -760,7 +761,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // while checking the current cookie. A same-account return keeps unsaved input
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
-  releaseDesignSwitchLock(designSwitchLock);designSwitchUI?.dispose();calendarReviewUI?.dispose();
+  releaseDesignSwitchLock(designSwitchLock);designSwitchUI?.dispose();calendarReviewUI?.dispose();aliasReadbackUI?.dispose();aliasPublicationPending=null;
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
   clearPublicationExpiry();
@@ -787,7 +788,7 @@ function maskCustomerScope() {
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
   clearSuggestionStatus();
   renderOrdinaryPublicOffer();renderLocalOfferReview();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
   if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
@@ -795,7 +796,7 @@ function unmaskCustomerScope(restoreFocus=true) {
   }
   show($('customer-scope-check'),false);
   renderOrdinaryPublicOffer();renderLocalOfferReview();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
   renderGuestbookOwner();rsvpAggregateUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
@@ -1420,7 +1421,7 @@ async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
     const inv=state.inv;
     // Re-selecting the current draft cancels a pending dashboard selection,
     // without invalidating unrelated operations when no selection is pending.
-    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();rsvpAggregateUI?.clear();planningUI?.render();registrationUI?.render();calendarReviewUI?.render();}
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();rsvpAggregateUI?.clear();planningUI?.render();registrationUI?.render();calendarReviewUI?.render();aliasPublicationPending=null;aliasReadbackUI?.render();}
     inviteOpenState=null;renderInviteOpenState();
     // Only an explicit current-card activation resumes the already visible ordinary editor.
     const workspace=$('workspace'),editor=$('editor'),title=$('editor-title'),list=$('invite-list');
@@ -1626,11 +1627,12 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(planningUI&&!planningUI.guardNavigation())return false;
   if(calendarReviewUI?.guardNavigation()===false)return false;
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  aliasPublicationPending=null;
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
   renderLocalOfferReview();
   clearSuggestionStatus();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
   const initialFocus=document.activeElement;let moved=false;
   const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
   document.addEventListener('focusin',watchFocus);
@@ -1784,7 +1786,7 @@ function renderEditor({ focus = false } = {}) {
   renderSuggestionStatus();
   renderGuestbookOwner();rsvpAggregateUI?.render();
   renderOwnerCeremonies();
-  if (!inv) { disposeFormal(); designCopyUI?.render(); designSwitchUI?.render();calendarReviewUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
+  if (!inv) { disposeFormal(); designCopyUI?.render(); designSwitchUI?.render();calendarReviewUI?.render(); planningUI?.render(); registrationUI?.render(); aliasReadbackUI?.render(); return; }
   // Only ordinary drafts get the auxiliary wording proof.
   $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
   renderEditorCategoryLabels(inv);
@@ -1805,7 +1807,7 @@ function renderEditor({ focus = false } = {}) {
   renderSaveConflict();
   renderRetainedConflictText();
   renderFormalAvailability();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   if (focus) {
     $('editor-title').focus({ preventScroll: true });
@@ -3242,6 +3244,7 @@ function permanentPublicationControlAvailable(control) {
   return false;
 }
 function renderPublication() {
+  aliasReadbackUI?.render();
   const inv = state.inv;
   const p = state.publication;
   const list = $('publication-link');
@@ -3392,6 +3395,7 @@ function acceptPublicationStatus(data) {
   const latest = unwrap(data, 'publication');
   if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
   publicationReadRequest++;
+  aliasPublicationPending=null;
   // The owner guestbook service independently checks the active publication and policy.
   // An unchanged or initial publication observation must not discard an explicit open.
   if(state.publication&&(state.publication.state!==latest.state||state.publication.publicId!==latest.publicId||state.publication.liveGeneration!==latest.liveGeneration||state.publication.hostingExpiresAt!==latest.hostingExpiresAt||state.publication.pending?.kind!==latest.pending?.kind||state.publication.pending?.generation!==latest.pending?.generation)){if(customerGuestbookOwnerMount)clearGuestbookOwner();rsvpAggregateUI?.clear();}
@@ -3406,6 +3410,7 @@ function holdUnconfirmedPublication() {
   rsvpAggregateUI?.clear();
   const focus = document.activeElement;
   publicationReadRequest++;
+  aliasPublicationPending=null;
   state.publicationUncertain = true;
   renderPublication();
   if (focus === $('publish') || focus === document.body) $('refresh-publication').focus();
@@ -3416,6 +3421,7 @@ async function refreshPublication(reportError = true) {
   const inv = state.inv, owner = verifiedOwner(), before = state.publication;
   if (!inv || !owner) return;
   const request = ++publicationReadRequest;
+  aliasPublicationPending=request;aliasReadbackUI?.render();
   const current = () => state.inv === inv && verifiedOwner() === owner && request === publicationReadRequest;
   try {
     const data = await api(invitePath(inv.id) + '/publication');
@@ -3438,6 +3444,8 @@ async function refreshPublication(reportError = true) {
     } else if (!(error instanceof ApiError && error.status === 404)) {
       tell('error', publicError(error, 'Your publishing status couldn’t be loaded.'));
     }
+  }finally{
+    if(aliasPublicationPending===request){aliasPublicationPending=null;aliasReadbackUI?.render();}
   }
 }
 async function refreshCheckout(reportError = true) {
@@ -4404,6 +4412,32 @@ if(calendarPanel)import('./customer-ceremony-calendar.js').then(module=>{
    readPlan:readCalendarPlan,preview:(c,body)=>calendarOperation(c,body,'review'),confirm:(c,body)=>calendarOperation(c,body,'confirm')});
  calendarReviewUI.render();
 }).catch(()=>{});
+
+// Explicit local synthetic reservation status; never a link or entitlement.
+function readAliasContext(){
+ const inv=state.inv,owner=verifiedOwner(),panel=$('customer-alias-readback');
+ if(!panel||panel.dataset.localOrigin!==location.origin||!/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)||
+   !inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||inv.formalOwnerId!==owner||
+   inv.ordinaryCapabilityOwner!==owner||inv.ordinaryCapabilitySelection!==state.choosing||knownTeamContext||
+   state.features.teamTestCheckoutOnly||state.publicationUncertain||aliasPublicationPending!==null||designSwitchLock)return null;
+ return {inv,ownerId:owner,invitationId:inv.id,epoch:scopeEpoch,selection:state.choosing,publicationRevision:publicationReadRequest,ready:true,localAliasReadback:true};
+}
+function sameAliasContext(c,n=readAliasContext()){
+ return Boolean(c&&n&&c.inv===n.inv&&c.ownerId===n.ownerId&&c.invitationId===n.invitationId&&c.epoch===n.epoch&&c.selection===n.selection&&c.publicationRevision===n.publicationRevision);
+}
+async function readAlias(c){
+ if(!sameAliasContext(c))return null;
+ const result=await api(invitePath(c.invitationId)+'/alias-readback',{headers:{'x-invitation-context':encodeURIComponent(c.ownerId)}});
+ return sameAliasContext(c)?result:null;
+}
+const aliasPanel=$('customer-alias-readback');
+if(aliasPanel?.dataset.localOrigin===location.origin&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)){
+ import('./customer-alias-readback.js').then(module=>{
+  if(typeof module.createCustomerAliasReadbackController!=='function')return;
+  aliasReadbackUI=module.createCustomerAliasReadbackController({panel:aliasPanel,readContext:readAliasContext,readAlias});
+  aliasReadbackUI.render();
+ }).catch(()=>{});
+}
 
 if(localGuestbookOwnerPanel())$('customer-guestbook-open').addEventListener('click',toggleGuestbookOwner);
 

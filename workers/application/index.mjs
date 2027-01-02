@@ -798,6 +798,17 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   if(input.expectedOwnerId!==owner||input.command?.invitationId!==calendarReviewPath[1])fail(409,'invitation_account_changed');
   return asJSON(await (part==='review'?module.previewLocalFrozenCeremonyCalendarReview:module.confirmLocalFrozenCeremonyCalendarReview)(request,env,ctx,input));
  }
+ // Explicit local read-only synthetic alias receipt, never a guest URL.
+ const customerAliasPath=path.match(new RegExp('^/api/invitations/('+ID+')/alias-readback$'));
+ if(customerAliasPath){
+  if(resolveIdentity!==getIdentity||env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.TEAM_TEST_ONLY==='true'||
+     env.TEST_CUSTOMER_ALIAS_READBACK_LOCAL!=='local-v1'||env.TEST_PLATFORM_SUBDOMAIN_RESERVATION_D1!=='enabled')return missing();
+  const module=await import('./customer-alias-readback.mjs');
+  if(!module.customerAliasReadbackLocalEnabled(env,request))return missing();
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  if(request.headers.get('x-invitation-context')!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
+  return asJSON(await module.readLocalCustomerAliasStatus(request,env,ctx,customerAliasPath[1]));
+ }
  // Independent optional private manual planning; no browser-supplied
  // policy, guest data, spending, formal release or invitation mutation.
  const planningPath=path.match(new RegExp('^/api/invitations/('+ID+')/planning/(tasks|seating|accommodation|budgets)$'));
