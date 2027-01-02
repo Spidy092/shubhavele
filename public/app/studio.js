@@ -3113,7 +3113,7 @@ async function refreshPublication(reportError = true) {
     if (!reportError || state.publication !== before) return;
     // A failed read cannot certify a previously confirmed guest link or paid
     // retryable failure as current. Recheck status before another action.
-    if ((safeLocalUrl(before?.url) || (before?.entitled === true && retryablePublication(before))) && ![401, 403, 404].includes(error?.status)) {
+    if ((safeLocalUrl(before?.url) || (before?.state === 'not-published' && before.entitled === true && retryablePublication(before))) && ![401, 403, 404].includes(error?.status)) {
       state.publicationUncertain = true;
       renderPublication();
     }
