@@ -45,7 +45,7 @@ export function mountAlbum(root,ctx={}) {
   if(banner)banner.hidden=false;
   return Object.assign(Error('This album changed in another tab. Your changes here were not saved.'),{code:conflictCode});
  }
- let pendingSave=Promise.resolve(),draftWritesPending=0;
+ let pendingSave=Promise.resolve(),draftWritesPending=0,draftWriteVersion=0,draftFailureNotice=null;
  async function saveCurrent(next){
   const commit=async()=>{
    if(conflicted||identity(load())!==expected)throw changedInAnotherTab();
@@ -86,9 +86,19 @@ export function mountAlbum(root,ctx={}) {
  }
  function persist(){
   remember();
-  const snapshot=clone(state);draftWritesPending++;
+  const snapshot=clone(state),version=++draftWriteVersion;draftWritesPending++;
   const result=saveCurrent(snapshot);
-  result.then(()=>{draftWritesPending--;},err=>{draftWritesPending--;note(err.code===conflictCode?err.message:'Could not save this album. Keep this tab open and retry.');});
+  result.then(()=>{
+   draftWritesPending--;
+   if(gone||version!==draftWriteVersion)return;
+   const prior=draftFailureNotice;draftFailureNotice=null;
+   if(prior!==null&&msg===prior)note('Album draft saved.');
+  },err=>{
+   draftWritesPending--;
+   if(gone||version!==draftWriteVersion)return;
+   draftFailureNotice=err.code===conflictCode?err.message:'Could not save this album. Keep this tab open and retry.';
+   note(draftFailureNotice);
+  });
   return result;
  }
  async function reopenSavedAlbum(){
@@ -96,7 +106,7 @@ export function mountAlbum(root,ctx={}) {
   if(!window.confirm('Reopen the saved album? Unsaved changes in this tab will be discarded. Copy anything you want to keep before continuing.'))return;
   const latest=ctx.reload?await ctx.reload():load();
   if(!validAlbum(latest))throw Error('The saved album is no longer available. Return to Projects and reopen it there.');
-  state=latest;latestDraft=working();past.length=future.length=0;expected=identity(latest);conflicted=false;renderedReview=null;
+  state=latest;latestDraft=working();past.length=future.length=0;expected=identity(latest);conflicted=false;renderedReview=null;draftFailureNotice=null;
   cur=Math.min(cur,state.spreads.length-1);note('Reopened the latest saved album.');
   if(tab==='proofs'&&state.proofs.length)await getRevision(shown()?.id||state.proofs.at(-1).id);
   else{if(!shown())rev='';draw();}
@@ -268,6 +278,7 @@ export function mountAlbum(root,ctx={}) {
  function mayLeaveReview(destination){return !hasPendingReview()||window.confirm('Open '+destination+' without saving this review text?');}
  function mayLeaveWorktable(destination){
   if(busy||reviewPending||layoutReading||draftWritesPending){note('Wait for the current album action to finish before leaving the album.');return false;}
+  if(draftFailureNotice!==null&&!window.confirm('Open '+destination+' without saving these album draft changes? Your latest save failed.'))return false;
   if(mayLeaveReview(destination))return true;
   (reviewInput('comment')?.value.trim()?reviewInput('comment'):reviewInput('reviewer'))?.focus({preventScroll:true});
   return false;
