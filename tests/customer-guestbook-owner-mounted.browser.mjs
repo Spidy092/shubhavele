@@ -123,7 +123,8 @@ test('compiled ordinary owner guestbook: selected invitation moderation, current
   if(who){const at=who.cookie.indexOf('=');await context.addCookies([{name:who.cookie.slice(0,at),value:who.cookie.slice(at+1),url:origin,httpOnly:true,secure:true,sameSite:'Lax'}]);}
  }
  await useCookie(a);
- const page=await context.newPage(),reads=[],posts=[],unexpected=[],errors=[];let held=null,forced401=false;
+ const page=await context.newPage(),reads=[],posts=[],unexpected=[],errors=[];let held=null,forced401=false,forcePublication401=false;
+ const firstPublication={started:defer(),release:defer()};let holdFirstPublication=true;t.after(()=>firstPublication.release.resolve());
  page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),p=url.pathname,method=req.method();
@@ -133,8 +134,10 @@ test('compiled ordinary owner guestbook: selected invitation moderation, current
    const isBook=/^\/api\/invitations\/[^/]+\/guestbook$/.test(p);
    if(method!=='GET'&&!(method==='POST'&&isBook)){unexpected.push(method+' '+p);return route.abort();}
    const headers=await req.allHeaders();
-   const response=isBook&&method==='GET'&&forced401?(forced401=false,Response.json({}, {status:401})):await app.fetch(req.url(),{method,headers,body:req.postDataBuffer()||undefined,redirect:'manual'});
+   const isPublication=method==='GET'&&p===`/api/invitations/${first.id}/publication`;
+   const response=isBook&&method==='GET'&&forced401?(forced401=false,Response.json({}, {status:401})):isPublication&&forcePublication401?(forcePublication401=false,Response.json({}, {status:401})):await app.fetch(req.url(),{method,headers,body:req.postDataBuffer()||undefined,redirect:'manual'});
    const bytes=Buffer.from(await response.arrayBuffer());
+   if(isPublication&&holdFirstPublication){holdFirstPublication=false;assert.equal(response.status,200);assert.equal(JSON.parse(bytes.toString('utf8')).state,'live');firstPublication.started.resolve();await firstPublication.release.promise;}
    if(isBook){
     const data=JSON.parse(bytes.toString('utf8')),record={p,owner:headers['x-invitation-context'],status:response.status,...(method==='POST'?{data:req.postDataJSON()}:{data})};
     if(method==='POST')posts.push(record);else reads.push(record);
@@ -163,7 +166,17 @@ test('compiled ordinary owner guestbook: selected invitation moderation, current
  };
  await page.goto(origin+'/app/?invitation='+first.id);await expect(page.getByLabel('Invitation title')).toHaveValue(first.title);
  assert.deepEqual(reads,[]);assert.deepEqual(posts,[]);
- await openBook(first,approveWish);await noBody(obsolete);await noBody(secondWish);await noBody(otherWish);
+ await firstPublication.started.promise;
+ await openBook(first,approveWish);
+ // The held genuine initial publication read does not invalidate the separately
+ // authorized guestbook. Observe the real receipt rendered before asserting.
+ firstPublication.release.resolve();await expect(page.locator('#publication-status')).toContainText('Hosting ends');
+ await expect(content.getByText(approveWish.body,{exact:true})).toBeVisible();
+ // An explicit failed publication access read clears the private mounted view;
+ // fresh publication receipt restores only a collapsed control, not old data.
+ forcePublication401=true;await page.locator('#refresh-publication').click();await closed();await noBody(approveWish);
+ await page.locator('#refresh-publication').click();await expect(section).toBeVisible();await openBook(first,approveWish);
+ await noBody(obsolete);await noBody(secondWish);await noBody(otherWish);
  const card=wish=>content.getByRole('article').filter({hasText:wish.body});
  await card(approveWish).getByRole('button',{name:text.approve,exact:true}).click();await expect(content.getByText(text.saved,{exact:true})).toBeVisible();
  await noBody(approveWish);assert.deepEqual(await row(approveWish),{id:approveWish.id,site:first.id,state:'approved',version:2,body:approveWish.body,policy:policyRef});
