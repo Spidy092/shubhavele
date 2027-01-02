@@ -1501,7 +1501,7 @@ export function wireInvitation(root: HTMLElement) {
     setText(root, '[data-event-title]', title);
     setText(root, '[data-preview-title]', title);
     setText(root, '[data-event-description]', description);
-    setText(root, '[data-event-venue]', venue || 'Venue to be announced');
+    root.querySelectorAll<HTMLElement>('[data-event-venue]').forEach(node => { node.textContent = venue || 'Venue to be announced'; });
     setText(root, '[data-preview-venue]', venue || 'Venue to be announced');
     const eventDate = new Date(date);
     const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(eventDate);
