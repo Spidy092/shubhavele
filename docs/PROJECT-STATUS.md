@@ -1,3 +1,9 @@
+## 2 January 2027 · Annual Razorpay Test checkout
+
+Run `npm run build` followed by `npm run razorpay:dev -- --annual` with private Test credentials and a local fixture password in the ignored environment file. The loopback app uses ₹1,999 for one invitation. The server pins the offer to the saved revision and starts 12 calendar months at first successful publication in India time. The existing day-based test launcher remains available without the flag.
+
+The real Test API accepted the order and the modal opened on resume. Separate automated coverage verified invalid signature rejection, capture, the first upload receipt, expiry and signed-out guest HTML using a provider fixture. This does not establish hosted settlement, operator price activation, renewal or formal acceptance. Public checkout remains disabled.
+
 ## 2 January 2027 · Customer desktop layout stability
 
 Local F06 passed with five runs per route and profile. Worst desktop CLS was 0.024 on the catalogue, 0.0214 on the dashboard and zero on private preview. Mobile dashboard LCP was 2.348 seconds median and 2.368 seconds worst. The desktop test now enforces the 0.1 CLS limit. Hosted checkout and commercial acceptance remain open.

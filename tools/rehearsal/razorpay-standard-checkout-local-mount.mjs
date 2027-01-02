@@ -1,3 +1,4 @@
+import {annualTest} from '../../workers/application/annual-razorpay-test.mjs';
 // Explicit owner-local TEST mount. Never imported by production or deployed.
 import fs from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
@@ -30,6 +31,9 @@ export function localBindings(inputs,appOrigin=origin){
   MAX_UPLOAD_BYTES:'1048576',MAX_IMAGE_DIMENSION:'2048',MAX_IMAGES_PER_INVITATION:'8',
   PUBLIC_ASSET_ORIGIN:origin};
  for(const key of names){if(typeof inputs?.[key]!=='string'||!inputs[key])throw Error('TEST input missing');bindings[key]=inputs[key]}
+ if(bindings.RAZORPAY_TEST_OFFER_KEY===annualTest.key)Object.assign(bindings,{
+  TEST_HOSTING_SOLD_ORDER_CARRIER:'enabled',TEST_HOSTING_CALENDAR_WITHDRAWAL:'local-v1',
+  TEST_HOSTING_CALENDAR_FIXED_BRIDGE:'local-v1',TEST_HOSTING_CALENDAR_FIRST_EMITTER:'local-v1'});
  if(!razorpayTestCheckoutQuote(bindings,{fetcher:noNetwork}))throw Error('TEST inputs invalid');
  return bindings;
 }
@@ -103,13 +107,23 @@ async function staticService(dist,appOrigin){
   }catch{return new Response(null,{status:404})}
  };
 }
-async function migrate(db){
+async function migrate(db,annual){
  for(const file of baseMigrations){
   const sql=(await fs.readFile(resolve(root,'workers/application/migrations',file),'utf8')).replace(/^\s*--.*$/gm,'').split(';').map(x=>x.trim()).filter(Boolean);
   await db.batch(sql.map(x=>db.prepare(x)));
  }
  const optional=(await fs.readFile(resolve(root,'workers/application/optional-migrations/razorpay-test/0001.sql'),'utf8')).split(/^-- @statement\s*$/m).slice(1).map(x=>x.replace(/^\s*--.*$/gm,'').trim()).filter(Boolean);
  await db.batch(optional.map(x=>db.prepare(x)));
+ if(annual){
+  const receipts=await fs.readFile(resolve(root,'tests/fixtures/hosting-calendar-first-live-rehearsal.sql'),'utf8');
+  // Razorpay already makes the offer key, price and revision immutable.
+  await db.batch([db.prepare(`CREATE VIEW local_hosting_calendar_order_pin AS
+   SELECT id order_id,invitation_id,revision_id paid_revision_id,'standard-invitation' offer_id,
+     1 offer_version,amount_paisa,currency,12 months,'Asia/Kolkata' calendar,created_at order_created_at
+   FROM payment_orders WHERE provider='razorpay' AND provider_mode='test' AND hosting_days IS NULL
+     AND currency='INR' AND amount_paisa=${annualTest.amountPaisa} AND hosting_offer='${annualTest.key}'`),
+   ...receipts.split('-- statement').map(sql=>db.prepare(sql.trim()))]);
+ }
 }
 async function bootstrap(worker,db,bindings,password){
  const origin=bindings.APP_ORIGIN;
@@ -141,12 +155,12 @@ export async function createLocalMount({inputs,password,dist,fetchImpl,listen=fa
    modules:[{type:'ESModule',path:'app.mjs',contents:compiled.outputFiles[0].text}],bindings,
    d1Databases:{DB:'local-db'},r2Buckets:{DRAFTS:'local-drafts',PUBLISHED_HTML:'local-published',PUBLIC_ASSETS:'local-assets'},
    outboundService:'deny-all',serviceBindings:{...(loopback?{LOCAL_GUEST:"local-delivery"}:{}),LOCAL_TEST_PROVIDER:provider,LOCAL_STATIC:statics}},
-  ...(loopback?[{name:'local-delivery',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await fs.readFile(resolve(root,'workers/delivery/index.mjs'),'utf8')}],r2Buckets:{PUBLISHED_HTML:'local-published'},outboundService:'deny-all'}]:[]),
+  ...(loopback?[{name:'local-delivery',bindings:{DELIVERY_ENV:'local-test',CALENDAR_FIRST_LIVE_VERSION:'calendar-first-live-v1'},compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await fs.readFile(resolve(root,'workers/delivery/index.mjs'),'utf8')}],r2Buckets:{PUBLISHED_HTML:'local-published'},outboundService:'deny-all'}]:[]),
   {name:'deny-all',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(){return new Response(null,{status:502})}}'}
  ]}));
  try{
   const db=await mf.getD1Database('DB','local-app'),worker=await mf.getWorker('local-app');
-  await migrate(db);await bootstrap(worker,db,bindings,password);
+  await migrate(db,bindings.RAZORPAY_TEST_OFFER_KEY===annualTest.key);await bootstrap(worker,db,bindings,password);
   return {worker,db,dispose:()=>mf.dispose()};
  }catch{await mf.dispose();throw Error('Local TEST mount setup failed')}
 }

@@ -40,7 +40,13 @@ export default {
   const result=await app.fetch(req,env,ctx);
   if(loopback&&result.ok&&m==='POST'&&orders.test(p)){
    const status=await result.clone().json().catch(()=>null);
-   if(status?.entitled===true&&status.status==='paid')await app.scheduled({},env,ctx);
+   if(status?.entitled===true&&status.status==='paid'){
+    const pending=[];
+    await app.scheduled({},env,{waitUntil:task=>pending.push(task)});
+    await Promise.all(pending);
+    // Calendar publication records the first upload before queuing its fixed expiry.
+    if(env.TEST_HOSTING_CALENDAR_FIRST_EMITTER==='local-v1')await app.scheduled({},env,ctx);
+   }
   }
   return result;
  }

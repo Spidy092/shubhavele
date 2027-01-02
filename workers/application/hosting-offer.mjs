@@ -1,3 +1,4 @@
+import {annualTest,annualTestEnabled} from './annual-razorpay-test.mjs';
 import {validTeamTestPaymentContext} from './team-test-payment-authority.mjs';
 // Explicit synthetic offer only. The existing sandbox price remains authoritative.
 export function hostingOffer(env, quote, teamTestContext) {
@@ -7,6 +8,11 @@ export function hostingOffer(env, quote, teamTestContext) {
   if ((!local&&!validTeamTestPaymentContext(env,teamTestContext))||!quote) invalid();
   let config;
   try { config = JSON.parse(env.TEST_HOSTING_OFFER); } catch { invalid(); }
+  if(annualTestEnabled(env)){
+    if(config?.key!==annualTest.key||Object.keys(config).length!==1||
+       quote.amountPaisa!==annualTest.amountPaisa||quote.currency!==annualTest.currency)invalid();
+    return annualTest;
+  }
   if (!config || typeof config.version !== 'string' || !/^test-[a-z0-9-]{1,48}$/.test(config.version) ||
       !Number.isInteger(config.days) || config.days < 1 || config.days > 36500 ||
       Object.keys(config).length !== 2) invalid();

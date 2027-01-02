@@ -1,3 +1,4 @@
+import {annualTest,annualTestEnabled} from './annual-razorpay-test.mjs';
 import { hostingOffer } from './hosting-offer.mjs';
 import {validTeamTestPaymentContext} from './team-test-payment-authority.mjs';
 import { createRazorpayTestTransport } from './providers/razorpay-test-transport.mjs';
@@ -169,6 +170,9 @@ function orderResult(order, entitlement = null) {
     entitled: Boolean(entitlement?.order_id),
     entitlementOrderId: entitlement?.order_id ?? null,
     duplicateCapture: order.state === "paid" && Boolean(entitlement?.order_id) && entitlement.order_id !== order.id,
+    ...(order.provider===RAZORPAY&&order.provider_mode==='test'&&order.hosting_offer===annualTest.key&&
+        order.hosting_days===null&&order.amount_paisa===annualTest.amountPaisa&&order.currency===annualTest.currency
+      ? {hostingOffer:annualTest}:{}),
     ...(order.provider === RAZORPAY ? { paymentProvider: RAZORPAY, paymentMode: "test" } : {}),
   };
 }
@@ -550,6 +554,9 @@ async function verifyAndGrant(env, order, externalOrder, payment, now, discovere
 async function commitVerifiedCapture(env, order, externalId, p, now, companions = new Set(), razorpayPaymentId = null, teamTestContext, localAtomicProof=null) {
   const DB = store(env);
   const bound = razorpayPaymentId !== null;
+  if(bound&&order.hosting_days==null&&(!annualTestEnabled(env)||order.hosting_offer!==annualTest.key||
+     order.amount_paisa!==annualTest.amountPaisa||order.currency!==annualTest.currency))
+    throw problem(409,'hosting_offer_changed');
   const team=bound&&validTeamTestPaymentContext(env,teamTestContext,order.payer_subject);
   if(env.TEAM_TEST_ONLY==='true'&&!team)throw problem(503,'RAZORPAY_TEST_UNAVAILABLE');
   // The disposable local path shares the ordinary paid/entitlement/job batch,
@@ -571,7 +578,7 @@ async function commitVerifiedCapture(env, order, externalId, p, now, companions 
       WHERE o.id=? AND i.owner_id=o.payer_subject AND o.payer_subject=? AND o.invitation_id=? AND o.revision_id=?
         AND o.provider='razorpay' AND o.provider_mode='test' AND o.merchant_ref=? AND o.provider_receipt=?
         AND o.provider_order_id=? AND o.amount_paisa=? AND o.currency='INR'
-        AND o.hosting_offer=? AND o.hosting_days=? AND o.created_at<=?),
+        AND o.hosting_offer=? AND o.hosting_days IS ? AND o.created_at<=?),
       ?,?,?, 'razorpay','test',?,?) ON CONFLICT(provider_payment_id) DO NOTHING`,
     p, order.id, order.payer_subject, order.invitation_id, order.revision_id, order.merchant_ref,
     order.provider_receipt, externalId, order.amount_paisa, order.hosting_offer, order.hosting_days, now,

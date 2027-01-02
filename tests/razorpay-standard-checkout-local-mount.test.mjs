@@ -6,10 +6,13 @@ import {resolve} from 'node:path';
 import {createHmac} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {get} from 'node:https';
-import {localBindings,createProviderService,createLocalMount,fixtureEmail,origin} from '../tools/rehearsal/razorpay-standard-checkout-local-mount.mjs';
+import {localBindings,createProviderService,createLocalMount,fixtureEmail,origin,loopbackOrigin} from '../tools/rehearsal/razorpay-standard-checkout-local-mount.mjs';
+import {annualTest} from '../workers/application/annual-razorpay-test.mjs';
+import {addHostingCalendarMonthsIst} from '../workers/application/hosting-calendar-term.mjs';
 const inputs={RAZORPAY_TEST_MERCHANT_REF:'fictional-mount-merchant',RAZORPAY_TEST_KEY_ID:'rzp_test_FictionalMount',
  RAZORPAY_TEST_KEY_SECRET:'fictional_mount_not_a_real_secret',PAYMENT_PRICE_PAISA:'12345',
  TEST_HOSTING_OFFER:'{"version":"test-mount","days":30}',RAZORPAY_TEST_OFFER_KEY:'test-mount.30.INR.12345'};
+const baseline=inputs;
 const quote=12345,receipt='fictional-receipt';
 const auth='Basic '+Buffer.from(inputs.RAZORPAY_TEST_KEY_ID+':'+inputs.RAZORPAY_TEST_KEY_SECRET).toString('base64');
 const base='https://api.razorpay.com/v1/';
@@ -39,7 +42,14 @@ test('provider boundary refuses everything except pinned TEST and exact official
  assert.throws(()=>localBindings({...inputs,RAZORPAY_TEST_KEY_ID:'rzp_live_Fictional'}));
  assert.throws(()=>localBindings({...inputs,RAZORPAY_TEST_OFFER_KEY:'mismatch'}));
 });
-test('actual local mount uses real guarded app auth/order/verify, no guest publication or provider calls beyond stub',{timeout:180000},async t=>{
+for(const annual of [false,true])test('local app auth, order and signature checks with stub provider '+(annual?'annual publication':'legacy checkout'),{timeout:180000},async t=>{
+ const origin=annual?loopbackOrigin:'https://127.0.0.1:8788';
+ const inputs=annual?{...baseline,PAYMENT_PRICE_PAISA:'199900',TEST_HOSTING_OFFER:JSON.stringify({key:annualTest.key}),RAZORPAY_TEST_OFFER_KEY:annualTest.key}:baseline;
+ if(annual){
+  assert.throws(()=>localBindings({...inputs,PAYMENT_PRICE_PAISA:'100'},origin));
+  assert.throws(()=>localBindings({...inputs,TEST_HOSTING_OFFER:baseline.TEST_HOSTING_OFFER},origin));
+  assert.throws(()=>localBindings(inputs));
+ }
  const dist=await fs.mkdtemp(resolve(tmpdir(),'razorpay-local-static-'));
  t.after(()=>fs.rm(dist,{recursive:true,force:true}));
  await fs.mkdir(resolve(dist,'app'));
@@ -64,7 +74,7 @@ test('actual local mount uses real guarded app auth/order/verify, no guest publi
   throw Error('unexpected mock');
  };
  const password='Fictional mount passphrase only';
- const mounted=await createLocalMount({inputs,password,dist,fetchImpl:fake});t.after(()=>mounted.dispose());
+ const mounted=await createLocalMount({inputs,password,dist,fetchImpl:fake,loopback:annual});t.after(()=>mounted.dispose());
  const {worker,db}=mounted;let cookie='';
  let reviewedVersion;
  const req=(path,data,method=data===undefined?'GET':'POST')=>worker.fetch(origin+path,{method,redirect:'manual',headers:{...(reviewedVersion?{'X-Reviewed-Draft-Version':reviewedVersion}:{}),...(cookie?{Cookie:cookie}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json'})},...(data===undefined?{}:{body:JSON.stringify(data)})});
@@ -91,6 +101,11 @@ test('actual local mount uses real guarded app auth/order/verify, no guest publi
  reviewedVersion=String(inv.version);
  const created=await json(req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:inputs.RAZORPAY_TEST_OFFER_KEY}));assert.equal(posts,1);
  assert.equal(created.checkout.providerOrderId,'order_Fictional1');
+ if(annual){
+  assert.deepEqual(created.hostingOffer,annualTest);
+  const saved=await json(req(path+'/orders'));
+  assert.deepEqual(saved.order.hostingOffer,annualTest);
+ }
  const verify='/api/orders/'+created.orderId+'/verify-razorpay';
  const fields={razorpay_order_id:'order_Fictional1',razorpay_payment_id:'pay_Fictional1'};
  const before=reads;
@@ -101,7 +116,24 @@ test('actual local mount uses real guarded app auth/order/verify, no guest publi
  const sig=createHmac('sha256',inputs.RAZORPAY_TEST_KEY_SECRET).update(fields.razorpay_order_id+'|'+fields.razorpay_payment_id).digest('hex');
  const settled=await json(req(verify,{...fields,razorpay_signature:sig}));
  assert.equal(settled.status,'paid');assert.equal(await count('entitlements'),1);
- assert.equal(await count('payment_captures'),1);assert.equal(await count('publication_jobs'),1);
+ assert.equal(await count('payment_captures'),1);
+ if(annual){
+  assert.equal(order.amount,199900);
+  assert.equal(catalogue.hostingOffer.months,12);
+  const jobs=()=>db.prepare('SELECT work_state,last_error,expires_at FROM publication_jobs ORDER BY generation').all();
+  for(let n=0;n<30&&!await count('publication_live');n++)await new Promise(r=>setTimeout(r,100));
+  const rows=(await jobs()).results;
+  assert.equal(rows.length,2,JSON.stringify(rows));
+  const receipt=await db.prepare('SELECT * FROM calendar_first_live_rehearsal').first();
+  const first=JSON.parse(receipt.receipt_json);
+  assert.equal(rows[1].expires_at,addHostingCalendarMonthsIst(first.uploaded,12));
+  assert.equal(await count('publication_live'),1,JSON.stringify(rows));
+  const guest=await req('/i/'+receipt.public_id+'/');
+  assert.equal(guest.status,200);
+  assert.match(await guest.text(),/Fictional mount/);
+  return;
+ }
+ assert.equal(await count('publication_jobs'),1);
  assert.equal(await count('publication_live'),0);
  assert.equal((await req(path+'/publish',{idempotencyKey:'fixture'})).status,404);
  assert.equal((await req('/i/fictional/')).status,404);
