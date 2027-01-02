@@ -3048,6 +3048,10 @@ function renderPublication() {
     status.textContent += ' Hosting ends ' + formatTime(hostingView.hostingExpiresAt) + '.';
   }
   show(status, Boolean(status.textContent));
+  // Existing support pilot only; no case is filed or resource disclosed here.
+  const support = $('publication-support');
+  if (support) show(support, Boolean(publicActionsAllowed && inv && verifiedOwner() && !formalCandidate(inv)
+    && p?.entitled === true && retry && !state.publicationUncertain && p.state !== 'expired'));
   show($('refresh-publication'), publicActionsAllowed && Boolean(inv) && (paid || pending || !p || state.publicationUncertain || linkUnconfirmed));
   if (hostingView.link) {
     const label = hostingView.state === 'last-known' ? 'Open last known guest link'
