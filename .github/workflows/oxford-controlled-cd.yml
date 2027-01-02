@@ -47,21 +47,27 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
+      - name: Materialize isolated immutable Oxford source
+        run: node deployments/oxford/materialize-source.mjs "${GITHUB_SHA}" "${RUNNER_TEMP}/oxford-source"
       - name: Exact source and transaction regression
+        working-directory: ${{ runner.temp }}/oxford-source
         run: |
           node deployments/oxford/verify-release.mjs
           node --test deployments/oxford/revision-delivery.test.mjs deployments/oxford/scheduled-revision.test.mjs
           node --check deployments/oxford/controlled-cd.mjs
-          node --test deployments/oxford/stage-core.test.mjs
+          node --test deployments/oxford/stage-core.test.mjs deployments/oxford/source-fence.test.mjs
       - name: Locked local dependencies
+        working-directory: ${{ runner.temp }}/oxford-source
         run: npm ci --ignore-scripts
       - name: Install official Chromium for reviewed browser fixtures
+        working-directory: ${{ runner.temp }}/oxford-source
         run: |
           npx playwright install --with-deps chromium
           EXEC=$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath());")
           test -x "$EXEC"
           sudo ln -sf "$EXEC" /usr/bin/chromium
       - name: Six-width and mixed-generation local-only browser QA
+        working-directory: ${{ runner.temp }}/oxford-source
         run: |
           node deployments/oxford/revision-ui-qa.cjs
           node deployments/oxford/mixed-generation-ui-qa.cjs
@@ -81,9 +87,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
+      - name: Materialize isolated immutable Oxford source
+        run: node deployments/oxford/materialize-source.mjs "${GITHUB_SHA}" "${RUNNER_TEMP}/oxford-source"
       - name: Install exact locked deployment CLI
+        working-directory: ${{ runner.temp }}/oxford-source
         run: npm ci --ignore-scripts
       - name: Exact protected Oxford operation
+        working-directory: ${{ runner.temp }}/oxford-source
         env:
           OXFORD_OPERATION: ${{ inputs.operation }}
           OXFORD_FORWARD_MINUTE: ${{ inputs.forward_minute }}
