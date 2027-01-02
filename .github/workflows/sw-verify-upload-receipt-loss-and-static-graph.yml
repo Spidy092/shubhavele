@@ -1,0 +1,63 @@
+name: Verify isolated Customer upload receipt loss and actual compiled static graph
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-upload-receipt-loss-and-static-graph-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '5aed5b154505c43fe22d2a0a8b294e3133cadcef'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-upload-receipt-loss-and-static-graph.yml'
+          git diff --exit-code 'b7cd6bdd4e4eb08db7adcd64f0161c1a47fff35d' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object astro.config.mjs)" = e33e072ca64f0c39361072478c0d5dcc92792814
+          test "$(git hash-object public/app/studio.js)" = d5526e26d2570966f90b4459cb0a48887fd0fa47
+          test "$(git hash-object workers/application/index.mjs)" = 83678b6840f688248468c1f996198c45d0831630
+          test "$(git hash-object workers/application/media.mjs)" = 4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf
+          test "$(git hash-object 'tests/customer-private-upload-receipt-loss-native.browser.mjs')" = 'bbd8c66c5da07b9b1dcd54764bb9a0285f8a10e9'
+          test "$(git hash-object 'tests/customer-optional-guest-formal-static-graph-verifier.test.mjs')" = 'd890cbb53170b71f49453c1709d5b22db747858a'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Read-only compiled JS graph attribution
+        id: graph
+        continue-on-error: true
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-optional-guest-formal-static-graph-verifier.test.mjs
+      - name: Actual native fictional lost upload receipt and explicit retry
+        id: upload
+        continue-on-error: true
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-private-upload-receipt-loss-native.browser.mjs
+      - name: Record separate actual outcomes
+        env:
+          GRAPH_OUTCOME: ${{ steps.graph.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+        run: |
+          printf 'GRAPH_OUTCOME=%s UPLOAD_OUTCOME=%s\n' "$GRAPH_OUTCOME" "$UPLOAD_OUTCOME"
+          test "$GRAPH_OUTCOME" = success && test "$UPLOAD_OUTCOME" = success
