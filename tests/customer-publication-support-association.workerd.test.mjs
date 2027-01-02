@@ -185,7 +185,9 @@ test('explicit fixed local owner support receipt associates only the exact exist
  await deny(associate(cookie,identity.id,{...body(),attempt:second.attempt}));
  await deny(associate(otherCookie,identity.id));await deny(associate(cookie,otherIdentity.id));
  await deny(associate(null,identity.id));
- await deny(associate(cookie,identity.id,body(),endpoint,{origin:'https://not-local.invalid'}));
+ // The native local runtime rejects mismatched Origin before fixture dispatch.
+ const wrongOrigin=await associate(cookie,identity.id,body(),endpoint,{origin:'https://not-local.invalid'});
+ assert.equal(wrongOrigin.status,403);assert.match(await wrongOrigin.text(),/Invalid Origin header/);
  await deny(associate(cookie,identity.id,body(),endpoint,{'sec-fetch-site':'cross-site'}));
  fixtureScope=makeScope(wrongKind);await deny(associate());
  fixtureScope=makeScope(other);await deny(associate());
