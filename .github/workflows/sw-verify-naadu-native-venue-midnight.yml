@@ -1,0 +1,50 @@
+name: Verify actual Naadu venue-midnight banner
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-naadu-native-venue-midnight-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'a18bd9e8db42de80c1f0eed62c8870b0cb0f69c7'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-naadu-native-venue-midnight.yml'
+          git diff --exit-code 'b7cd6bdd4e4eb08db7adcd64f0161c1a47fff35d' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object 'src/pages/index.astro')" = '676aee6a2a838b30cc0a5c587ecc425269ebed55'
+          test "$(git hash-object 'src/templates/naadu/Invitation.astro')" = 'aee517d56380a8284e4356be5c6b4856209fb9a1'
+          test "$(git hash-object 'src/templates/naadu/demo.json')" = '188fa4837f66bf55aba4d88bb7e54f6f6dba7f18'
+          test "$(git hash-object 'src/templates/shared/invitation-client.ts')" = '4c87f1e2acc5d4de1df0e60f21618301c1a14235'
+          test "$(git hash-object 'src/templates/shared/catalogue.ts')" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'tests/customer-naadu-native-venue-midnight-banner.browser.mjs')" = '7946394889fe940f0e2091c21992dff0f8c57a99'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Actual native public day-of banner at two visitor zones
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-naadu-native-venue-midnight-banner.browser.mjs
