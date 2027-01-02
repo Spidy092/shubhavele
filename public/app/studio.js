@@ -3283,7 +3283,7 @@ function renderPublication() {
     : retry
     ? (live ? 'The update couldn’t be published yet. Your current link still shows the last published version. No extra payment is needed.' : ownPaymentConfirmed ? 'Payment is confirmed, but your invitation couldn’t be published yet. Retry the same version without paying again.' : fundingPrefix+'Your invitation couldn’t be published yet. Retry the same version without paying again.')
     : pending?.kind === 'tombstone' ? 'Your request to take the invitation offline is pending.'
-    : pending ? (live ? 'Your new version is being published. The current link still shows the last published version.' : 'Your invitation is being published. Check the status to get the link.')
+    : pending ? (live ? 'Your new version is being published. The current link still shows the last published version.' : (pending.kind === 'live' && p?.state === 'not-published' && inv && !formalCandidate(inv) && inv.formalOwnerId===verifiedOwner() && ordinaryVerifiedDashboard() && !scopeMask && (ownPaymentConfirmed || p?.entitled === true) ? fundingPrefix : '') + 'Your invitation is being published. Check the status to get the link.')
     : p?.state === 'expired' ? 'The previous invitation link is no longer available.'
     : p?.state === 'unpublished' ? 'Your invitation is not public.'
     : p?.entitled && !live ? fundingPrefix+'You do not need to pay again.' : '';
