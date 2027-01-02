@@ -1,3 +1,11 @@
+## 2 January 2027 · Blush Minimal scroll performance
+
+The browser now holds the two visible sections in place while the artwork moves. Measurements run on layout changes. The photographs scale inside a fixed crop, the letter background paints separately and the WebGL meshes use fewer vertices. The six transitions still follow native scrolling and respect pause and reduced motion.
+
+Local headless Chromium measurements of the first transition used 50 evenly spaced scroll positions, one per animation frame. The median interval between frames changed from 50 to 17 ms at 390 × 844 and from 67 to 17 ms at 1440 × 900. Some frames still took longer. These are individual runs on a shared machine. Physical phone performance remains unverified.
+
+The [browser tests](../tests/blush-minimal.spec.ts) check for movement before the next animation frame after a direction change. Emulated touch swipes across all six boundaries held the outgoing edge steady. Reviewed the layout at 320, 360, 390, 768 and 1440 CSS pixels.
+
 ## 2 January 2027 · RSVP questions and response deadlines
 
 Added two optional private questions and an optional India-time deadline. Worker tests covered invalid dates, unexpected answers, closure, question history and guest isolation. The browser workflow submitted a private answer and verified it only in the owner view and signed-in respondent flow.

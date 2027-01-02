@@ -2,7 +2,7 @@ import { surface } from './surface';
 
 // Each surface grows from the receptacle to a ruffled lip. Inner petals
 // wrap tightly and stay upright, while the outer whorls roll out first.
-const vertex = `#version 300 es
+const vertex = (columns: number, rows: number) => `#version 300 es
 precision highp float;
 uniform float bloom;
 uniform vec2 turn;
@@ -17,8 +17,8 @@ void main() {
   float layer = (id + 1.) / 42.;
   float seed = sin(id * 73.18);
   float bend = cos(id * 37.29);
-  float s = float(gl_VertexID % 33) / 16. - 1.;
-  float t = float(gl_VertexID / 33) / 16.;
+  float s = float(gl_VertexID % ${columns + 1}) / ${columns / 2}. - 1.;
+  float t = float(gl_VertexID / ${columns + 1}) / ${rows}.;
   float open = smoothstep(.36 - layer * .36, 1.28 - layer * .32, bloom);
   float curl = t*t*t*t;
   float rim = 1. - s*s;
@@ -63,9 +63,10 @@ void main() {
   color = vec4(pigment,1.);
 }`;
 
-// Indexed 32 × 16 petal grid, shared by all 42 petals in one draw call.
+// Retain all 42 petals, with fewer vertices on the small cover emblem.
 export function createRose(canvas: HTMLCanvasElement) {
-  const mesh = surface(canvas, vertex, fragment, 32, 16);
+  const [columns, rows] = canvas.width <= 208 ? [14, 8] : [22, 12];
+  const mesh = surface(canvas, vertex(columns, rows), fragment, columns, rows);
   if (!mesh) return null;
   const { gl, program, render } = mesh;
   const bloom = gl.getUniformLocation(program, 'bloom');

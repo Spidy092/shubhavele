@@ -572,12 +572,17 @@ test('scroll links all six scenes in both directions and pause releases the page
   await page.locator('[data-bm-cover-open]').click();
   await page.evaluate(() => document.fonts.ready);
   const stage = page.locator('.bm-passage');
+  // offsetTop changes while a section is sticky. Use the same absolute
+  // destinations on the return trip so both poses refer to the same pixels.
+  const tops = await page.locator('[data-bm-page]').evaluateAll(nodes =>
+    Object.fromEntries(nodes.map(el => [el.getAttribute('data-bm-page')!, (el as HTMLElement).offsetTop])),
+  );
   const scenes = ['letter', 'sky', 'aisle', 'portrait', 'envelope', 'signature'];
   const visit = async (scene: string) => {
     const next = page.locator(`[data-bm-page="${scene}"]`);
-    await next.evaluate((el: HTMLElement) => {
-      scrollTo({ top: el.offsetTop - innerHeight * .46, behavior: 'instant' });
-    });
+    await page.evaluate(top => {
+      scrollTo({ top: top - innerHeight * .46, behavior: 'instant' });
+    }, tops[scene]);
     await expect(stage).toHaveAttribute('data-passage', scene);
     await expect(page.locator('[data-departing]')).toHaveCount(1);
     await expect(next).toHaveAttribute('data-arriving', scene);
@@ -626,4 +631,38 @@ test('keyboard focus brings directions out from behind the venue reveal', async 
   await expect(directions).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.bm-venue-copy')).toHaveCSS('opacity', '1');
   await expect(directions).toHaveCSS('pointer-events', 'auto');
+});
+
+test('pinned scenes stay still between animation frames when a scroll reverses', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(URL);
+    await page.locator('[data-bm-cover-open]').click();
+    const tops = await page.locator('[data-bm-page]').evaluateAll(async pages => {
+      await document.fonts.ready;
+      return pages.slice(1).map(el => (el as HTMLElement).offsetTop);
+    });
+    expect(tops).toHaveLength(6);
+    for (const [index, top] of tops.entries()) {
+      await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), top - height * .44);
+      const next = page.locator('[data-bm-page]').nth(index + 1);
+      await expect(next).toHaveAttribute('data-arriving', /.+/);
+      // Read synchronously before JS can compensate for a scroll. The
+      // compositor must hold both edges even if a frame runs late.
+      const drift = await next.evaluate(incoming => {
+        const outgoing = document.querySelector('[data-departing]')!;
+        const start = incoming.getBoundingClientRect().top;
+        const y = scrollY;
+        let error = 0;
+        for (const delta of [17, -24, 34, -5, 0]) {
+          scrollTo({ top: y + delta, behavior: 'instant' });
+          error = Math.max(error, Math.abs(scrollY - y - delta),
+            Math.abs(outgoing.getBoundingClientRect().bottom - innerHeight),
+            Math.abs(incoming.getBoundingClientRect().top - start));
+        }
+        return error;
+      });
+      expect(drift, `boundary ${index + 1} at ${width}px`).toBeLessThan(1);
+    }
+  }
 });

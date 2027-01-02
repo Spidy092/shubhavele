@@ -98,9 +98,11 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   let paused = false;
   let frame = 0;
   let dirty = true;
+  let needsMeasure = true;
   let bloom = .35;
   let pull = 0;
   let heroVisible = true;
+  let visualTop = 0;
   let gardenVisible = false;
   let openness = 0;
   let pointerX = 0, pointerY = 0;
@@ -116,50 +118,71 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   }
   const transitions = createTransitions(root, invalidate);
   const smallRose = roseSurface(find('.bm-bloom-stage canvas'), invalidate);
-  const largeRose = roseSurface(find('.bm-garden canvas'), invalidate);
+  const model = find<HTMLCanvasElement>('.bm-garden canvas');
+  model.width = model.height = innerWidth < 760 ? 320 : 400;
+  const largeRose = roseSurface(model, invalidate);
 
-  // Measure from untransformed section boxes. Reversing scroll retraces
-  // the same path, including when a guest jumps via a keyboard control.
-  function layout() {
-    if (!active()) return;
-    const h = window.innerHeight;
-    const top = window.scrollY;
-    const departure = clamp(top / hero.offsetHeight);
-    if (heroVisible && departure === 1) ctx?.clearRect(0, 0, innerWidth, innerHeight);
-    heroVisible = departure < 1;
-    const letterTop = transitions.topOf(intro);
-    const flowerTop = transitions.topOf(garden);
-    gardenVisible = flowerTop + garden.offsetHeight > 0 && letterTop < h;
-    const isSticky = getComputedStyle(garden).position === 'sticky';
-    const position = isSticky
-      ? (h * .75 - letterTop) / Math.max(1, intro.offsetHeight - .22 * h)
-      : (h - flowerTop) / (h * .67 + garden.offsetHeight * .26);
+  // Read the layout in one batch after a resize, font load or content edit.
+  // Normal scroll frames only need the current native scroll position.
+  function measure() {
+    transitions.measure();
+    const height = window.innerHeight;
+    return {
+      height, width: window.innerWidth,
+      range: Math.max(1, document.documentElement.scrollHeight - height),
+      cover: hero.offsetHeight,
+      letter: transitions.topOf(intro), letterHeight: intro.offsetHeight,
+      flower: transitions.topOf(garden), flowerHeight: garden.offsetHeight,
+      sticky: getComputedStyle(garden).position === 'sticky',
+      coast: transitions.topOf(sea),
+      items: Array.from(entrances, node => ({
+        node, top: transitions.topOf(node),
+        distance: Math.min(height * .52, node.offsetHeight * .78 + 115),
+      })),
+    };
+  }
+  let layout: ReturnType<typeof measure>;
+
+  function scroll(elapsed: number) {
+    if (needsMeasure) {
+      layout = measure();
+      needsMeasure = false;
+    }
+    const { height: h, width, cover, letter, letterHeight, flower, flowerHeight } = layout;
+    const actual = Math.max(0, window.scrollY);
+    const top = transitions.update(actual, h, width, elapsed);
+    visualTop = top;
+    dirty = top !== actual;
+    const departure = clamp(top / cover);
+    if (heroVisible && departure >= .38) ctx?.clearRect(0, 0, width, h);
+    heroVisible = departure < .38;
+    // If a guest starts scrolling before the idle warmup, draw the bud
+    // while it is still behind the band so the first visible frame is ready.
+    gardenVisible = departure >= .32 && (layout.sticky ? letter + letterHeight : flower + flowerHeight) > top;
+    const position = layout.sticky
+      ? (h * .75 + top - letter) / Math.max(1, letterHeight - .22 * h)
+      : (h + top - flower) / (h * .67 + flowerHeight * .26);
     openness = smooth(clamp(position));
-    const coastTop = transitions.topOf(sea);
-    const progress = Array.from(entrances, node => {
-      const start = transitions.topOf(node);
-      return smooth(clamp((h - start) / Math.min(h * .52, node.offsetHeight * .78 + 115)));
-    });
-    const drawn = .06 + .94 * clamp(top / Math.max(1, document.documentElement.scrollHeight - h));
-    transitions.update(top, h, window.innerWidth);
+    const drawn = .06 + .94 * clamp(top / layout.range);
+    paper.style.visibility = departure < 1 ? '' : 'hidden';
     stem.dataset.stemProgress = drawn.toFixed(3);
     stemPath.style.strokeDashoffset = String(1 - drawn);
     for (const leaf of leaves) leaf.classList.toggle('is-grown', drawn >= Number(leaf.dataset.bmStemLeaf));
     paper.style.setProperty('--depart', String(departure));
     garden.style.setProperty('--open', String(openness));
-    const dusk = smooth(clamp((h - coastTop) / (h * .85)));
+    const dusk = smooth(clamp((h + top - layout.coast) / (h * .85)));
     sea.style.setProperty('--dusk', dusk.toFixed(3));
-    entrances.forEach((node, index) => node.style.setProperty('--enter', progress[index].toFixed(4)));
+    for (const item of layout.items) {
+      const value = smooth(clamp((h + top - item.top) / item.distance));
+      item.node.style.setProperty('--enter', value.toFixed(4));
+    }
   }
 
   function update(now: number) {
     frame = 0;
-    if (dirty) {
-      layout();
-      dirty = false;
-    }
     if (!active() || document.hidden) return;
-    const elapsed = Math.min(64, now - previous);
+    const elapsed = now - previous > 100 ? 16 : Math.min(64, now - previous);
+    if (dirty) scroll(elapsed);
     const easing = 1 - Math.exp(-elapsed / 115);
     x += (pointerX - x) * easing;
     y += (pointerY - y) * easing;
@@ -169,33 +192,40 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
       lastPaint = now;
       paper.style.setProperty('--pan-x', (x * 9).toFixed(2) + 'px');
       paper.style.setProperty('--pan-y', (y * 7).toFixed(2) + 'px');
-      if (ctx) drift(ctx, time, window.scrollY, innerWidth, innerHeight);
+      if (ctx) drift(ctx, time, visualTop, layout.width, layout.height);
       const unfold = smooth(clamp((bloom - .35) * 3.6));
-      smallRose(.12 + unfold * .88, unfold * 1.48 + x * .32 + pull * .008, -.88 + unfold * .73 + y * .17);
+      if (!visualTop || pull) {
+        smallRose(.12 + unfold * .88, unfold * 1.48 + x * .32 + pull * .008, -.88 + unfold * .73 + y * .17);
+      }
     }
     if (gardenVisible) {
       largeRose(.08 + openness * .92, -.75 + openness * 2.04 + x * .44, -.77 + openness * .66 + y * .23);
     }
-    if (heroVisible || (gardenVisible && Math.abs(x - pointerX) + Math.abs(y - pointerY) > .004)) {
+    if (dirty || heroVisible || (gardenVisible && Math.abs(x - pointerX) + Math.abs(y - pointerY) > .004)) {
       frame = requestAnimationFrame(update);
     }
   }
 
   function resize() {
+    needsMeasure = true;
     const scale = Math.min(devicePixelRatio || 1, 1.5);
-    petals.width = Math.round(innerWidth * scale);
-    petals.height = Math.round(innerHeight * scale);
+    const width = Math.round(innerWidth * scale);
+    const height = Math.round(innerHeight * scale);
+    if (petals.width !== width) petals.width = width;
+    if (petals.height !== height) petals.height = height;
     ctx?.setTransform(scale, 0, 0, scale, 0, 0);
     invalidate();
   }
 
   function syncMotion() {
+    needsMeasure = true;
     pause.hidden = reduced.matches;
     root.dispatchEvent(new Event('bm-motion-change'));
     pause.setAttribute('aria-label', paused ? 'Resume motion' : 'Pause motion');
     root.toggleAttribute('data-bm-motion', active());
     if (!active()) {
       transitions.clear();
+      paper.style.removeProperty('visibility');
       ctx?.clearRect(0, 0, innerWidth, innerHeight);
     }
     invalidate();
@@ -215,7 +245,23 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     pointerY = event.clientY / innerHeight * 2 - 1;
     if (!frame) frame = requestAnimationFrame(update);
   }, { passive: true });
-  if ('ResizeObserver' in window) new ResizeObserver(invalidate).observe(root);
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(() => {
+      needsMeasure = true;
+      invalidate();
+    });
+    observer.observe(root);
+    root.querySelectorAll('[data-bm-page], .bm-wrap').forEach(node => observer.observe(node));
+  }
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(() => {
+      if (!active() || document.hidden) return;
+      transitions.prepareBand();
+      requestIdleCallback(() => {
+        if (active() && !document.hidden && !window.scrollY) largeRose(.08, -.75, -.77);
+      });
+    });
+  }
   resize();
   syncMotion();
   return {
