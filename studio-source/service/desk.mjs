@@ -140,13 +140,14 @@ html:has(.studio-product),.studio-product{overflow-x:clip}
 `;
 function browser(){
  const $=id=>document.getElementById(id),say=t=>{$('status').textContent=t};let session,clients=[],projects=[],galleries=[],detail=null,approved=null,busy=false;
- let proofEpoch=0,proofPage=0,proofUrls=[];
+ let proofEpoch=0,proofPage=0,proofPageScope=null,proofUrls=[];
  const pageSize=12;
  const releaseProofUrls=()=>{for(const url of proofUrls)URL.revokeObjectURL(url);proofUrls=[];};
  const clearProofs=()=>{proofEpoch++;releaseProofUrls();$('proof-grid').replaceChildren();$('proof-pages').hidden=true;};
  async function previewProofs(){
   clearProofs();if(!detail)return;
   const stamp=proofEpoch,url=gal(),items=detail.latestRevision?.items||[],grid=$('proof-grid');
+  if(proofPageScope!==url){proofPageScope=url;proofPage=0;}
   const count=Math.max(1,Math.ceil(items.length/pageSize));proofPage=Math.min(proofPage,count-1);
   if(!items.length){const p=document.createElement('p');p.className='studio-proof-empty';p.textContent='No proof photos yet. Import your first photos above.';grid.append(p);return;}
   $('proof-prev').disabled=proofPage===0;$('proof-next').disabled=proofPage===count-1;$('proof-pages').hidden=count<2;
