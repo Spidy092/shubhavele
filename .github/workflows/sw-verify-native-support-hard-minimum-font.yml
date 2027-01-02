@@ -1,0 +1,48 @@
+name: Verify genuine hard-minimum font native support receipt
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-native-support-hard-minimum-font-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'c027e9d1bf3a9db8845a97bd99e6ba3a2549c966'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-native-support-hard-minimum-font.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'src/pages/app/[supportRoute].astro')" = 'fdea9cbb20f05249a8b985cca1f29e7316ab22f5'
+          test "$(git hash-object 'src/styles/base.css')" = '0228bc08dac816f411647b1baca6d06ed8de6bf1'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'src/lib/customer-support-client.ts')" = '99cc149e5297009d3780ebb51603323696b04fe3'
+          test "$(git hash-object 'tests/fixtures/customer-support-local.mjs')" = '08e56966f620aa88e1a2083b9a36614502a96058'
+          test "$(git hash-object 'tests/customer-support-subject-bounds.browser.mjs')" = 'd8069c91c24c8caf0ba970ece0a00d4a5240c59b'
+          test "$(git hash-object 'workers/application/index.mjs')" = '6f275b0d4899ab7c7ef871fb19ab37742fbca85e'
+          test "$(git hash-object 'tests/customer-support-native-hard-minimum-font.browser.mjs')" = 'f0f08aac438df1c31d76568075c12bf125e6037d'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Compile actual support workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          SHUBHAVELE_LOCAL_SUPPORT_INTAKE: '1'
+        run: npm run build
+      - run: node --test --test-concurrency=1 tests/customer-support-native-hard-minimum-font.browser.mjs
