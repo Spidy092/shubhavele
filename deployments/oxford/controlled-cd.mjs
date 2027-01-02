@@ -6,8 +6,9 @@ import {createHash} from 'node:crypto'
 import prior from './grant-previous.mjs'
 import next from './grant-revision.mjs'
 import inactive from './publisher-activation.mjs'
-import {gate,trust,workers,fields,versionId,bindings,inventory,stageCore,publicRequestHeaders} from './stage-core.mjs'
+import {gate,workers,fields,versionId,bindings,inventory,stageCore,publicRequestHeaders} from './stage-core.mjs'
 import './verify-release.mjs'
+import {proveSource} from './source-fence.mjs'
 const e=process.env,current=gate(e,next.release)
 if(!/^[a-f0-9]{32}$/.test(e.CLOUDFLARE_ACCOUNT_ID||'')||!/^[a-f0-9]{32}$/.test(e.OXFORD_ZONE_ID||'')||!e.CLOUDFLARE_API_TOKEN||!e.GH_TOKEN)throw Error('Protected Oxford connection missing')
 if(e.OXFORD_HTML_BUCKET!=='shubhavele-oxford-published-html'||e.OXFORD_ASSET_BUCKET!=='shubhavele-oxford-assets')throw Error('Isolated bucket identity not confirmed')
@@ -18,15 +19,15 @@ async function json(url,token){
  return j
 }
 const gh=path=>json('https://api.github.com/repos/Spidy092/shubhavele/'+path,e.GH_TOKEN)
-const branch=await gh('branches/main'),env=await gh('environments/oxford-production')
-if(branch.commit?.sha!==e.GITHUB_SHA)throw Error('Dispatch commit is not current protected main')
-trust(branch,env,env.deployment_branch_policy?.custom_branch_policies?await gh('environments/oxford-production/deployment-branch-policies'):null)
+const sourceGate=()=>proveSource(gh,e.GITHUB_SHA)
+await sourceGate()
 const cf=async path=>{const j=await json('https://api.cloudflare.com/client/v4/'+path,e.CLOUDFLARE_API_TOKEN);if(j.success!==true||!j.result)throw Error('Cloudflare read-only inventory not verified');return j.result}
 const scripts='accounts/'+e.CLOUDFLARE_ACCOUNT_ID+'/workers/scripts/'
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const tmp=mkdtempSync(tmpdir()+'/oxford-stage-')
 const provider={
  async inventory(){
+  await sourceGate()
   const routes=await cf('zones/'+e.OXFORD_ZONE_ID+'/workers/routes')
   const domains=await cf('accounts/'+e.CLOUDFLARE_ACCOUNT_ID+'/workers/domains?zone_id='+e.OXFORD_ZONE_ID)
   inventory(routes,domains,e.OXFORD_ZONE_ID)
@@ -56,11 +57,13 @@ const provider={
   try{
    if(frozen)writeFileSync(activationPath,'export default Object.freeze('+JSON.stringify(frozen)+')\n',{mode:0o600})
    writeFileSync(config,JSON.stringify(c),{mode:0o600})
+   await sourceGate()
    const child=spawnSync(root+'node_modules/.bin/wrangler',['versions','upload','--config',config],{cwd:folder,env:{...e,GH_TOKEN:'',WRANGLER_OUTPUT_FILE_PATH:output,WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_SANITIZE:'true'},stdio:'pipe',encoding:'utf8',timeout:180000})
    if(child.status!==0)throw Error('Inactive upload uncertain or failed; stop, do not retry')
    const matches=readFileSync(output,'utf8').trim().split('\n').map(JSON.parse).filter(x=>x.type==='version-upload'&&x.worker_name===worker)
    if(matches.length!==1)throw Error('Inactive version receipt missing or ambiguous; stop, inspect provider')
    console.log('Inactive version receipt '+worker+' '+matches[0].version_id)
+   await sourceGate()
    return matches[0].version_id
   }finally{try{if(original)writeFileSync(activationPath,original)}finally{rmSync(config,{force:true})}}
  }
