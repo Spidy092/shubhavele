@@ -107,6 +107,9 @@ test('local authoritative atomic offer pair can pin exact unpaid synthetic order
   const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
   const stored=await db.prepare('SELECT * FROM payment_orders WHERE id=?').bind(order.orderId).first();
   assert.equal(stored.invitation_id,created.id);assert.equal(stored.provider,'cashfree_sandbox');
+  const frozen=await db.prepare('SELECT invitation_id,draft_version,snapshot FROM revisions WHERE id=?').bind(stored.revision_id).first();
+  assert.equal(frozen.invitation_id,created.id);assert.equal(frozen.draft_version,saved.version);
+  assert.equal(JSON.parse(frozen.snapshot).title,title);
   assert.equal(stored.amount_paisa,12345);assert.equal(stored.currency,'INR');assert.equal(stored.hosting_days,null);assert.equal(stored.hosting_offer,null);assert.equal(stored.paid_at,null);
   assert.equal((await db.prepare('SELECT owner_id FROM invitations WHERE id=?').bind(created.id).first()).owner_id,identity.id);
   return {invitationId:created.id,orderId:order.orderId,paidRevisionId:stored.revision_id,ownerId:identity.id};
