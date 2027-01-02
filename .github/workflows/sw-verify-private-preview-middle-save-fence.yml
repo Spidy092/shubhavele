@@ -20,7 +20,7 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'ac43d23c8c29fa3de0114ea1c63a2364d56ff0c5'
+          test "$(git rev-parse HEAD^)" = '1677228b1e75233ea6ef4efb79957722dc038209'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-private-preview-middle-save-fence.yml'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
           test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
@@ -45,7 +45,7 @@ jobs:
           test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 789c5ada1f3c19cb478cd751de6df7549af52fec
           test "$(git hash-object workers/application/media.mjs)" = 4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf
           test "$(git hash-object tests/customer-private-preview-native-held-save.browser.mjs)" = 556e568b12e7fea78b4f98b7449aac7477c250d8
-          test "$(git hash-object 'tests/customer-preview-pending-save.browser.mjs')" = 'a1e33f606f72b7ed853cfbdcbde5ac8015c703e7'
+          test "$(git hash-object 'tests/customer-preview-pending-save.browser.mjs')" = '0416d0ab27ec2af9743445080bae35f795dd550f'
           test "$(git hash-object 'tests/customer-private-preview-invalid-field.browser.mjs')" = '8a992b82d303e19d3608e0363cb63f1c16fffb14'
           test "$(git hash-object 'tests/customer-private-preview-title-guidance.browser.mjs')" = '512535ea5bc7da4b19e90e49660c056540d507ca'
           test "$(git hash-object 'tests/customer-private-preview-correction-guidance.browser.mjs')" = '6a55f10b86f913f3a8a7b3e0fa8d21f564b42c17'
