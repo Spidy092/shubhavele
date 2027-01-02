@@ -1,6 +1,7 @@
 /** Small browser-only repository; this is not the hosted multi-user service. */
 const ROOT='shubhavele.photo.desk.v1:';
 export const PROJECTS_STORAGE_KEY=ROOT+'projects';
+export const CLIENTS_STORAGE_KEY=ROOT+'clients';
 export const DEMO='demo-mysuru';
 export const stages=['Planning','Gallery selection','Album design','Ready for delivery','Delivered'];
 const sampleClient={id:'client-demo',name:'Mira & Kiran',email:'',phone:'',note:'Fictional client for the sample project.'};
