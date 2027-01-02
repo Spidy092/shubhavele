@@ -168,6 +168,8 @@ for(const mode of ['canonical-lost-ack','genuine-divergence'])test('REQ028 nativ
  await expect(saveState).toHaveText(/^(Saved|Resolve conflict)$/);
  const terminal=await saveState.textContent();
  t.diagnostic('Actual native canonical retry observation '+JSON.stringify({mode,rawTitle:puts[0].draft.title,rawMap:puts[0].draft.mapUrl,serverTitle:nativeCurrent.draft.title,serverMap:nativeCurrent.draft.mapUrl,firstStatus:observedFirst.status,retryStatus:observedRetry.status,baselineVersion:baseline.version,serverVersion:nativeCurrent.version,terminal,saveAttempts:puts.length}));
+ assert.deepEqual(await snapshot(createdId),nativeCurrent);assert.equal(puts.length,2);assert.equal(creates.length,1);assert.equal(await count(),1);assert.deepEqual(previewReads,[]);
+ assert.deepEqual(await rowCounts(),unrelatedBefore);assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  if(mode==='canonical-lost-ack'){
   assert.equal(terminal,'Saved','Identical canonical server revision after a lost committed ACK must be acknowledged, not a false conflict');
   await expect(saveState).toHaveAttribute('data-save-status','saved');
