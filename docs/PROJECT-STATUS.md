@@ -1,3 +1,7 @@
+## 2 January 2027 · Main website Test checkout and early renewal
+
+[Deployment and verification notes](../deploy/site-test/README.md). The website checkout uses native verified accounts, dedicated Test storage, a stable guest URL and a separate Test order for renewal. Local Worker and browser regressions passed. Hosted capture and renewal require separate verification. No formal acceptance change.
+
 ## 2 January 2027 · Annual Razorpay Test checkout
 
 Run `npm run build` followed by `npm run razorpay:dev -- --annual` with private Test credentials and a local fixture password in the ignored environment file. The loopback app uses ₹1,999 for one invitation. The server pins the offer to the saved revision and starts 12 calendar months at first successful publication in India time. The existing day-based test launcher remains available without the flag.

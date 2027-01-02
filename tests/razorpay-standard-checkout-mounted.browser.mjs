@@ -9,7 +9,7 @@ import {emptyInvitation,INVITATION_TEMPLATES} from '../workers/shared/invitation
 // requests intercepted before network; fictional DTOs only, no native Worker,
 // identity, provider, actual payment, publication, media or external access.
 const dist=resolve(process.env.RAZORPAY_STATIC_DIST||'dist');
-const origin='http://127.0.0.1:19994',owner='fictional-owner';
+const owner='fictional-owner';
 const invite='fictional-invitation',other='fictional-other-invitation';
 const appId='shv_'+'a'.repeat(32),rpId='order_FictionalOnly',keyId='rzp_test_FictionalOnly';
 const price={amountPaisa:19900,currency:'INR'},expiresAt=Date.now()+600000;
@@ -26,6 +26,7 @@ let browser;
 test.before(async()=>{assert.ok(process.env.LOCAL_CHROMIUM);browser=await chromium.launch({headless:true,executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']})});
 test.after(async()=>{await browser?.close()});
 async function fixture(t,mode){
+ const site=mode==='site',origin=site?'https://shubhavele.life':'http://127.0.0.1:19994';
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});t.after(()=>ctx.close());
  const calls=[],sdk=[],unexpected=[],errors=[];let existing=mode==='reload-resume'?rzOrder:null,paid=false,currentOwner=owner;
  const draft=id=>({...emptyInvitation('classic-ivory'),title:id===invite?'Fictional invitation':'Other fictional invitation',celebrants:'Synthetic A & B'});
@@ -37,7 +38,18 @@ async function fixture(t,mode){
   if(u.href==='https://sdk.cashfree.com/js/v3/cashfree.js'){sdk.push('cashfree');return route.fulfill({status:200,contentType:'text/javascript',body:cfScript})}
   if(u.origin!==origin||req.resourceType()==='media'||u.pathname.startsWith('/brand/')||u.pathname.startsWith('/api/save-date/scene-assets/'))return route.abort();
   if(u.pathname.startsWith('/api/')){
-   const path=u.pathname;
+   const path=site?u.pathname.replace('/api/site-test/','/api/'):u.pathname;
+   if(site&&path==='/api/offer')return json({hostingOffer:{amountPaisa:199900,currency:'INR',key:'annual',months:12,starts:'first-publication',calendar:'Asia/Kolkata'}});
+   if(site&&path==='/api/templates')return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:false});
+   if(site&&path.endsWith('/publication')&&paid)return json({state:'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000,siteTestPath:'/i/test/11111111-1111-1111-1111-111111111111/',renewableOrderId:appId,revisionId:base.revisionId});
+   if(site&&method==='POST'&&path.endsWith('/orders')){
+    calls.push(['order',req.postDataJSON()]);
+    existing={...rzOrder,amountPaisa:199900,checkout:{...rzOrder.checkout,amountPaisa:199900}};
+    return json(existing);
+   }
+   if(site&&method==='POST'&&path.endsWith('/verify-razorpay')){
+    paid=true;existing={...existing,status:'paid',checkout:undefined};return json(existing);
+   }
    if(method==='GET'){
     if(path==='/api/auth/capabilities')return json({password:true,google:false});
     if(path==='/api/auth/get-session')return json({user:{id:currentOwner,email:'fictional@example.invalid',emailVerified:true}});
@@ -222,4 +234,17 @@ test('peer regression resume-bodyless 204 retains same-order Check only, cannot 
  assert.deepEqual(f.calls.filter(x=>x[0]==='order').at(-1),['order',{customerPhone:'',resumeOrderId:appId}]);
  await f.check.click();await expect(resume).toBeVisible();
  assert.equal(f.calls.filter(x=>x[0]==='order').length,2);assert.deepEqual(f.calls.at(-1),['check',{}]);finish(f);
+});
+
+test('site Test checkout discloses public publication and explicitly renews the verified order',async t=>{
+ const f=await fixture(t,'site');
+ await f.page.locator('#hosting-plan').selectOption('annual');
+ await start(f);
+ await f.page.evaluate(p=>window.rzOptions.handler(p),proof);
+ await expect(f.page.getByRole('link',{name:'Open guest invitation'})).toHaveAttribute('href','/i/test/11111111-1111-1111-1111-111111111111/');
+ await f.page.locator('#hosting-plan').selectOption('annual');
+ await f.checkout.locator('[name=customerPhone]').fill('9999999999');
+ await f.checkout.getByRole('button',{name:'Renew with Razorpay Test'}).click();
+ await f.page.waitForFunction(()=>window.rzOpens===2);
+ assert.equal(f.calls[1][1].renewalOf,appId);finish(f);
 });
