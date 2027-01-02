@@ -139,7 +139,7 @@ export function mountGallery(root,ctx){
   const summary=root.querySelector(summarySelector),status=root.querySelector('[data-gallery-status]');
   if(summary&&status&&document.activeElement!==summary)status.textContent=summary.textContent;
  }
- function roleButton(r,label){return btn(label,()=>{role=r;filter='';page=1;compare=[];lastStatus='';draw()},r===role?'active':'',{'aria-pressed':String(r===role)})}
+ function roleButton(r,label){return btn(label,e=>{role=r;filter='';page=1;compare=[];lastStatus='';redrawKeepingFocus(e.currentTarget,'[data-gallery-role="'+r+'"]')},r===role?'active':'',{'aria-pressed':String(r===role),'data-gallery-role':r})}
  function draw(){
   if(!active)return;
   if(group&&!photos.some(p=>p.ceremony===group)){group='';page=1;}
