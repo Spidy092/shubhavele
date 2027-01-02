@@ -318,6 +318,21 @@ test('actual compiled local paid-original copy preserves its original paid guest
  // Only the disposable fixture clears its deliberately seeded old intent;
  // no product recovery path or implicit old-to-new intent conversion.
  await page.evaluate(key=>sessionStorage.removeItem(key),key);
+ // A real private save AFTER payment may differ from the immutable paid
+ // revision. Copy the explicitly reviewed current saved source, not that old
+ // published version. Inert media references remain on source only.
+ const sourceBefore=await json(await app.fetch(origin+A.api,{headers:{cookie:owner.cookie}}),200);
+ const asset='fictional_paid_copy_asset01';
+ await db.prepare('INSERT INTO media(id,invitation_id,storage_key,mime,bytes,width,height,sha256,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+  .bind(asset,A.id,'fictional-inert-paid-copy','image/webp',1,1,1,'0'.repeat(64),Date.now()).run();
+ const sourceAfter=await json(await app.fetch(origin+A.api,{method:'PUT',headers:{origin,cookie:owner.cookie,'content-type':'application/json'},
+  body:JSON.stringify({version:sourceBefore.version,draft:{...sourceBefore.draft,title:'Current private saved text only',mapUrl:'https://example.invalid/map',
+    coverImageAssetId:asset,coverImageAlt:'Fictional private image',sections:[{id:'carry',type:'text',enabled:true,title:'Fictional carry',text:'Current version wording'},
+    {id:'retain',type:'gallery',enabled:true,title:'Fictional private gallery',images:[{assetId:asset,alt:'Private'}]}]}})}),200);
+ assert.equal(sourceAfter.version,sourceBefore.version+1);
+ assert.equal(JSON.parse(a.frozen.snapshot).title,A.title);
+ assert.deepEqual(await db.prepare('SELECT * FROM revisions WHERE id=?').bind(a.order.revision_id).first(),a.frozen);
+
 
  const before=await state(),originalRow=await db.prepare('SELECT * FROM invitations WHERE id=?').bind(A.id).first();
  await openSaved(A,'Current private saved text only');
