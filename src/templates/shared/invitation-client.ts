@@ -27,13 +27,14 @@ function setText(root: HTMLElement, selector: string, value: string) {
   if (node) node.textContent = value;
 }
 
+let dayInISTFormatter: Intl.DateTimeFormat | undefined;
 function formatDayInIST(value: Date | string): string {
-  return new Intl.DateTimeFormat('sv-SE', {
+  return (dayInISTFormatter ??= new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(typeof value === 'string' ? new Date(value) : value);
+  })).format(typeof value === 'string' ? new Date(value) : value);
 }
 
 function wireScratchCards(root: HTMLElement, preference: MediaQueryList) {
@@ -1332,13 +1333,17 @@ export function wireInvitation(root: HTMLElement) {
   const dayOfBanner = root.querySelector<HTMLElement>('[data-dayof-banner]');
   const dayOfText = root.querySelector<HTMLElement>('[data-dayof-text]');
   let date = root.dataset.date ?? '';
+  let lastBannerDay = '';
 
-  function refreshDayOfBanner(currentDate: string) {
+  function refreshDayOfBanner(currentDate: string, onlyIfDayChanged = false) {
     if (!dayOfBanner || !dayOfText) return;
     const parsed = new Date(currentDate);
     if (!Number.isFinite(parsed.getTime())) return;
-    const eventDay = formatDayInIST(parsed);
     const todayIST = formatDayInIST(new Date());
+    // Keep ordinary timer ticks from rewriting unchanged guest text.
+    if (onlyIfDayChanged && todayIST === lastBannerDay) return;
+    lastBannerDay = todayIST;
+    const eventDay = formatDayInIST(parsed);
     dayOfBanner.dataset.eventDay = eventDay;
     if (todayIST === eventDay) {
       dayOfText.textContent = "Today is the day — we can't wait to celebrate with you.";
@@ -1445,7 +1450,13 @@ export function wireInvitation(root: HTMLElement) {
   if (countdown || root.querySelector('[data-cd-days]')) {
     refreshCountdown();
     // Tick every second when a seconds tile is present, otherwise every 15s.
-    window.setInterval(refreshCountdown, root.querySelector('[data-cd-secs]') ? 1000 : 15000);
+    window.setInterval(() => {
+      refreshCountdown();
+      refreshDayOfBanner(date, true);
+    }, root.querySelector('[data-cd-secs]') ? 1000 : 15000);
+  } else if (dayOfBanner && dayOfText) {
+    // A day banner does not require or enable a countdown.
+    window.setInterval(() => refreshDayOfBanner(date, true), 15000);
   }
 
   const editor = root.querySelector<HTMLFormElement>('[data-edit]');
