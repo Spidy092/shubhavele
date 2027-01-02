@@ -546,6 +546,7 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
                   <button class="studio-button" type="button" data-action="review-publication-correction" id="review-publication-correction" aria-controls="publication-correction" aria-expanded="false" hidden>Review a corrected version</button>
                 </div>
                 <p id="publication-status" role="status" class="studio-small" hidden></p>
+                {process.env.SHUBHAVELE_LOCAL_SUPPORT_INTAKE === '1' && <a id="publication-support" class="studio-button" href="/app/support/" hidden>Get help with publishing</a>}
                 <section class="studio-form" id="publication-correction" aria-labelledby="publication-correction-title" hidden>
                   <h3 id="publication-correction-title" tabindex="-1">Choose what guests will see</h3>
                   <p class="studio-small">The purchased version stays on record. Only the saved revision you confirm here will be requested for publishing. There is no extra payment.</p>
