@@ -4,7 +4,7 @@
 import {createLocalPublicOfferJournalStore} from './public-invitation-offer-d1-journal.mjs';
 import {publicInvitationOfferField} from '../../workers/application/public-invitation-offer-response.mjs';
 
-const unavailable=()=>publicInvitationOfferField(undefined,undefined);
+const unavailable=()=>null;
 
 /**
  * Read the latest exact local public journal row on a primary session and
@@ -13,7 +13,7 @@ const unavailable=()=>publicInvitationOfferField(undefined,undefined);
  * Object identity checks are defensive only, not proof of remote resource
  * identity or actual publishing authority. No writer is exposed here.
  */
-export async function readLocalCurrentInvitationOffer(env,configuredOfferId){
+export async function readLocalCurrentInvitationOfferPair(env,configuredOfferId){
  try{
   if(env?.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.TEST_PUBLIC_OFFER_JOURNAL_D1!=='enabled')return unavailable();
   const db=env.PUBLIC_OFFER_JOURNAL;
@@ -27,6 +27,12 @@ export async function readLocalCurrentInvitationOffer(env,configuredOfferId){
   const {state,offerId,version,...terms}=current;
   const pointer={state:'published',offerId,version};
   const snapshot={contract:'public-invitation-offer/v1',...pointer,...terms};
-  return publicInvitationOfferField(JSON.stringify(snapshot),JSON.stringify(pointer));
+  return {snapshotJSON:JSON.stringify(snapshot),currentPointerJSON:JSON.stringify(pointer)};
  }catch{return unavailable();}
+}
+
+// Preserve the exact independently verified local reader interface.
+export async function readLocalCurrentInvitationOffer(env,configuredOfferId){
+ const pair=await readLocalCurrentInvitationOfferPair(env,configuredOfferId);
+ return publicInvitationOfferField(pair?.snapshotJSON,pair?.currentPointerJSON);
 }
