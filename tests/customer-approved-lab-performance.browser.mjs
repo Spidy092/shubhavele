@@ -185,6 +185,10 @@ test('D23 approved local cold-route engineering roster, five per profile and rou
   const summarize=(field,target=null)=>{const values=runs.map(x=>x[field]).filter(Number.isFinite).sort((a,b)=>a-b);return {n:values.length,median:values.length===5?values[2]:null,worst:values.length?values.at(-1):null,target:profile.name==='mobile-engineering'?target:null,comparison:profile.name==='mobile-engineering'&&target!==null&&values.length===5?(values[2]<=target&&values[4]<=target?'median-and-worst-within':'outside'):'not-complete-or-control'};};
   const summary={profile:profile.name,route,lcp:summarize('lcp',targets.lcp),cls:summarize('cls',targets.cls),eventTimingProxy:summarize('eventLatency',targets.eventLatency),visible:summarize('visibleMs'),clickToVisible:summarize('clickToVisibleMs'),clickProcessing:summarize('clickProcessingMs')};
   t.diagnostic('D23_SUMMARY '+JSON.stringify(summary));
+  if(profile.name==='desktop-unthrottled-control'){
+   const {n,worst}=summary.cls;
+   if(n!==5 || worst>targets.cls)misses.push({profile:profile.name,route,metric:'cls',observations:n,worst,target:targets.cls});
+  }
   if(profile.name==='mobile-engineering'){
    const metrics=route==='private-preview'?['lcp','cls']:['lcp','cls','eventTimingProxy'];
    for(const metric of metrics){
@@ -196,5 +200,5 @@ test('D23 approved local cold-route engineering roster, five per profile and rou
   }
  }
  // Report all routes before failing so a regression cannot look like a pass.
- if(process.env.CUSTOMER_CHECK_LAB_BUDGET==='1')assert.deepEqual(misses,[],'Mobile lab budget exceeded or samples missing');
+ if(process.env.CUSTOMER_CHECK_LAB_BUDGET==='1')assert.deepEqual(misses,[],'Customer lab budget exceeded or samples missing');
 });
