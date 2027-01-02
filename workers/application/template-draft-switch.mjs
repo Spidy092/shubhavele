@@ -37,11 +37,34 @@ function requireScope(env,o){
 async function enforce(env,o){
  if(!(await stmt(env,'SELECT 1 AS ok WHERE '+sessionFence,o.sessionId,o.ownerId).first())?.ok)fail(401,'verified_sign_in_required');
 }
+// Exact reviewed native fixture (tests/fixtures/template-draft-switch.local.sql,
+// blob bfa65c573cc2df67ea7a35a50091ca427827851c). Hash JSON-stringified
+// stored CREATE TRIGGER text, allowing only terminal delimiter/outer whitespace.
+const fixtureTriggerPins=Object.freeze({
+ "local_template_switch_exact_source": "0d145fb2659624fc89aa4ffd384c154fb4dccd478179bf7fdb11fd7a15d5489a",
+ "local_template_switch_no_replace": "283c3c23f7532cef09106720341be9347c15aa20a86f4e0cbd4a47cf5adf84b6",
+ "local_template_switch_apply": "e538e83aed232ea5f17f899d721aeb30bcc6c3f60d65ef333f09db6ad92d3722",
+ "local_template_switch_no_update": "4f2a92094a64561aa96b5bfea3ae5c53d236554098abefee40e3725366d4eea9",
+ "local_template_restore_exact_source": "9dca54e75c030b02c295268bc2c0f4417ce3c67272d500b1631ab0795fa84c13",
+ "local_template_restore_no_replace": "0c6d29df268391adccd90de26219f8cc610107f6decfb4405f1eb8d733e82047",
+ "local_template_restore_apply": "f5e80deffa5ad040f99035d7454872cb3c448dba4a11289b947e8ed8b680c632",
+ "local_template_restore_no_update": "2f766c7231a3b201937066aa860bc34e179a9e7ef32d902c7b7c6fee04a94e7d",
+ "local_template_switch_no_delete": "528b447fc23702da0f8f726f4906a1943625e0e82f0d0b277fe9cf6dcb73c4c5",
+ "local_template_restore_no_delete": "c513a980fb1b65dc677e2b523682b0d2237bda329e8045430891f946cd1337f4"
+});
 async function schemaAvailable(env){
  try{for(const table of ['local_template_switch_receipts','local_template_switch_restores']){
   const r=await stmt(env,'SELECT intent_id FROM '+table+' LIMIT 0').all();
   if(r?.success!==true||!Array.isArray(r.results)||r.results.length!==0)throw Error();
- }}catch{fail(503,'design_switch_history_unavailable');}
+ }
+  const names=Object.keys(fixtureTriggerPins);
+  const triggers=await stmt(env,'SELECT name,sql FROM sqlite_master WHERE type=\'trigger\' AND name IN ('+names.map(()=>'?').join(',')+')',...names).all();
+  if(triggers?.success!==true||!Array.isArray(triggers.results)||triggers.results.length!==names.length)throw Error();
+  for(const trigger of triggers.results){
+   if(!Object.hasOwn(fixtureTriggerPins,trigger.name)||typeof trigger.sql!=='string'||
+      await hash(trigger.sql.trim().replace(/;$/,''))!==fixtureTriggerPins[trigger.name])throw Error();
+  }
+ }catch{fail(503,'design_switch_history_unavailable');}
 }
 async function current(env,o,template){
  const row=await stmt(env,`SELECT i.*,CASE WHEN ${eligible} THEN 1 ELSE 0 END AS switch_eligible
@@ -180,4 +203,19 @@ export async function restoreLocalTemplateDraftSwitch(env,o){
  await enforce(env,o);
  const observed=receiptFor(await historical(env,o,'restore'),o,'restore',!committed);if(observed)return observed;
  fail(409,'design_switch_target_changed');
+}
+
+// Discover only an exact still-restorable current target, not arbitrary history.
+// Raw drafts remain internal; historical receipt never grants access.
+export async function readLocalTemplateDraftRestoreCapability(env,o){
+ requireScope(env,o);await enforce(env,o);await schemaAvailable(env);
+ const row=await current(env,o,TARGET);
+ const parent=await stmt(env,`SELECT h.intent_id FROM local_template_switch_receipts h
+  WHERE h.owner_id=? AND h.invitation_id=? AND h.public_id=?
+    AND h.target_version=? AND h.target_draft=? AND ${sessionFence}
+    AND NOT EXISTS(SELECT 1 FROM local_template_switch_restores r
+      WHERE r.owner_id=h.owner_id AND r.switch_intent_id=h.intent_id)`,
+  o.ownerId,o.invitationId,row.public_id,row.draft_version,row.draft,o.sessionId,o.ownerId).first();
+ if(!parent||!intent(parent.intent_id))fail(409,'design_switch_history_unavailable');
+ return readLocalTemplateDraftRestorePlan(env,{...o,switchIntentId:parent.intent_id});
 }

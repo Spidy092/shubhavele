@@ -13,6 +13,7 @@ import { commitReviewedNaaduFormalRevision } from './formal-invitation-freeze.mj
 import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
 import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft } from './template-draft-copy.mjs';
+import { templateDraftSwitchLocalEnabled, readLocalTemplateDraftSwitchPlan, readLocalTemplateDraftSwitchPreview, applyLocalTemplateDraftSwitch, readLocalTemplateDraftRestoreCapability, readLocalTemplateDraftRestorePlan, restoreLocalTemplateDraftSwitch } from './template-draft-switch.mjs';
 import { CUSTOMER_PLANNING_MODULES, customerPlanningLocalEnabled, readCustomerPlanningCapabilities, readCustomerPlanning, writeCustomerPlanning } from './customer-planning.mjs';
 import { eventRegistrationDraftLocalEnabled, readEventRegistrationDraft, saveEventRegistrationDraft } from './event-registration-drafts.mjs';
 import { readNamedRegistrationCapabilities, listNamedRegistrations, createNamedRegistration, renameNamedRegistration, readNamedRegistrationReceipt } from './event-registration-names.mjs';
@@ -719,6 +720,51 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const receipt=await copyTemplateDraft(env,{...scope,planRef:input.planRef,copyIntentId:input.copyIntentId,reviewed:input.reviewed});
   return asJSON(receipt,receipt.replayed?200:201);
  }
+ // Local-only unpaid same-draft design review, separate from creating a copy.
+ const designSwitchPath=path.match(new RegExp('^/api/invitations/('+ID+')/design-switch(?:/(preview|restore))?$'));
+ if(designSwitchPath){
+  if(!templateDraftSwitchLocalEnabled(env,request)||resolveIdentity!==getIdentity||!['GET','POST'].includes(method))return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site'||
+     (request.headers.has('origin')&&request.headers.get('origin')!==env.APP_ORIGIN))fail(403,'origin_not_allowed');
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  const part=designSwitchPath[2]??'switch',restoring=part==='restore',preview=part==='preview';
+  if(preview&&method!=='GET')return missing();
+  let draftVersion,input;
+  if(method==='GET'){
+   const expected=preview?'draftVersion,planRef,side,targetTemplateId':restoring?'draftVersion,switchIntentId':'draftVersion,targetTemplateId';
+   if([...url.searchParams.keys()].sort().join(',')!==expected)fail(400,'invalid_design_switch_request');
+   const raw=url.searchParams.get('draftVersion');
+   if(!/^[1-9][0-9]{0,15}$/.test(raw??''))fail(400,'invalid_design_switch_request');
+   draftVersion=Number(raw);
+   input=Object.fromEntries(url.searchParams);
+   if(!preview&&request.headers.get('x-invitation-context')!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
+  }else{
+   if(url.search)fail(400,'invalid_design_switch_request');
+   input=await json(request);
+   const expected=restoring?'draftVersion,expectedOwnerId,intentId,planRef,reviewed,switchIntentId':'draftVersion,expectedOwnerId,intentId,planRef,reviewed,targetTemplateId';
+   if(Object.keys(input).sort().join(',')!==expected||typeof input.expectedOwnerId!=='string'||
+      typeof input.intentId!=='string'||!createIntentPattern.test(input.intentId)||
+      typeof input.planRef!=='string'||!(/^[a-f0-9]{64}$/).test(input.planRef)||input.reviewed!==true)fail(400,'invalid_design_switch_request');
+   if(input.expectedOwnerId!==owner)fail(409,'invitation_account_changed');
+   draftVersion=input.draftVersion;
+  }
+  if(!Number.isSafeInteger(draftVersion)||draftVersion<1||draftVersion>=Number.MAX_SAFE_INTEGER||
+     (restoring?(typeof input.switchIntentId!=='string'||!createIntentPattern.test(input.switchIntentId)):input.targetTemplateId!=='classic-ivory'))fail(400,'invalid_design_switch_request');
+  const sessionId=await designCopyVerifiedSession(request,env,owner);
+  const scope={request,ownerId:owner,sessionId,invitationId:designSwitchPath[1],draftVersion};
+  if(preview){
+   const markup=await readLocalTemplateDraftSwitchPreview(env,{...scope,targetTemplateId:input.targetTemplateId,planRef:input.planRef,side:input.side});
+   return new Response(markup,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
+    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox"}});
+  }
+  if(method==='GET')return asJSON(restoring?
+    await readLocalTemplateDraftRestorePlan(env,{...scope,switchIntentId:input.switchIntentId}):
+    await readLocalTemplateDraftSwitchPlan(env,{...scope,targetTemplateId:input.targetTemplateId}));
+  const args={...scope,planRef:input.planRef,intentId:input.intentId,reviewed:input.reviewed};
+  const receipt=restoring?await restoreLocalTemplateDraftSwitch(env,{...args,switchIntentId:input.switchIntentId}):
+    await applyLocalTemplateDraftSwitch(env,{...args,targetTemplateId:input.targetTemplateId});
+  return asJSON(receipt,receipt.replayed?200:201);
+ }
  // Independent optional private manual planning; no browser-supplied
  // policy, guest data, spending, formal release or invitation mutation.
  const planningPath=path.match(new RegExp('^/api/invitations/('+ID+')/planning/(tasks|seating|accommodation|budgets)$'));
@@ -881,6 +927,23 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     if(plan.sourceId===row.id&&plan.sourceVersion===row.draft_version&&plan.targetTemplateId==='classic-ivory')
      dto.designCopy={targetTemplateId:'classic-ivory',sourceVersion:row.draft_version};
    }catch{/* Optional capability is unavailable; ordinary owned detail remains unchanged. */}
+  }
+  // Local-only current same-site switch or untouched-target recovery marker.
+  if(method==='GET'&&resolveIdentity===getIdentity&&identity.emailVerified===true&&
+     request.headers.get('x-invitation-context')===encodeURIComponent(owner)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&
+     (!request.headers.has('origin')||request.headers.get('origin')===env.APP_ORIGIN)&&
+     templateDraftSwitchLocalEnabled(env,request)&&!isFormalV8DraftReference(dto.draft)){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const scope={request,ownerId:owner,sessionId,invitationId:row.id,draftVersion:row.draft_version};
+    const plan=row.template_id==='naadu'?await readLocalTemplateDraftSwitchPlan(env,{...scope,targetTemplateId:'classic-ivory'}):
+      row.template_id==='classic-ivory'?await readLocalTemplateDraftRestoreCapability(env,scope):null;
+    if(plan&&plan.invitationId===row.id&&plan.sourceVersion===row.draft_version&&plan.sourceTemplateId===row.template_id)
+     dto.designSwitch={contract:'local-template-draft-switch/v1',sourceVersion:plan.sourceVersion,
+      sourceTemplateId:plan.sourceTemplateId,targetTemplateId:plan.targetTemplateId,
+      ...(plan.switchIntentId?{switchIntentId:plan.switchIntentId}:{})};
+   }catch{/* no currently confirmed capability; ordinary owned detail unchanged */}
   }
   // Actual configured modules for this verified own invitation only; no
   // items, provider data or implicit opt-in. Old/default-off detail unchanged.
