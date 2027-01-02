@@ -149,3 +149,6 @@ export async function copyTemplateDraft(env,o){
  await currentSource(env,o);
  fail(409,'design_copy_source_changed');
 }
+
+// Reuse the exact existing projection in the isolated unpaid switch fixture.
+export { compile as compileLocalNaaduClassicIvoryProjection };
