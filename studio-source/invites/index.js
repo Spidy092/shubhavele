@@ -37,15 +37,20 @@ export function mountInvites(root,ctx){
  function pushHistory(stack,value){stack.push(value);if(stack.length>HISTORY_LIMIT)stack.shift()}
  function renderHistoryControls(){const h=historyFor(),undo=$('[data-act=undoEdit]'),redo=$('[data-act=redoEdit]');if(undo)undo.disabled=!h.past.length;if(redo)redo.disabled=!h.future.length}
  function rememberEdit(){const h=historyFor();pushHistory(h.past,textSnapshot());h.future.length=0;renderHistoryControls()}
+ function focusAfterHistory(act){
+  const button=$('[data-act='+act+']');if(!button?.disabled)return;
+  const other=$('[data-act='+(act==='undoEdit'?'redoEdit':'undoEdit')+']');if(other&&!other.disabled)other.focus();else $('[data-field="one"]')?.focus();
+ }
  function restoreEdit(act){
   const h=historyFor(),undo=act==='undoEdit',from=undo?h.past:h.future,to=undo?h.future:h.past,current=textSnapshot();
+  if(!from.length)return;
   while(from.length&&JSON.stringify(from.at(-1))===JSON.stringify(current))from.pop();
-  if(!from.length){renderHistoryControls();return}
+  if(!from.length){renderHistoryControls();focusAfterHistory(act);return}
   pushHistory(to,current);const next=from.pop();
   for(const f of TEXT_FIELDS){d[f]=next[f];const field=$('[data-field="'+f+'"]');if(field)field.value=d[f]}
   d.events=next.events.map(e=>({...e}));
   save();rows();preview();renderHistoryControls();
-  const button=$('[data-act='+act+']');if(button?.disabled)$('[data-act='+(undo?'redoEdit':'undoEdit')+']')?.focus();
+  focusAfterHistory(act);
  }
  const fld=(label,f,type,n,placeholder='')=>'<label><span>'+label+'</span><input data-field="'+f+'" type="'+type+'" maxlength="'+n+'" value="'+esc(d[f])+'" placeholder="'+esc(placeholder)+'"></label>';
  function layout(){
@@ -79,7 +84,7 @@ export function mountInvites(root,ctx){
  const act=b.dataset.act,i=Number(b.dataset.i);
  if(act==='undoEdit'||act==='redoEdit'){restoreEdit(act);return}
  if(act==='addEvent'){if(d.events.length>=60){note('This document already has 60 ceremonies.');return}rememberEdit();d.events.push({title:'',when:'',where:''});save();rows();preview();$('.inv-rows fieldset:last-child input').focus();}
- if(act==='up'||act==='down'){const j=i+(act==='up'?-1:1);if(j>=0&&j<d.events.length){rememberEdit();[d.events[i],d.events[j]]=[d.events[j],d.events[i]];save();rows();preview();$('.inv-rows [data-event="'+j+'"]').focus();}}
+ if(act==='up'||act==='down'){const j=i+(act==='up'?-1:1);if(j>=0&&j<d.events.length){if(['title','when','where'].some(k=>d.events[i]?.[k]!==d.events[j]?.[k]))rememberEdit();[d.events[i],d.events[j]]=[d.events[j],d.events[i]];save();rows();preview();$('.inv-rows [data-event="'+j+'"]').focus();}}
  if(act==='removeEvent'&&d.events[i]){rememberEdit();d.events.splice(i,1);save();rows();preview();$('[data-act=addEvent]').focus()}
  if(act==='removePhoto'){portraitIntent();d.photo='';save();preview();note('Portrait removed.')}
  if(act==='replay'){preview(true);if(matchMedia('(prefers-reduced-motion: reduce)').matches)note('Your device requests reduced motion. The final artwork is shown.');}

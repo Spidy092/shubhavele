@@ -108,3 +108,28 @@ test('undo and redo use the existing current-edition save receipt without stale 
   assert.equal(f.documents().length,3);
  },{},()=>new Promise((resolve,reject)=>pending.push({resolve,reject})));
 });
+
+test('reordering two identical programme rows keeps existing redo and adds no text history',async()=>{
+ await withFixture(async f=>{
+  await f.act('addEvent',0);await f.act('addEvent',1);
+  f.field('one','Fictional name');await f.act(undo);assert.deepEqual(state(f),[false,false]);assert.equal(f.last().one,'');
+  const before=f.documents().length;
+  await f.act('down',0);assert.equal(f.documents().length,before+1,'Existing reorder still saves exactly once');
+  assert.deepEqual(f.last().events,[{title:'',when:'',where:''},{title:'',when:'',where:''}]);
+  assert.deepEqual(state(f),[false,false],'No tracked change leaves redo available');
+  await f.act(redo);assert.equal(f.last().one,'Fictional name');
+  await f.act(undo);assert.equal(f.last().one,'');
+  await f.act(undo);assert.equal(f.last().events.length,1,'No duplicate history step was inserted by the identical reorder');
+ });
+});
+
+test('normalized no-op history exhaustion restores focus without saving or focusing a disabled control',async()=>{
+ await withFixture(async f=>{
+  // Synthetic value to exercise existing edition re-entry normalization; not a native date widget claim.
+  f.field('date','not-a-date');
+  await f.mode('date');await f.mode('invitation');assert.equal(f.value('date'),'');assert.deepEqual(state(f),[false,true]);
+  const before=f.documents().length;await f.act(undo);
+  assert.equal(f.documents().length,before);assert.deepEqual(state(f),[true,true]);
+  assert.equal(f.focused(),'[data-field="one"]');
+ });
+});
