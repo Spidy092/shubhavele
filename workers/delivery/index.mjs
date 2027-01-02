@@ -42,6 +42,34 @@ const NOT_FOUND_HTML = `<!doctype html>
 </body>
 </html>`;
 
+// Generic transient recovery copy; no identifier, active retry, link or asset.
+const TEMPORARILY_UNAVAILABLE_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Invitation temporarily unavailable | Shubhavele</title>
+<style>
+  html { background: #f6f2eb; color: #221b19; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { margin: 0; }
+  main { box-sizing: border-box; max-width: 34rem; margin: 0 auto; padding: 3rem 1.25rem; overflow-wrap: break-word; }
+  .brand { color: #772934; font-weight: 600; margin: 0 0 2rem; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; }
+  @media (max-width: 480px) { h1 { font-size: 1.4rem; } }
+  @media (max-width: 360px) { h1 { font-size: 1.2rem; } }
+  p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand">Shubhavele</p>
+  <h1>Invitation temporarily unavailable.</h1>
+  <p>Wait a moment, then reload this page.</p>
+</main>
+</body>
+</html>`;
+
 function acceptsHtml(request) {
   return (request.headers.get('Accept') || '').split(',').some(range => {
     const [mediaType, ...parameters] = range.split(';').map(part => part.trim().toLowerCase());
@@ -58,6 +86,13 @@ function notFound(request) {
   return acceptsHtml(request)
     ? failure(request, 404, NOT_FOUND_HTML, { 'Content-Type': 'text/html; charset=utf-8' })
     : failure(request, 404, 'Invitation not found.');
+}
+
+function temporarilyUnavailable(request) {
+  const extra = { 'Retry-After': '30' };
+  return acceptsHtml(request)
+    ? failure(request, 503, TEMPORARILY_UNAVAILABLE_HTML, { ...extra, 'Content-Type': 'text/html; charset=utf-8' })
+    : failure(request, 503, 'Invitation temporarily unavailable.', extra);
 }
 
 function matchingTag(header, etag) {
@@ -191,7 +226,7 @@ export default {
       object = await env.PUBLISHED_HTML.get(`live/${id}/index.html`);
     } catch {
       // Do not cache a transient storage error or expose internal metadata.
-      return failure(request, 503, 'Invitation temporarily unavailable.', { 'Retry-After': '30' });
+      return temporarilyUnavailable(request);
     }
     const meta = object?.customMetadata;
     const generation = Number(meta?.generation);
