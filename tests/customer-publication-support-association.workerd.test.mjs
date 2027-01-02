@@ -203,7 +203,7 @@ test('explicit fixed local owner support receipt associates only the exact exist
  const hold=deferred(),release=deferred();fence={started:hold,release};
  let pending=associate();
  try{
-  await Promise.race([hold.promise,pending.then(async r=>{throw Error('Association settled before atomic fence: '+r.status+' '+await r.text());})]);
+  await Promise.race([hold.promise,pending.then(r=>{throw Error('Association settled before atomic fence: '+r.status);})]);
   const changed=await db.prepare('UPDATE invitations SET owner_id=? WHERE id=? AND owner_id=?').bind(otherIdentity.id,created.id,identity.id).run();assert.equal(changed.meta.changes,1);
   release.resolve();await deny(pending);assert.deepEqual(await links(),[]);
  }finally{
