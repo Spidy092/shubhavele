@@ -65,7 +65,7 @@ fakeFetch=globalThis.fetch;
 export default {fetch(req,env,ctx){
  const u=new URL(req.url);
  if(u.origin!==env.APP_ORIGIN||!(u.pathname.startsWith('/api/auth/')||
-  u.pathname==='/api/invitations'||/^\\/api\\/invitations\\/[a-f0-9-]+(?:\\/orders)?$/.test(u.pathname)||
+  u.pathname==='/api/templates'||u.pathname==='/api/invitations'||/^\\/api\\/invitations\\/[a-f0-9-]+(?:\\/orders)?$/.test(u.pathname)||
   ['/__fixture/evidence','/__fixture/transport-evidence'].includes(u.pathname)&&req.method==='GET'))return new Response(null,{status:404});
  if(u.pathname==='/__fixture/transport-evidence')return Response.json({transport,lostOnce});
  return env.TEST_FIXTURE_NO_ATOMIC_ADAPTER==='true'?naked.fetch(req,env,ctx):fixture.fetch(req,env,ctx);
@@ -94,6 +94,10 @@ test('ordinary local orders route provisions only the atomic selected offer thro
    r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
   {name:'nakedApp',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
    bindings:{...bindings,TEST_FIXTURE_NO_ATOMIC_ADAPTER:'true'},d1Databases:{DB:'fictional-order-private-app',PUBLIC_OFFER_JOURNAL:'fictional-atomic-public'},
+   r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
+  {name:'legacyCatalogue',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
+   bindings:{...Object.fromEntries(Object.entries(bindings).filter(([k])=>k!=='TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT')),TEST_FIXTURE_NO_ATOMIC_ADAPTER:'true'},
+   d1Databases:{DB:'fictional-order-private-app',PUBLIC_OFFER_JOURNAL:'fictional-atomic-public'},
    r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
   worker('publicOffer','fictional-atomic-public'),
   {name:'deny',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(r,e){return e.RECORD.fetch(r)}}',
@@ -145,7 +149,22 @@ test('ordinary local orders route provisions only the atomic selected offer thro
  assert.equal(mail.email,email);const verify=await app.fetch(mail.url,{redirect:'manual'});assert.ok([302,303].includes(verify.status));await verify.body?.cancel();
  const signed=await post('/api/auth/sign-in/email',{email,password});const cookie=signed.headers.getSetCookie().find(x=>/^(?:__Secure-)?better-auth.session_token=/.test(x)).split(';')[0];await json(signed,200);
  const identity=(await json(await app.fetch(origin+'/api/auth/get-session',{headers:{cookie}}),200)).user;assert.equal(identity.emailVerified,true);
- const nakedApp=await runtime.getWorker('nakedApp');
+ const nakedApp=await runtime.getWorker('nakedApp'),legacyCatalogue=await runtime.getWorker('legacyCatalogue');
+ const catalogue=worker=>worker.fetch(origin+'/api/templates').then(r=>json(r,200));
+ const assertAtomicCatalogue=async()=>{
+  for(const worker of [app,nakedApp]){
+   const data=await catalogue(worker);
+   assert.ok(data.templates.some(x=>x.id==='naadu'));
+   assert.equal(data.checkoutEnabled,false);assert.equal(data.sandboxPrice,null);assert.equal(data.paymentCheckEnabled,false);
+   for(const key of ['resumeOnly','hostingOffer','saleEndsAt','testSubscriptionsEnabled','teamTestCheckoutOnly'])assert.equal(Object.hasOwn(data,key),false,key);
+  }
+ };
+ await assertAtomicCatalogue();
+ // Mode absent: ordinary configured sandbox catalogue remains unchanged, read
+ // only, with no order or provider invocation in this test worker.
+ const legacy=await catalogue(legacyCatalogue);
+ assert.equal(legacy.checkoutEnabled,true);assert.deepEqual(legacy.sandboxPrice,{amountPaisa:12345,currency:'INR'});
+ assert.equal(legacy.paymentCheckEnabled,true);assert.equal(Object.hasOwn(legacy,'resumeOnly'),false);
  const makeDraft=async(title)=>{
   const created=await json(await post('/api/invitations',{templateId:'naadu'},cookie),201),api='/api/invitations/'+created.id;
   const saved=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
@@ -195,6 +214,7 @@ test('ordinary local orders route provisions only the atomic selected offer thro
  assert.deepEqual(await commit(env,proof,first),recorded(1,'publish'));
  await rejected(a,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'); // no corresponding public materialization
  assert.deepEqual(await rel.materialize(1),materialized(1,'publish'));
+ await assertAtomicCatalogue(); // available fictional authority still does not advertise browser checkout
  const firstResult=await json(await create(a),200),A=await verifyOrder(a,firstResult);
  const one=await rows();assert.deepEqual(one.map(x=>x.length),[1,1,1]);
  const firstTransport=(await transportEvidence()).transport;
@@ -229,6 +249,7 @@ test('ordinary local orders route provisions only the atomic selected offer thro
  assert.deepEqual(await commit(env,proof,remove),recorded(3,'withdraw'));
  await rejected(c,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
  assert.deepEqual(await rel.materialize(3),materialized(3,'withdraw'));
+ await assertAtomicCatalogue(); // withdrawal cannot fall back to legacy quote
  await rejected(c,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
  const final=await rows();assert.deepEqual(final.map(x=>x.length),[2,2,2]);
  assert.deepEqual(final[0].find(x=>x.order_id===A.order.id),A.intent);assert.deepEqual(final[1].find(x=>x.id===A.order.id),A.order);assert.deepEqual(final[2].find(x=>x.order_id===A.order.id),A.pin);
