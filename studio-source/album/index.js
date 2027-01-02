@@ -367,7 +367,12 @@ export function mountAlbum(root,ctx={}) {
   }
   ri=next;draw();host.querySelector('[data-input="reviewspread"]')?.focus({preventScroll:true});return;
  }
- if(name==='side'){side=v;which=0;draw();return;}if(name==='frame'){which=Number(v);draw();return;}
+ if(name==='side'||name==='frame'){
+  const focused=document.activeElement===el;
+  if(name==='side'){side=v;which=0;}else which=Number(v);
+  draw();if(focused)host.querySelector('[data-input="'+name+'"]')?.focus({preventScroll:true});return;
+ }
+ const focusedInspector=['format','mode','layout'].includes(name)&&document.activeElement===el;
  if(name==='title'){state.title=v.trim()||'Wedding album';}else if(name==='spreadtitle'){s.title=v.trim();}else if(name==='format'){state.format=v;}else if(name==='mode'){s.mode=v;side=activePages(s)[0];which=0;}else if(name==='layout'){setLayout(s,side,v);which=0;}else if(name==='photo'){if(v&&ctx.getAlbumSource){void placeFromPicker(el,v,s,side,which);return;}setFrame(p,which,v);}else if(name==='rotation'||name==='zoom'){
    adjustFrame(p.boxes[which],name,Number(v));changed();
    host.querySelector('[data-input="'+name+'"]')?.focus({preventScroll:true});return;
@@ -380,7 +385,7 @@ export function mountAlbum(root,ctx={}) {
   const thumbnail=leaf?.querySelectorAll('.al-frame')[which]?.querySelector('img');
   if(thumbnail)thumbnail.style.objectPosition=box.x+'% '+box.y+'%';
   persist();return;
- }else return;changed();}
+ }else return;changed();if(focusedInspector)host.querySelector('[data-input="'+name+'"]')?.focus({preventScroll:true});}
  function paintCrop(input){
   const name=input.dataset.input;if(name!=='x'&&name!=='y')return;
   const image=host.querySelector('.al-stage .al-frame[data-selected="yes"] img'),b=state.spreads[cur][side].boxes[which];
