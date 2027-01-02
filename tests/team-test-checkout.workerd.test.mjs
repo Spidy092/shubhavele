@@ -121,7 +121,7 @@ test('actual isolated hosted team TEST application binds both identities and cap
  const order=await json(req(path+'/orders',{customerPhone:'9999999999',hostingOfferKey:offer}));assert.equal(order.amountPaisa,price);assert.equal(order.checkout.providerOrderId,'order_FictionalTeam1');
  const verify='/api/orders/'+order.orderId+'/verify-razorpay',proof={razorpay_order_id:'order_FictionalTeam1',razorpay_payment_id:'pay_FictionalTeam1'};
  const before=await calls();assert.equal((await req(verify,proof)).status,400);
- assert.equal((await req(verify,{...proof,razorpay_signature:'0'.repeat(64)})).status,401);assert.deepEqual(await calls(),before);
+ assert.equal((await req(verify,{...proof,razorpay_signature:'0'.repeat(64)})).status,400);assert.deepEqual(await calls(),before);
  assert.equal(await counts('payment_captures'),0);assert.equal(await counts('entitlements'),0);
  await config({capture:true});const signed={...proof,razorpay_signature:createHmac('sha256',secret).update(proof.razorpay_order_id+'|'+proof.razorpay_payment_id).digest('hex')};
  const paid=await json(req(verify,signed));assert.equal(paid.status,'paid');assert.equal(paid.paymentMode,'test');assert.equal(paid.entitled,false);assert.equal(paid.entitlementOrderId,null);

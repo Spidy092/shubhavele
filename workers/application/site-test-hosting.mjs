@@ -1,0 +1,77 @@
+// Public Test links resolve only verified captures, never a mutable draft.
+import {annualTest} from './annual-razorpay-test.mjs';
+import {checkedRevisionDraft} from './pinned-revision.mjs';
+import {renderInvitationHtml} from '../shared/invitations.mjs';
+import {addHostingCalendarMonthsIst} from './hosting-calendar-term.mjs';
+
+export function siteAnnual(env){
+ return env.APP_ENV==='site-test'&&env.RAZORPAY_TEST_OFFER_KEY===annualTest.key;
+}
+const unavailable=()=>{throw Object.assign(Error('Site Test publication unavailable'),{status:409,code:'site_test_publication_unavailable'})};
+const key=id=>'site-test/annual/'+id+'.html';
+async function purchases(env,publicId){
+ if(!siteAnnual(env))unavailable();
+ const {results}=await env.DB.prepare(`SELECT o.id,o.invitation_id,o.revision_id,o.idempotency_key,o.paid_at,
+   i.owner_id,i.template_id FROM invitations i JOIN payment_orders o ON o.invitation_id=i.id
+   WHERE i.public_id=? AND o.state='paid' AND o.payer_subject=i.owner_id
+   AND o.provider='razorpay' AND o.provider_mode='test' AND o.merchant_ref=?
+   AND o.amount_paisa=? AND o.currency='INR' AND o.hosting_offer=? AND o.hosting_days IS NULL
+   AND o.paid_at>=o.created_at AND EXISTS(SELECT 1 FROM payment_captures c WHERE c.order_id=o.id
+     AND c.provider=o.provider AND c.provider_mode=o.provider_mode AND c.merchant_ref=o.merchant_ref
+     AND c.amount_paisa=o.amount_paisa AND c.currency=o.currency)
+   ORDER BY o.paid_at,o.created_at,o.id`).bind(publicId,env.RAZORPAY_TEST_MERCHANT_REF,annualTest.amountPaisa,annualTest.key).all();
+ return results;
+}
+async function readTerm(env,publicId,body=false){
+ const orders=await purchases(env,publicId);
+ if(!orders.length)return null;
+ const first=orders[0],object=await env.PUBLISHED_HTML[body?'get':'head'](key(publicId));
+ if(!object)return null;
+ if(object.customMetadata?.purchase!==first.id||object.customMetadata.revision!==first.revision_id||
+    first.idempotency_key.startsWith('renew:'))unavailable();
+ let expiry=addHostingCalendarMonthsIst(object.uploaded.getTime(),annualTest.months);
+ for(let i=1;i<orders.length;i++){
+  const order=orders[i];
+  if(order.idempotency_key!=='renew:'+orders[i-1].id||order.revision_id!==first.revision_id)unavailable();
+  expiry=addHostingCalendarMonthsIst(Math.max(expiry,order.paid_at),annualTest.months);
+ }
+ return {object,expiry,first,last:orders.at(-1),generation:orders.length};
+}
+export async function publishSiteTest(env,order){
+ if(!siteAnnual(env)||order?.status!=='paid')return;
+ const row=await env.DB.prepare('SELECT public_id FROM invitations WHERE id=?').bind(order.invitationId).first();
+ if(!row)unavailable();
+ const orders=await purchases(env,row.public_id),first=orders[0];
+ if(!first||!orders.some(o=>o.id===order.orderId))unavailable();
+ if(orders.length===1&&!await env.PUBLISHED_HTML.head(key(row.public_id))){
+  const revision=await env.DB.prepare('SELECT snapshot FROM revisions WHERE id=? AND invitation_id=?')
+   .bind(first.revision_id,first.invitation_id).first();
+  const html=renderInvitationHtml(checkedRevisionDraft(revision.snapshot,first.template_id),{
+   mediaUrl:id=>'/i/test/'+row.public_id+'/media/'+id});
+  await env.PUBLISHED_HTML.put(key(row.public_id),html,{onlyIf:{etagDoesNotMatch:'*'},
+   customMetadata:{purchase:first.id,revision:first.revision_id}});
+ }
+ if(!await readTerm(env,row.public_id))unavailable();
+}
+export async function siteStatus(env,row,owner){
+ const term=await readTerm(env,row.public_id);
+ if(!term)return null;
+ if(term.first.owner_id!==owner||term.first.invitation_id!==row.id)unavailable();
+ const active=Date.now()<term.expiry;
+ return {state:active?'live':'expired',entitled:false,url:null,publicPath:null,pending:null,
+  hostingExpiresAt:term.expiry,liveGeneration:term.generation,siteTestPath:active?'/i/test/'+row.public_id+'/':null,
+  renewableOrderId:active?term.last.id:null,revisionId:term.first.revision_id};
+}
+export async function siteGuest(env,publicId,method,asset){
+ const term=await readTerm(env,publicId,!asset);
+ if(!term||Date.now()>=term.expiry)return new Response(null,{status:404});
+ if(asset){
+  const image=await env.TEST_MEDIA.get(term.first.revision_id+'/'+asset);
+  if(!image)return new Response(null,{status:404});
+  return new Response(method==='HEAD'?null:image.body,{headers:{'Content-Type':image.httpMetadata.contentType}});
+ }
+ return new Response(method==='HEAD'?null:term.object.body,{headers:{
+  'Content-Type':'text/html; charset=utf-8',
+  'Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+ }});
+}

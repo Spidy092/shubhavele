@@ -129,6 +129,9 @@ async function api(path, { method = 'GET', json, body, headers = {}, designSwitc
   } else if (body !== undefined) {
     options.body = body;
   }
+  if(state.features.siteTest&&/^\/api\/(?:orders\/|invitations\/[^/]+\/(?:orders|publication)$)/.test(path)){
+    path='/api/site-test/'+path.slice(5);
+  }
   const res = await fetch(path, options);
   return await readApiResponse(path, res);
   }finally{if(mutation)customerMutationRequests--;}
@@ -1198,6 +1201,7 @@ async function checkCurrentLocalOffer(){
 }
 function renderPublicOffer(){renderLocalPublicOffer();renderOrdinaryPublicOffer();renderLocalOfferReview();}
 function updateCheckoutTerms(data) {
+    state.features.siteTest = data?.siteTest===true && location.origin==='https://shubhavele.life';
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.resumeOnly = data?.resumeOnly === true;
     state.features.testSubscriptionsEnabled = data?.testSubscriptionsEnabled === true;
@@ -1237,6 +1241,9 @@ async function loadCatalogue({boot = false, reads = null} = {}) {
   let timedOut=false;
   const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
   try {
+    const siteOffer=location.origin==='https://shubhavele.life'
+      ? fetch('/api/site-test/offer',{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal})
+        .then(r=>r.ok?r.json():null).catch(()=>null) : null;
     const res=reads ? await reads.catalogue : await fetch('/api/templates',{
       method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{Accept:'application/json'},signal:controller.signal
@@ -1250,6 +1257,13 @@ async function loadCatalogue({boot = false, reads = null} = {}) {
     if (!current()) return false;
     if(timedOut || !data || typeof data !== 'object' || Array.isArray(data) ||
         !data.templates || typeof data.templates !== 'object') throw new ApiError(timedOut?0:502,{});
+    if(siteOffer&&!data.checkoutEnabled&&!data.teamTestCheckoutOnly){
+      const offer=(await siteOffer)?.hostingOffer;
+      if(!current())return false;
+      if(offer?.amountPaisa===199900&&offer.currency==='INR'&&offer.months===12&&offer.calendar==='Asia/Kolkata'&&offer.starts==='first-publication'){
+        Object.assign(data,{siteTest:true,hostingOffer:offer,checkoutEnabled:true,paymentCheckEnabled:true,sandboxPrice:offer});
+      }
+    }
     // A previously established team context must not reinterpret an ordinary or malformed response as public authority for the same account.
     if (knownTeamContext && data.teamTestCheckoutOnly !== true) throw new ApiError(502, {});
     const all = data.templates;
@@ -1871,10 +1885,11 @@ function renderCheckoutPrice(inv, resume, selectPlan) {
       term.amountPaisa===price.amountPaisa && term.currency===price.currency){
     $('sandbox-price').textContent += ' Hosting begins on first successful publication and lasts 12 calendar months (India time).';
   }
-  if (selectPlan && price && inv && Number.isSafeInteger(inv.version)) {
+  if (selectPlan && !state.features.siteTest && price && inv && Number.isSafeInteger(inv.version)) {
     $('sandbox-price').textContent += ' This order covers one invitation, saved version ' + inv.version +
       '. Payment confirmation queues that version for publication. Later edits stay private until you republish.';
   }
+  if(state.features.siteTest&&selectPlan)$('sandbox-price').textContent+=' Only the checkout version will be public.';
   if (selectPlan && state.features.saleEndsAt) {
     $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
   }
@@ -3463,6 +3478,12 @@ function permanentPublicationControlAvailable(control) {
   tell('status','The current guest link is not confirmed. Check publishing status before sharing.');
   return false;
 }
+function siteRenewal(order){
+ const p=state.publication;
+ return state.features.siteTest&&state.features.catalogueConfirmed&&
+  !state.publicationUncertain&&order?.status==='paid'&&order.paymentMode==='test'&&order.paymentProvider==='razorpay'&&p?.state==='live'&&
+  p.renewableOrderId===orderId(order)&&p.revisionId===order.revisionId&&p.hostingExpiresAt>Date.now();
+}
 function renderPublication() {
   aliasReadbackUI?.render();
   const inv = state.inv;
@@ -3480,7 +3501,8 @@ function renderPublication() {
     : 'Payment must be confirmed before a permanent invitation link is available. Saving later edits does not update that link until you republish.';
   const teamTestOnly = state.features.teamTestCheckoutOnly;
   const confirmed = state.features.catalogueConfirmed;
-  const publicActionsAllowed = confirmed && !teamTestOnly;
+  const publicActionsAllowed = confirmed && !teamTestOnly && !state.features.siteTest;
+  if(state.features.siteTest&&description?.tagName==='P')description.textContent='Razorpay Test Mode · No real charge. Successful checkout publishes the saved invitation and visible photos. Anyone with the link can view them. Use sample details.';
   const publishedURL = !publicActionsAllowed ? null : safeLocalUrl(p?.url);
   const live = Boolean(publishedURL);
   // Descriptive only: preserve existing payment, entitlement and publishing decisions.
@@ -3504,11 +3526,12 @@ function renderPublication() {
   const resume = matches && resumableCheckout(state.order);
   const available = confirmed && (state.features.checkoutEnabled || (resume && state.features.resumeOnly));
   show($('checkout-disabled'), Boolean(inv) && !available && !paid);
-  const canStart = !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
+  const renew=matches&&siteRenewal(state.order);
+  const canStart = renew || !matches || ['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(state.order));
   const checkoutForm = $('checkout');
   show(checkoutForm, Boolean(inv && state.orderChecked && (resume || (p && canStart))) && available && !state.returnedPaymentPhase
-    && !paid && !state.paymentCheckNeedsRetry);
-  checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : 'Continue to checkout';
+    && (!paid||renew) && !state.paymentCheckNeedsRetry);
+  checkoutForm.querySelector('button').textContent = resume ? 'Resume existing checkout' : renew ? 'Renew with Razorpay Test' : 'Continue to checkout';
   const selectPlan = Boolean(!resume && state.features.hostingOffer);
   show($('hosting-choice'), selectPlan);
   $('hosting-plan').disabled = !selectPlan;
@@ -3519,7 +3542,13 @@ function renderPublication() {
   phone.required = askPhone;
   phone.disabled = !askPhone;
   renderCheckoutPrice(inv, resume, selectPlan);
-  show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
+  if(renew){
+    $('hosting-plan').options[1].textContent='12 more calendar months from current expiry';
+    $('sandbox-price').textContent='Renew the published version for ₹1,999 including applicable tax. Test only. No real charge. Your link stays the same.';
+  }else if(state.features.hostingOffer?.months===12&&$('hosting-plan').options[1]){
+    $('hosting-plan').options[1].textContent='12 calendar months from first successful publication (India time)';
+  }
+  show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (state.features.siteTest&&!p?.siteTestPath) || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
   // A continued guest link is not an extension of the paid republish right.
@@ -3570,6 +3599,13 @@ function renderPublication() {
   } else if (hostingView.link && hostingView.hostingExpiresAt !== null) {
     status.textContent += ' Hosting ends ' + formatTime(hostingView.hostingExpiresAt) + '.';
   }
+  if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&
+      p?.state==='live'&&p.hostingExpiresAt>Date.now()&&/^\/i\/test\/[a-f0-9-]{36}\/$/.test(p.siteTestPath)){
+    status.textContent='Test invitation published until '+formatTime(p.hostingExpiresAt)+'. Anyone with this link can open it.';
+    const link=element('a','Open guest invitation');
+    link.href=p.siteTestPath;link.target='_blank';link.rel='noopener noreferrer';
+    const item=element('li');item.append(link);list.append(item);
+  }
   show(status, Boolean(status.textContent));
   // Existing support pilot only; no case is filed or resource disclosed here.
   const support = $('publication-support');
@@ -3592,7 +3628,8 @@ function renderPublication() {
   }
   const checkoutOrder = matches ? orderId(state.order) : '';
   if (/^shv_[a-f0-9]{32}$/.test(checkoutOrder)) {
-    const path = '/preview/' + encodeURIComponent(inv.id) + '/checkout/' + checkoutOrder + '/';
+    const path = state.features.siteTest ? '/api/site-test/orders/'+checkoutOrder+'/preview'
+      : '/preview/' + encodeURIComponent(inv.id) + '/checkout/' + checkoutOrder + '/';
     const item = element('li'), link = element('a', 'Preview checkout version (private)');
     link.href = path; link.target = '_blank'; link.rel = 'noopener noreferrer';
     item.append(link, element('span', 'The version saved for this checkout, not your latest draft.', 'studio-small'));
@@ -3718,11 +3755,12 @@ async function checkout(event) {
     const currentScope = () => Boolean(state.features.catalogueConfirmed && owner && verifiedOwner() === owner && scopeEpoch === epoch
       && state.choosing === selection && !scopeMask && state.inv === inv && !document.hidden);
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
+    const renew=Boolean(prior&&siteRenewal(prior));
     if (!inv || !state.orderChecked || state.returnedPaymentPhase || state.paymentCheckNeedsRetry || state.publication?.entitled
-        || safeLocalUrl(state.publication?.url) || serverPaid(prior)) return;
+        || safeLocalUrl(state.publication?.url) || (serverPaid(prior)&&!renew)) return;
     const resume = resumableCheckout(prior);
     if (!state.features.catalogueConfirmed || (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly))) return;
-    if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
+    if (!resume && !renew && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
     if (!currentScope() || (!resume && (state.dirty || state.flight || state.uploading))) return;
     const displayedQuote = resume ? sandboxQuote(prior) : state.features.sandboxPrice;
@@ -3737,6 +3775,7 @@ async function checkout(event) {
       data = await api(invitePath(inv.id) + '/orders', { method: 'POST',
         headers: resume ? {} : { 'X-Reviewed-Draft-Version': String(inv.version) }, json: {
         customerPhone, ...(!resume && state.features.hostingOffer ? {hostingOfferKey:$('hosting-plan').value} : {}),
+        ...(renew ? {renewalOf:orderId(prior)} : {}),
         ...(resume ? { resumeOrderId: orderId(prior) } : {}),
       } });
     } catch (error) {
@@ -3979,7 +4018,7 @@ async function refreshOrder(reconcile = false) {
     return result;
   };
   const stillSelected = () => state.inv === inv && state.order === before;
-  const shouldReconcile = reconcile && state.features.catalogueConfirmed && state.features.paymentCheckEnabled && !serverPaid(before);
+  const shouldReconcile = reconcile && state.features.catalogueConfirmed && state.features.paymentCheckEnabled && (!serverPaid(before)||state.features.siteTest);
   let order, verificationIssue;
   try {
     order = await read(shouldReconcile ? { method: 'POST', json: {} } : undefined);
