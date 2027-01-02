@@ -70,7 +70,7 @@ for(const width of [320,1440])test('native Studio client edit conflict, deleted-
    await nameField(page).fill('Typed fictional rename');
    await page.evaluate(()=>window.fixture.changeNote('fictional-a','Newer fictional note'));
    await submit(page);
-   await error(page).getByText(/changed in another tab.*not saved.*reopen Edit client/).waitFor();
+   await error(page).filter({hasText:/changed in another tab.*not saved.*reopen Edit client/}).waitFor();
    assert.equal(await nameField(page).inputValue(),'Typed fictional rename');
    assert.equal(await noteField(page).inputValue(),'Original fictional note');
    assert.equal(await modal(page).getByRole('button',{name:'Save client'}).isEnabled(),true);
@@ -89,7 +89,7 @@ for(const width of [320,1440])test('native Studio client edit conflict, deleted-
    assert.equal(observed.rows[0].id,'fictional-a');assert.equal(observed.rows[0].note,'Newer fictional note');
    await openEdit(page,'Fictional client B');await nameField(page).fill('Unsaved fictional B');await noteField(page).fill('Unsaved fictional note');
    await page.evaluate(()=>window.fixture.remove('fictional-b'));await submit(page);
-   await error(page).getByText(/no longer available.*not saved/).waitFor();
+   await error(page).filter({hasText:/no longer available.*not saved/}).waitFor();
    assert.equal(await nameField(page).inputValue(),'Unsaved fictional B');assert.equal(await noteField(page).inputValue(),'Unsaved fictional note');
    assert.equal(await modal(page).getByRole('button',{name:'Save client'}).isEnabled(),true);
    observed=await evidence(page);assert.equal(observed.attempts,3);assert.equal(observed.writes.length,1);assert.deepEqual(observed.rows.map(x=>x.id),['fictional-a']);
