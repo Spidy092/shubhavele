@@ -1,0 +1,72 @@
+name: Verify paid publication support recovery only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-paid-publication-support-corrected-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '621b2b4f6e0f9b6811927f639ff8f2b4a6495f6f'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-paid-publication-support-corrected.yml'
+          test "$(git hash-object 'public/app/studio.js')" = '0b0d3c9a4da352282393d3eed2d6fcbe8df64386'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '7755c16e866921d371d49d7cc55bf56293d485aa'
+          test "$(git hash-object 'workers/application/publication.mjs')" = '2fc06055d7c496ebc098605f695d5779b6f5d06a'
+          test "$(git hash-object 'tools/rehearsal/migrations/publication-failure-receipts.local.sql')" = 'c9c2c6d3120151dc03a7c6f8293d1091afdf7166'
+          test "$(git hash-object 'tests/customer-paid-publication-support-receipts.browser.mjs')" = 'b93545e4b3d88b644efc7fc487dd27ae5693fd4d'
+          test "$(git hash-object 'tests/at-c05-owner-first-publish-retry.browser.mjs')" = '8bb1d2a97fd42d7109111fabfc061bf41e3cd32f'
+          test "$(git hash-object 'tests/fixtures/checkout-provider.workerd.mjs')" = '7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/delivery/index.mjs')" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/optional-migrations/support-intake/0001.sql')" = 'dd4caf779f978fff307a6849ffb3bddf11e703b9'
+          test "$(git hash-object 'workers/application/customer-support-entry.mjs')" = '828336d9e6a8affd7b7b3bb98fc4a17e8125d5ba'
+          test "$(git hash-object 'workers/application/support-intake.mjs')" = '90a1fdba126b476623fc39d1b7c640025b1cb0fd'
+          test "$(git hash-object 'src/pages/app/[supportRoute].astro')" = 'f07d538317386f8c5792393ae1e89292b69f030c'
+          test "$(git hash-object 'src/lib/customer-support-client.ts')" = '99cc149e5297009d3780ebb51603323696b04fe3'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+      - name: Install locked dependencies and native Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Normal build without local support
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run build
+          test ! -f dist/app/support/index.html
+          ! grep -q 'id="publication-support"' dist/app/index.html
+      - name: Unchanged default-off paid publication native regression
+        run: node --test --test-concurrency=1 tests/at-c05-owner-first-publish-retry.browser.mjs
+      - name: Build explicitly gated local support fixture
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          SHUBHAVELE_LOCAL_SUPPORT_INTAKE: '1'
+        run: |
+          npm run check
+          npm run build
+          test -f dist/app/support/index.html
+          grep -q 'id="publication-support"' dist/app/index.html
+      - name: Actual local paid publication failure support recovery
+        run: node --test --test-concurrency=1 tests/customer-paid-publication-support-receipts.browser.mjs
