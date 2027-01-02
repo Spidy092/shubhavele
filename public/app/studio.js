@@ -3111,8 +3111,9 @@ async function refreshPublication(reportError = true) {
   } catch (error) {
     if (!current()) return obsoletePublicationRead;
     if (!reportError || state.publication !== before) return;
-    // A failed read cannot certify a previously confirmed guest link as current.
-    if (safeLocalUrl(before?.url) && ![401, 403, 404].includes(error?.status)) {
+    // A failed read cannot certify a previously confirmed guest link or paid
+    // retryable failure as current. Recheck status before another action.
+    if ((safeLocalUrl(before?.url) || (before?.entitled === true && retryablePublication(before))) && ![401, 403, 404].includes(error?.status)) {
       state.publicationUncertain = true;
       renderPublication();
     }
