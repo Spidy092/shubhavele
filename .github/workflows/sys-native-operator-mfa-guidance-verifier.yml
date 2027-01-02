@@ -1,0 +1,31 @@
+name: SYS ordinary operator MFA guidance native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-operator-mfa-guidance-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-operator-mfa-guidance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object src/pages/app/operator-mfa/index.astro)" = "128951c46745cdc2d9a8f2ed72ae054b2c19bb46"
+          test "$(git hash-object public/app/operator-mfa.css)" = "89c71afa8fd890337397a97350122910772964dd"
+          test "$(git hash-object tests/operator-mfa-compatible-authenticator-guidance.test.mjs)" = "a16c04a0ec28e988e027cd1c4df7bdb24a68d049"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/sys-native-operator-mfa-guidance.browser.mjs)" = "11f6779b6e0751daa3b18b156735388f0c30ea6e"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify one ordinary inert guidance file (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-operator-mfa-guidance.browser.mjs
