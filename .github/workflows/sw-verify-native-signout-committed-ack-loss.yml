@@ -20,7 +20,7 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'd30b72ca5bb7b90601c97086edec62af3959f412'
+          test "$(git rev-parse HEAD^)" = 'ba96f1960efab14b31e0f00ec7cdbfd177329605'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-native-signout-committed-ack-loss.yml'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
           test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
@@ -34,7 +34,7 @@ jobs:
           test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
           test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
           test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
-          test "$(git hash-object 'tests/customer-native-signout-committed-ack-loss.browser.mjs')" = 'b43a5d5ebdc91516b0c888a9af4cf875d46041f3'
+          test "$(git hash-object 'tests/customer-native-signout-committed-ack-loss.browser.mjs')" = 'cfb1a6ebe135a5c47cd83ddef28c0f608cbe592f'
           test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
           test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
           test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
