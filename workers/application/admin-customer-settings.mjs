@@ -117,16 +117,21 @@ export async function customerSettingsPage(request,env,identity,assurance){
    if(!forms.some(group=>group.available))return deny();
    return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
    <title>Customer settings</title><style>body{font:1rem/1.5 system-ui;margin:2rem auto;padding:0 1rem;max-width:48rem;color:#402132;background:#fffaf4}
-   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form,#invitation-access-reference,main>section[aria-label]{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}#invitation-access-reference h2,main>section[aria-label] h2{font-size:1.3rem;margin:0 0 .5rem}#invitation-access-reference dt{font-weight:bold}#invitation-access-reference dd{margin:0 0 .7rem}
+   main{overflow-wrap:anywhere}legend,button{box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere}form,#invitation-access-reference,.settings-group>section[aria-label]{padding:1rem;margin:1rem 0;background:white;border:1px solid #decfc4;border-radius:1rem}#invitation-access-reference h2,.settings-group>section[aria-label] h2{font-size:1.3rem;margin:0 0 .5rem}#invitation-access-reference dt{font-weight:bold}#invitation-access-reference dd{margin:0 0 .7rem}
    fieldset{border:0;min-width:0;padding:0}legend{font-size:1.3rem;font-weight:bold}
    label{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));align-items:center;gap:.4rem;margin:.7rem 0}
    [data-policy="registrationDraft"] legend{word-break:${heading.style.wordBreak};overflow-wrap:${heading.style.overflowWrap};hyphens:${heading.style.hyphens}}
    small{display:block;font-size:.86em;color:#594252} [aria-invalid="true"]{outline:2px solid #96253f}
-   @media(max-width:600px){body{padding:0 12px}form,#invitation-access-reference,main>section[aria-label]{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
+   @media(max-width:600px){body{padding:0 12px}form,#invitation-access-reference,.settings-group>section[aria-label]{padding:12px} [data-policy="registrationDraft"] legend{font-size:1.05rem}}
    label:first-letter{text-transform:uppercase}input,select,button{font:inherit;padding:.65rem;border:1px solid #877;border-radius:.4rem;min-width:0}
-   button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}</style>
+   button{background:#78243b;color:white;margin:.6rem 0}button:disabled{opacity:.55}
+   .settings-nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:1rem 0}
+   .settings-nav a{display:inline-flex;align-items:center;min-height:44px;max-width:100%;color:#78243b;font-weight:650}
+   .settings-nav a:focus-visible,.settings-group:focus-visible{outline:3px solid #78243b;outline-offset:3px}
+   .settings-group{min-width:0;scroll-margin-block-start:1rem}</style>
    <main><a href="/admin/">Back to dashboard</a><h1>Customer settings</h1>
    <p>Save each group separately. Blank planning limits are unset. Registration drafts do not enable ticket sales. Enter amounts in minor units and durations in milliseconds.</p>
+   <nav class="settings-nav" aria-label="Jump to a settings group"><a href="#settings-planning">Planning modules</a><a href="#settings-suggestions">Optional AI suggestions</a><a href="#settings-registrationDraft">Registration drafts</a></nav>
    <section id="invitation-access-reference" aria-labelledby="invitation-access-heading">
      <h2 id="invitation-access-heading">Invitation preview and publishing rules</h2>
      <p><strong>Read-only policy reference, not current feature availability.</strong></p>
@@ -138,6 +143,6 @@ export async function customerSettingsPage(request,env,identity,assurance){
      <p>Saving the settings below does not enable sharing, checkout or public publication.</p>
    </section>
    <noscript><p>Saving is unavailable without JavaScript. You can review these values, but changes cannot be saved here until JavaScript is enabled.</p></noscript>
-   ${forms.map(group=>group.html).join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
+   ${forms.map((group,index)=>'<div class="settings-group" id="settings-'+groups[index][0]+'"'+(group.available?' role="region" aria-label="'+esc(groups[index][1])+'"':'')+' tabindex="-1">'+group.html+'</div>').join('')}</main><script type="module" src="/admin-policy-save.mjs"></script></html>`,{headers});
  }catch{return deny();}
 }
