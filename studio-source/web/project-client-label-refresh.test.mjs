@@ -36,7 +36,7 @@ function fixture({initialQuery='old fictional',initialRoute='projects',empty=fal
  const searchText=x=>String(x??'').normalize('NFC').toLocaleLowerCase(),stageOf=p=>p.stage||'Planning';
  const window={addEventListener(name,fn){assert.equal(name,'storage');handler=fn;}};
  const run=new Function('projects','clients','query','stage','count','projectFilters','searchText','stageOf','render','draw','grid','dialog','document','window','PROJECTS_STORAGE_KEY','CLIENTS_STORAGE_KEY','initialRoute',`
- let route=initialRoute,tabProject='fictional-project',projectQueuePending=false,refreshProjectQueue=null;
+ let route=initialRoute,tabProject='fictional-project',projectQueuePending=false,refreshProjectQueue=null,clientQueuePending=false;
  ${filters}${refresh}${storage}${close}
  return {applyFilters,pending:()=>projectQueuePending,routeTo:r=>route=r};
  `);
