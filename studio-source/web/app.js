@@ -72,7 +72,12 @@ async function projectForm(p){
   if(currentView()){choose(u.id);announce(p?'Project updated.':'Project created in this browser.')}
   else if(route==='projects'){if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();}
  });if(p)form.dataset.projectEdit=p.id}
-function clientForm(c){const v=c||{},formClientId=v.id||fresh('client');getDialog(c?'Edit client':'New client','<div class="sk-fields">'+formField('Client name','name',v.name,'required maxlength="120"',true)+formField('Email (optional)','email',v.email,'maxlength="160"',false,'email')+formField('Phone (optional)','phone',v.phone,'maxlength="45"',false,'tel')+'<label class="wide">Studio note (optional)<textarea name="note" maxlength="500">'+e(v.note)+'</textarea></label></div>',c?'Save client':'Create client',async vals=>{if(!vals.name)throw Error('Enter a client name.');await updateClient({...v,...vals,id:formClientId});draw();announce(c?'Client updated.':'Client created in this browser.')})}
+function clientForm(c){
+ if(c){
+  c=clients().find(row=>row.id===c.id);
+  if(!c){announce('This client is no longer available.');draw();return;}
+ }
+ const v=c||{},formClientId=v.id||fresh('client');getDialog(c?'Edit client':'New client','<div class="sk-fields">'+formField('Client name','name',v.name,'required maxlength="120"',true)+formField('Email (optional)','email',v.email,'maxlength="160"',false,'email')+formField('Phone (optional)','phone',v.phone,'maxlength="45"',false,'tel')+'<label class="wide">Studio note (optional)<textarea name="note" maxlength="500">'+e(v.note)+'</textarea></label></div>',c?'Save client':'Create client',async vals=>{if(!vals.name)throw Error('Enter a client name.');await updateClient({...v,...vals,id:formClientId},c);draw();announce(c?'Client updated.':'Client created in this browser.')})}
 function deleteRecord(kind,item){const isP=kind==='project';getDialog('Delete '+kind+'?', '<p><strong>'+e(item.title||item.name)+'</strong></p><p>'+(isP?'This permanently removes this project’s local proofs, album versions, saved cards and settings from this browser. Client contacts are kept.':'This removes this client contact from this browser. A client linked to a project must be unlinked first.')+'</p>', 'Delete '+kind,async()=>{if(isP)await removeProject(item.id);else await removeClient(item.id);draw();announce('Deleted '+kind+'.')},true)}
 function briefDesk(p){
  const actual=projects().find(row=>row.id===p.id);if(!actual){announce('This project is no longer available.');return;}
