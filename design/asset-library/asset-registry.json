@@ -1547,6 +1547,14 @@
   "rights": "Project-created artwork. The silent browser recordings in design/review/blush-minimal are internal design evidence. Existing stationery, fictional portrait and venue usage terms still apply."
  },
  {
+  "asset": "src/templates/blush-minimal/{Passage.astro,band.ts,surface.ts,transitions.ts,transitions.css} and design/review/blush-minimal/transitions-{phone,desktop}.mp4",
+  "createdOn": "2027-01-02",
+  "source": "Project artwork and the existing Blush Minimal rose, seafront, ceremony and portrait assets. The user-supplied screen recording guided the camera movement.",
+  "creator": "Shubhavele project",
+  "method": "Original parametric WebGL 2 band with procedural metal reflections, CSS envelope, wax seal and foreground petals. Silent Chromium walkthroughs of the local invitation for internal design review.",
+  "rights": "Project-created motion and renderings. Existing demo artwork terms apply. No video frames, models or sound from the reference are included."
+ },
+ {
   "asset": "src/templates/blush-minimal/Rose.astro and inline petal paths",
   "createdOn": "2027-01-02",
   "source": "Original botanical line drawing for this layout. Existing local Fontsource Cormorant Garamond and DM Sans. Existing public/audio/bollywood-romance.mp3 as registered on 2026-12-06.",

@@ -1,4 +1,5 @@
 ---
+import Passage from './Passage.astro';
 import Seafront from './Seafront.astro';
 import Garden from './Garden.astro';
 import Rose from './Rose.astro';
@@ -6,6 +7,7 @@ import Base from '../../layouts/Base.astro';
 import BrandLogo from '../../components/BrandLogo.astro';
 import { formatDate, getTemplateMetaDescription, type Template } from '../shared/details';
 import './styles.css';
+import './transitions.css';
 
 const { template } = Astro.props as { template: Template };
 const { date, opening, art, gallery, story, milestones, families } = template;
@@ -136,7 +138,7 @@ const bloomPetals = [
 
     <main class="bm-main" id="main">
       <section aria-labelledby="save-date-title">
-        <div class="bm-hero">
+        <div class="bm-hero" data-bm-page="cover">
           <div class="bm-letter">
             <p class="bm-eyebrow">The wedding of</p>
             <h1 id="invite-title" tabindex="-1" class="bm-hero-title" data-event-title><span>{firstName}</span>{secondName && <><i>{' & '}</i><span>{secondName}</span></>}</h1>
@@ -178,7 +180,7 @@ const bloomPetals = [
             </div>
           </div>
         </div>
-        <div id="details" class="bm-section bm-save-date">
+        <div id="details" class="bm-section bm-save-date" data-bm-page="letter">
           <div class="bm-wrap bm-intro">
             <div class="bm-family-letter">
               <h2 id="details-title" tabindex="-1" class="bm-section-title" data-guest-panel>Dear <span data-guest-name>Guest</span>,</h2>
@@ -208,60 +210,64 @@ const bloomPetals = [
         </div>
       </section>
 
-      <section id="programme" class="bm-section bm-wrap" aria-labelledby="programme-title">
-        <div class="bm-section-head">
-          <h2 id="programme-title" class="bm-section-title">Saturday Programme</h2>
-        </div>
-        <Seafront />
-        <ol class="bm-programme-list">
-          {eventsList.map((ev) => (
-            <li class="bm-programme-row">
-              <div class="bm-prog-title-col">
-                <h3 class="bm-prog-title">{ev.label}</h3>
-              </div>
-              <div class="bm-prog-where">
-                <p class="bm-prog-venue">{ev.venue}</p>
-                {ev.dressCode && <p class="bm-prog-dress">{`Dress code: ${ev.dressCode}`}</p>}
-              </div>
-              <div class="bm-prog-when">
-                <p class="bm-prog-date">{formatEventDateShort(ev.date)}</p>
-                <p class="bm-prog-time">
-                  <time datetime={`${ev.date}T${ev.time}:00+05:30`}>{`${formatEventTimeUpper(ev.time)} IST`}</time>
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
+      <section id="programme" data-bm-page="sky" class="bm-section" aria-labelledby="programme-title">
+        <div class="bm-wrap">
+          <div class="bm-section-head">
+            <h2 id="programme-title" class="bm-section-title">Saturday Programme</h2>
+          </div>
+          <Seafront />
+          <ol class="bm-programme-list">
+            {eventsList.map((ev) => (
+              <li class="bm-programme-row">
+                <div class="bm-prog-title-col">
+                  <h3 class="bm-prog-title">{ev.label}</h3>
+                </div>
+                <div class="bm-prog-where">
+                  <p class="bm-prog-venue">{ev.venue}</p>
+                  {ev.dressCode && <p class="bm-prog-dress">{`Dress code: ${ev.dressCode}`}</p>}
+                </div>
+                <div class="bm-prog-when">
+                  <p class="bm-prog-date">{formatEventDateShort(ev.date)}</p>
+                  <p class="bm-prog-time">
+                    <time datetime={`${ev.date}T${ev.time}:00+05:30`}>{`${formatEventTimeUpper(ev.time)} IST`}</time>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
 
-        <div class="bm-programme-actions">
-          <a
-            class="bm-btn"
-            data-calendar={template.id}
-            download={`${template.id}.ics`}
-            href={`/invitations/${template.id}.ics`}
-          >
-            Add to calendar
-          </a>
+          <div class="bm-programme-actions">
+            <a
+              class="bm-btn"
+              data-calendar={template.id}
+              download={`${template.id}.ics`}
+              href={`/invitations/${template.id}.ics`}
+            >
+              Add to calendar
+            </a>
+          </div>
         </div>
       </section>
 
-      <section id="venue" class="bm-section" aria-label={`${shortVenue} & Travel`}>
+      <section id="venue" data-bm-page="aisle" class="bm-section" aria-label={`${shortVenue} & Travel`}>
         <div class="bm-wrap bm-venue-grid">
-          <div class="bm-arch">
-            <img
-              src={venueArt.src}
-              srcset={`${venueArt.src.replace('.webp', '-small.webp')} 720w, ${venueArt.src} 1536w`}
-              sizes="(max-width: 800px) 90vw, (max-width: 1300px) 50vw, 640px"
-              alt={venueArt.alt}
-              width="1536"
-              height="1024"
-              loading="lazy"
-            />
-            <span class="bm-glints" aria-hidden="true">
-              {Array.from({length: 18}, (_, i) => (
-                <i style={`left:${5 + (i*53)%90}%;top:${14 + (i*37)%65}%;animation-delay:${i*-.43}s`}></i>
-              ))}
-            </span>
+          <div class="bm-arch-slot">
+            <div class="bm-arch">
+              <img
+                src={venueArt.src}
+                srcset={`${venueArt.src.replace('.webp', '-small.webp')} 720w, ${venueArt.src} 1536w`}
+                sizes="(max-width: 800px) 90vw, (max-width: 1300px) 50vw, 640px"
+                alt={venueArt.alt}
+                width="1536"
+                height="1024"
+                loading="lazy"
+              />
+              <span class="bm-glints" aria-hidden="true">
+                {Array.from({length: 18}, (_, i) => (
+                  <i style={`left:${5 + (i*53)%90}%;top:${14 + (i*37)%65}%;animation-delay:${i*-.43}s`}></i>
+                ))}
+              </span>
+            </div>
           </div>
           <div class="bm-venue-copy">
             <p class="bm-eyebrow">Venue &amp; travel</p>
@@ -294,42 +300,44 @@ const bloomPetals = [
       </section>
 
       {story && (
-        <section id="couple" class="bm-section bm-wrap bm-couple-grid" aria-labelledby="couple-title">
-          <figure class="bm-portrait">
-            <div class="bm-print">
-              <img
-                src={story.art.src}
-                srcset={`${story.art.src.replace('.webp', '-small.webp')} 560w, ${story.art.src} 1122w`}
-                sizes="(max-width: 800px) 85vw, (max-width: 1300px) 40vw, 490px"
-                alt={story.art.alt}
-                width="1122"
-                height="1402"
-                loading="lazy"
-              />
+        <section id="couple" data-bm-page="portrait" class="bm-section" aria-labelledby="couple-title">
+          <div class="bm-wrap bm-couple-grid">
+            <figure class="bm-portrait">
+              <div class="bm-print">
+                <img
+                  src={story.art.src}
+                  srcset={`${story.art.src.replace('.webp', '-small.webp')} 560w, ${story.art.src} 1122w`}
+                  sizes="(max-width: 800px) 85vw, (max-width: 1300px) 40vw, 490px"
+                  alt={story.art.alt}
+                  width="1122"
+                  height="1402"
+                  loading="lazy"
+                />
+              </div>
+            </figure>
+            <div class="bm-couple-editorial">
+              <p class="bm-eyebrow">Meet the couple</p>
+              <h2 id="couple-title" class="bm-section-title">{story.title}</h2>
+              <p>{story.body}</p>
+              {milestones && milestones.length > 0 && (
+                <ol class="bm-milestones-list">
+                  {milestones.map((m) => (
+                    <li class="bm-milestone-row">
+                      <span class="bm-milestone-year">{m.year}</span>
+                      <div class="bm-milestone-copy">
+                        <h3>{m.title}</h3>
+                        <p>{m.body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
-          </figure>
-          <div class="bm-couple-editorial">
-            <p class="bm-eyebrow">Meet the couple</p>
-            <h2 id="couple-title" class="bm-section-title">{story.title}</h2>
-            <p>{story.body}</p>
-            {milestones && milestones.length > 0 && (
-              <ol class="bm-milestones-list">
-                {milestones.map((m) => (
-                  <li class="bm-milestone-row">
-                    <span class="bm-milestone-year">{m.year}</span>
-                    <div class="bm-milestone-copy">
-                      <h3>{m.title}</h3>
-                      <p>{m.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
           </div>
         </section>
       )}
 
-      <section id="wishes" class="bm-section" aria-labelledby="wishes-title">
+      <section id="wishes" data-bm-page="envelope" class="bm-section" aria-labelledby="wishes-title">
         <div class="bm-wrap bm-guestbook">
           <div>
             <h2 id="wishes-title" class="bm-section-title">Wedding wishes</h2>
@@ -370,8 +378,8 @@ const bloomPetals = [
         </div>
       </section>
 
-      <section id="closing" class="bm-section" aria-labelledby="closing-title">
-        <Rose />
+      <section id="closing" data-bm-page="signature" class="bm-section" aria-labelledby="closing-title">
+        <div class="bm-mark"><Rose /></div>
         <h2 id="closing-title" class="bm-section-title">With love</h2>
         <p class="bm-lead" data-preview-title>{template.title}</p>
       </section>
@@ -419,6 +427,7 @@ const bloomPetals = [
       </div>
     </footer>
 
+    <Passage />
     <button class="bm-motion" type="button" hidden aria-label="Pause motion">
       <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
         <path class="bm-pause" stroke="currentColor" stroke-width="3" d="M7 4v12M13 4v12" />

@@ -2,6 +2,29 @@
 
 Local design review, 2 January 2027. The request was to retain the rose, choose a direction and implement the full invitation with natural-looking images. The design choice here is the implementer's. Owner approval and production release remain separate.
 
+## Connected scene transitions
+
+[Phone walkthrough](transitions-phone.mp4) · [Desktop walkthrough](transitions-desktop.mp4) · 2 January 2027
+
+In the [reference montage](https://www.youtube.com/shorts/2VStuwQHW6M) supplied as a screen recording, the camera turns around a reflective ring, objects pass close to the viewer and type arrives as the subject settles into position. In the earlier [phone](motion-phone.mp4) and [desktop](motion.mp4) captures, each object moved inside its section. Here each movement reveals the next part of the invitation.
+
+1. A gold wedding band turns face-on around the rose. The view moves through the band into the family letter.
+2. The Mumbai sea link fills the screen before the skyline settles over the programme. The sky changes from sunset to moonlight.
+3. A circular opening reveals the ceremony aisle. The image shrinks into an arch alongside the travel details.
+4. The couple’s print turns towards the guest and settles on the paper beside their story.
+5. A wax-sealed envelope unfolds and the guestbook rises into view.
+6. The band returns, framing the engraved rose above the couple’s signatures.
+
+The scenes follow ordinary scroll in either direction. A short hold at each end keeps each section still for reading. Pause and reduced motion remove the overlays. The invitation remains readable with scripts disabled. A CSS band and still rose cover devices without WebGL 2.
+
+### Review and verification
+
+- Checked all six transitions in Chromium at 320, 360, 390, 768 and 1440 CSS pixels. On narrow screens, widening the bridge view kept both towers in the frame. On desktop the venue photograph now clears the directions before the text appears.
+- An independent review at 390 and 1440 px caught the ring crossing the greeting, the flap covering the guestbook heading, and the calendar button appearing before the programme. Delayed the greeting and form, brought the programme and venue headings forward and tied the calendar to the programme. Checked the midpoint, text reveal and reading position again at all five widths.
+- The build, type check and 16 selected Chromium tests passed. Coverage includes forward and reverse movement, keyboard focus during the venue reveal, pausing, changes to reduced motion, no JavaScript, no WebGL, the demo guestbook, editing and initial audio requests.
+- Impeccable found no source issues. Rendered scans at 390 and 1440 px still flagged small section labels, the large italic serif on desktop and the layered bridge SVG. The labels give context to the names, venue and story. The display face matches the stationery. Drawing the bridge in layers allows the sky, lights, birds and water to move independently.
+- The silent recordings use scripted scrolling and a stepped clock at 25 frames per second in local Chromium. The phone viewport is 390 × 844 and the desktop viewport is 1080 × 676. They show the sequence and framing. Actual speed depends on the guest’s gestures and device. Physical phone performance remains unverified.
+
 ## Scroll and 3D motion · 2 January 2027
 
 [Phone walkthrough](motion-phone.mp4) · [Desktop walkthrough](motion.mp4). Both silent recordings use local Chromium with a scripted scroll and a stepped animation clock, sampled at 20 fps. The opening is clicked after about 3.4 seconds. The videos show the sequence and framing. Frame rates on physical devices remain unmeasured.

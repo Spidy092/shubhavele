@@ -1,3 +1,4 @@
+import { createTransitions } from './transitions';
 import { createRose } from './rose-mesh';
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -92,7 +93,7 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
   const stemPath = stem.querySelector<SVGPathElement>('path')!;
   const leaves = stem.querySelectorAll<SVGPathElement>('[data-bm-stem-leaf]');
   const entrances = root.querySelectorAll<HTMLElement>(
-    '.bm-family-letter, .bm-occasion, .bm-programme-row, .bm-arch, .bm-portrait, .bm-milestones-list, .wish-card, #closing',
+    '.bm-family-letter, .bm-occasion, .bm-programme-row, .bm-portrait, .bm-milestones-list, .wish-card',
   );
   let paused = false;
   let frame = 0;
@@ -113,6 +114,7 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     dirty = true;
     if (!frame && !document.hidden) frame = requestAnimationFrame(update);
   }
+  const transitions = createTransitions(root, invalidate);
   const smallRose = roseSurface(find('.bm-bloom-stage canvas'), invalidate);
   const largeRose = roseSurface(find('.bm-garden canvas'), invalidate);
 
@@ -125,27 +127,27 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     const departure = clamp(top / hero.offsetHeight);
     if (heroVisible && departure === 1) ctx?.clearRect(0, 0, innerWidth, innerHeight);
     heroVisible = departure < 1;
-    const flower = garden.getBoundingClientRect();
-    const letter = intro.getBoundingClientRect();
-    gardenVisible = flower.bottom > 0 && flower.top < h;
+    const letterTop = transitions.topOf(intro);
+    const flowerTop = transitions.topOf(garden);
+    gardenVisible = flowerTop + garden.offsetHeight > 0 && letterTop < h;
     const isSticky = getComputedStyle(garden).position === 'sticky';
     const position = isSticky
-      ? (h * .75 - letter.top) / Math.max(1, letter.height - .22 * h)
-      : (h - flower.top) / (h * .67 + flower.height * .26);
+      ? (h * .75 - letterTop) / Math.max(1, intro.offsetHeight - .22 * h)
+      : (h - flowerTop) / (h * .67 + garden.offsetHeight * .26);
     openness = smooth(clamp(position));
-    const coast = sea.getBoundingClientRect();
+    const coastTop = transitions.topOf(sea);
     const progress = Array.from(entrances, node => {
-      const bounds = node.getBoundingClientRect();
-      return smooth(clamp((h - bounds.top) / Math.min(h * .52, bounds.height * .78 + 115)));
+      const start = transitions.topOf(node);
+      return smooth(clamp((h - start) / Math.min(h * .52, node.offsetHeight * .78 + 115)));
     });
     const drawn = .06 + .94 * clamp(top / Math.max(1, document.documentElement.scrollHeight - h));
+    transitions.update(top, h, window.innerWidth);
     stem.dataset.stemProgress = drawn.toFixed(3);
     stemPath.style.strokeDashoffset = String(1 - drawn);
     for (const leaf of leaves) leaf.classList.toggle('is-grown', drawn >= Number(leaf.dataset.bmStemLeaf));
-    hero.style.setProperty('--depart', String(departure));
     paper.style.setProperty('--depart', String(departure));
     garden.style.setProperty('--open', String(openness));
-    const dusk = smooth(clamp((h - coast.top) / (h * .85)));
+    const dusk = smooth(clamp((h - coastTop) / (h * .85)));
     sea.style.setProperty('--dusk', dusk.toFixed(3));
     entrances.forEach((node, index) => node.style.setProperty('--enter', progress[index].toFixed(4)));
   }
@@ -192,7 +194,10 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     root.dispatchEvent(new Event('bm-motion-change'));
     pause.setAttribute('aria-label', paused ? 'Resume motion' : 'Pause motion');
     root.toggleAttribute('data-bm-motion', active());
-    if (!active()) ctx?.clearRect(0, 0, innerWidth, innerHeight);
+    if (!active()) {
+      transitions.clear();
+      ctx?.clearRect(0, 0, innerWidth, innerHeight);
+    }
     invalidate();
   }
   pause.addEventListener('click', () => {

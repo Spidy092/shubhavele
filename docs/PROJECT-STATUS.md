@@ -1,3 +1,7 @@
+## 2 January 2027 · Blush Minimal section transitions
+
+[Recordings and visual review](../design/review/blush-minimal/README.md#connected-scene-transitions). Six reversible scroll transitions connect the invitation from cover to signature. The wedding band, seafront, ceremony arch, portrait and envelope lead into the next section. Keyboard focus reveals obscured controls. Pause and reduced motion restore normal page flow. Checked five widths from 320 to 1440 px. The build, type check, 16 Chromium tests, Phase 0 quick lane and eight public demo checks passed. Rendered audit findings and device limits are recorded in the review. Local revision following #1080.
+
 ## 2 January 2027 · Blush Minimal scroll animations
 
 [Phone and desktop recordings and review](../design/review/blush-minimal/README.md#scroll-and-3d-motion--2-january-2027). The follow-up to #1057 adds a WebGL rose that opens on scroll, a Bandra sunset, and depth and lighting effects across the stationery and photographs. Guests can pause motion or use their device preference. A still rose covers missing WebGL support. Checked the layout at six widths from 320 to 1440 px. Type check, a 43-page build, 14 Chromium tests including scroll reversal and fallback coverage, the Phase 0 quick lane and eight demo readiness tests passed. Phone layouts were verified in Chromium emulation. Physical phone performance remains unmeasured.

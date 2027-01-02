@@ -565,3 +565,65 @@ test('the engraved rose and still bloom work without WebGL and follow motion pre
   await expect(page.locator('.bm-motion')).toBeVisible();
   await expect(poster).toBeVisible();
 });
+
+test('scroll links all six scenes in both directions and pause releases the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(URL);
+  await page.locator('[data-bm-cover-open]').click();
+  await page.evaluate(() => document.fonts.ready);
+  const stage = page.locator('.bm-passage');
+  const scenes = ['letter', 'sky', 'aisle', 'portrait', 'envelope', 'signature'];
+  const visit = async (scene: string) => {
+    const next = page.locator(`[data-bm-page="${scene}"]`);
+    await next.evaluate((el: HTMLElement) => {
+      scrollTo({ top: el.offsetTop - innerHeight * .46, behavior: 'instant' });
+    });
+    await expect(stage).toHaveAttribute('data-passage', scene);
+    await expect(page.locator('[data-departing]')).toHaveCount(1);
+    await expect(next).toHaveAttribute('data-arriving', scene);
+    await expect(next).toHaveCSS('pointer-events', 'none');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    if (scene === 'sky' || scene === 'aisle') {
+      const width = await next.locator('.bm-horizon, .bm-arch').evaluate(el => el.getBoundingClientRect().width);
+      expect(width).toBeGreaterThan(340);
+    }
+  };
+
+  await visit('letter');
+  const ring = stage.locator('.bm-bands');
+  await expect(ring).toBeInViewport();
+  const pose = await ring.evaluate(el => el.getAttribute('style'));
+  if (await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+    await expect(ring.locator('canvas')).toHaveClass(/is-ready/);
+  }
+  for (const scene of scenes.slice(1)) await visit(scene);
+  for (const scene of scenes.slice(0, -1).reverse()) await visit(scene);
+  expect(await ring.evaluate(el => el.getAttribute('style'))).toBe(pose);
+  const letterY = () => page.locator('#details').evaluate(el => el.getBoundingClientRect().top);
+  expect(Math.abs(await letterY())).toBeLessThan(2);
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await expect(stage).toBeHidden();
+  await expect(page.locator('[data-arriving], [data-departing], [data-bm-obscured]')).toHaveCount(0);
+  expect(await letterY()).toBeGreaterThan(350);
+  await page.getByRole('button', { name: 'Resume motion' }).click();
+  await expect(stage).toHaveAttribute('data-passage', 'letter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(stage).toBeHidden();
+  await expect(page.locator('[data-arriving], [data-departing], [data-bm-obscured]')).toHaveCount(0);
+});
+
+test('keyboard focus brings directions out from behind the venue reveal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(URL);
+  await page.locator('[data-bm-cover-open]').press('Enter');
+  await page.locator('#venue').evaluate((el: HTMLElement) => {
+    scrollTo({ top: el.offsetTop - innerHeight / 2, behavior: 'instant' });
+  });
+  await expect(page.locator('.bm-passage')).toHaveAttribute('data-passage', 'aisle');
+  const directions = page.locator('#venue [data-directions]');
+  await directions.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+  await expect(directions).toBeFocused();
+  await expect(directions).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.bm-venue-copy')).toHaveCSS('opacity', '1');
+  await expect(directions).toHaveCSS('pointer-events', 'auto');
+});
