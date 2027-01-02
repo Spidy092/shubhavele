@@ -801,6 +801,7 @@ let inviteListStatus = 'idle', inviteListOwner = null, inviteListRequest = 0;
 let inviteListCursor = null, inviteListPaged = false;
 let inviteOpenState = null, inviteOpenRequest = 0;
 let scopeMask=null, scopeCheck=null, scopeEpoch=0;
+let pendingCustomerSignOut=null;
 const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id : null;
 // On return to an ordinary signed-in dashboard, protect the previous account
 // while checking the current cookie. A same-account return keeps unsaved input
@@ -830,7 +831,7 @@ function maskCustomerScope() {
     const parts=[$('workspace'),$('account')];scopeMask={focus:document.activeElement,parts:parts.map(el=>({el,visibility:el.style.visibility,inert:el.inert,aria:el.getAttribute('aria-hidden')}))};
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
   }
-  const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
+  const {box,note,retry}=scopeControls();note.textContent=pendingCustomerSignOut?'Signing out…':'Checking your account…';retry.hidden=true;show(box,true);
   clearSuggestionStatus();
   renderOrdinaryPublicOffer();renderLocalOfferReview();
   designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();renderCustomerRegistration();aliasReadbackUI?.render();
@@ -845,6 +846,7 @@ function unmaskCustomerScope(restoreFocus=true) {
   renderGuestbookOwner();rsvpAggregateUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
+  if(pendingCustomerSignOut)return false;
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
   if(renew)scopeEpoch++;
   const epoch=scopeEpoch;
@@ -919,7 +921,7 @@ function dashboardScopeEvent(){if(ordinaryVerifiedDashboard())void revalidateDas
 function dashboardScopePause(){if(ordinaryVerifiedDashboard()){scopeEpoch++;maskCustomerScope();}}
 window.addEventListener('focus',dashboardScopeEvent);
 window.addEventListener('pagehide',dashboardScopePause);
-window.addEventListener('pageshow',event=>{if(event.persisted)dashboardScopeEvent();});
+window.addEventListener('pageshow',event=>{if(event.persisted){if(pendingCustomerSignOut?.completed)pendingCustomerSignOut=null;dashboardScopeEvent();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dashboardScopeEvent();else dashboardScopePause();});
 function newCreateIntentId() {
   const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
@@ -4152,18 +4154,30 @@ document.addEventListener('click', (event) => {
     else if (action === 'google') await googleSignIn();
     else if (action === 'link-google') await googleSignIn(true);
     else if (action === 'sign-out') {
+      if(pendingCustomerSignOut)return;
+      const logoutOwner=ordinaryVerifiedDashboard()?verifiedOwner():null;
       clearGuestbookOwner();
       rsvpAggregateUI?.clear();
       if (!(await ensureSaved())) return;
-      const logoutOwner=ordinaryVerifiedDashboard()?verifiedOwner():null;
+      if(pendingCustomerSignOut)return;
+      if(logoutOwner&&(!ordinaryVerifiedDashboard()||verifiedOwner()!==logoutOwner||scopeMask))return;
+      const logoutAttempt=logoutOwner?{owner:logoutOwner,completed:false}:null;
+      if(logoutAttempt){
+        // Retire older checks and keep the private workspace concealed until
+        // this one ordinary sign-out attempt has an actual response.
+        pendingCustomerSignOut=logoutAttempt;
+        scopeEpoch++;maskCustomerScope();
+      }
       try{await authRequest('sign-out',{});}
       catch(error){
+        if(logoutAttempt&&pendingCustomerSignOut===logoutAttempt)pendingCustomerSignOut=null;
         // A lost acknowledgement is not proof that the session remains.
         // Only ordinary Customer scope uses its existing fresh read fence.
         if(!logoutOwner||!ordinaryVerifiedDashboard()||verifiedOwner()!==logoutOwner)throw error;
         if(await revalidateDashboardScope({renew:true}))throw error;
         return;
       }
+      if(logoutAttempt&&pendingCustomerSignOut===logoutAttempt)logoutAttempt.completed=true;
       location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
     } else if (action === 'resend-account' && state.user?.email) {
       await authRequest('send-verification-email', { email: state.user.email, callbackURL: guestNaadu ? '/app/?template=naadu' : adminEntry ? '/app/?entry=admin' : '/app/' });
