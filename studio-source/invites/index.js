@@ -84,8 +84,8 @@ export function mountInvites(root,ctx){
  const act=b.dataset.act,i=Number(b.dataset.i);
  if(act==='undoEdit'||act==='redoEdit'){restoreEdit(act);return}
  if(act==='addEvent'){if(d.events.length>=60){note('This document already has 60 ceremonies.');return}rememberEdit();d.events.push({title:'',when:'',where:''});save();rows();preview();$('.inv-rows fieldset:last-child input').focus();}
- if(act==='up'||act==='down'){const j=i+(act==='up'?-1:1);if(j>=0&&j<d.events.length){if(['title','when','where'].some(k=>d.events[i]?.[k]!==d.events[j]?.[k]))rememberEdit();[d.events[i],d.events[j]]=[d.events[j],d.events[i]];save();rows();preview();$('.inv-rows [data-event="'+j+'"]').focus();}}
- if(act==='removeEvent'&&d.events[i]){rememberEdit();d.events.splice(i,1);save();rows();preview();$('[data-act=addEvent]').focus()}
+ if(act==='up'||act==='down'){const j=i+(act==='up'?-1:1);if(j>=0&&j<d.events.length){if(['title','when','where'].some(k=>d.events[i]?.[k]!==d.events[j]?.[k]))rememberEdit();[d.events[i],d.events[j]]=[d.events[j],d.events[i]];save();rows();preview();const next=$('[data-act="'+act+'"][data-i="'+j+'"]'),other=$('[data-act="'+(act==='up'?'down':'up')+'"][data-i="'+j+'"]');if(next&&!next.disabled)next.focus();else if(other&&!other.disabled)other.focus();else $('.inv-rows [data-event="'+j+'"]')?.focus();}}
+ if(act==='removeEvent'&&d.events[i]){rememberEdit();d.events.splice(i,1);save();rows();preview();if(d.events.length){$('.inv-rows [data-event="'+Math.min(i,d.events.length-1)+'"]')?.focus()}else $('[data-act=addEvent]').focus()}
  if(act==='removePhoto'){portraitIntent();d.photo='';save();preview();note('Portrait removed.')}
  if(act==='replay'){preview(true);if(matchMedia('(prefers-reduced-motion: reduce)').matches)note('Your device requests reduced motion. The final artwork is shown.');}
  if(act==='approved'){
