@@ -12,7 +12,7 @@ const take=(start,end)=>{
 function fixture(){
  const pending=[],notes=[],confirms=[],reviews=[],focus=[];
  const state={spreads:[{title:'Fictional layout'}]};
- let allowReview=true;
+ let allowReview=true,allowDiscard=false;
  const deps={
   remember(){},clone:structuredClone,state,
   saveCurrent(snapshot){
@@ -23,18 +23,19 @@ function fixture(){
   conflictCode:'ALBUM_LOCAL_SAVE_CONFLICT',
   note(message){notes.push(message)},
   busy:false,reviewPending:false,layoutReading:false,
-  window:{confirm(message){confirms.push(message);return false}},
+  window:{confirm(message){confirms.push(message);return allowDiscard}},
   mayLeaveReview(destination){reviews.push(destination);return allowReview},
   reviewInput(){return {value:'Fictional unsaved review',focus(){focus.push(true)}}}
  };
  const guard=new Function('deps',`
- const {remember,clone,state,saveCurrent,conflictCode,note,window,mayLeaveReview,reviewInput}=deps;
- let {busy,reviewPending,layoutReading}=deps;
+ const {remember,clone,state,saveCurrent,conflictCode,window,mayLeaveReview,reviewInput}=deps;
+ let {busy,reviewPending,layoutReading}=deps,gone=false,msg='';
+ const note=message=>{msg=message;deps.note(message)};
  `+take(' let pendingSave=Promise.resolve()',' async function saveCurrent')+
  take(' function persist()',' async function discardUnrecordedProof')+
  take(' function mayLeaveWorktable(',' function closeInspection')+
  `return {persist,reopenSavedAlbum,mayLeaveWorktable};`)(deps);
- return {...guard,state,pending,notes,confirms,reviews,focus,denyReview(){allowReview=false}};
+ return {...guard,state,pending,notes,confirms,reviews,focus,denyReview(){allowReview=false},allowDiscard(){allowDiscard=true}};
 }
 const leaveWait='Wait for the current album action to finish before leaving the album.';
 
@@ -63,7 +64,8 @@ test('overlapping saves remain guarded until both settle, preserving exact snaps
  f.pending[1].reject(Error('fictional write failure'));
  await assert.rejects(second,/fictional write failure/);
  assert.equal(f.notes.at(-1),'Could not save this album. Keep this tab open and retry.');
- assert.equal(f.mayLeaveWorktable('Gallery'),true);assert.equal(f.pending.length,2);
+ assert.equal(f.mayLeaveWorktable('Gallery'),false,'failed draft requires explicit discard');
+ f.allowDiscard();assert.equal(f.mayLeaveWorktable('Gallery'),true);assert.equal(f.pending.length,2);
  f.denyReview();assert.equal(f.mayLeaveWorktable('Gallery'),false);assert.equal(f.focus.length,1);
 });
 
@@ -73,6 +75,7 @@ test('conflict rejection retains existing precise note and releases the pending 
  const error=Object.assign(Error('Fictional newer draft remains saved.'),{code:'ALBUM_LOCAL_SAVE_CONFLICT'});
  f.pending[0].reject(error);await assert.rejects(result,{code:error.code});
  assert.equal(f.notes.at(-1),error.message);
- assert.equal(f.mayLeaveWorktable('Projects'),true);
+ assert.equal(f.mayLeaveWorktable('Projects'),false,'conflict failure requires explicit discard');
+ f.allowDiscard();assert.equal(f.mayLeaveWorktable('Projects'),true);
  assert.equal(f.pending.length,1);
 });
