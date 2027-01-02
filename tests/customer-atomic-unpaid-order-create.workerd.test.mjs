@@ -256,9 +256,11 @@ test('same APP D1 current offer atomically allocates durable unpaid fixture orde
  assert.deepEqual(await commit(env,proof,fourth),recorded(4,'publish'));
  assert.deepEqual(await rel.materialize(4),materialized(4,'publish'));
  const current=await db.prepare('SELECT draft,draft_version FROM invitations WHERE id=?').bind(c.invitationId).first();
- const updated=await json(await app.fetch(origin+'/api/invitations/'+c.invitationId,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
-  body:JSON.stringify({version:current.draft_version,draft:{...JSON.parse(current.draft),title:'Fictional newer private edit'}})}),200);
- assert.equal(updated.version,c.draftVersion+1);
+ await heldWrite(input(c,4),async()=>{
+  const updated=await json(await app.fetch(origin+'/api/invitations/'+c.invitationId,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},
+   body:JSON.stringify({version:current.draft_version,draft:{...JSON.parse(current.draft),title:'Fictional newer private edit'}})}),200);
+  assert.equal(updated.version,c.draftVersion+1);
+ });
  await assertOff(input(c,4));assert.deepEqual(await rows(),two);
  for(const table of ['payment_captures','entitlements','publication_jobs','publication_live'])assert.equal((await db.prepare('SELECT COUNT(*) n FROM '+table).first()).n,0);
  for(const o of two[1]){assert.equal(o.state,'creating');assert.equal(o.provider_order_id,null);assert.equal(o.payment_session_id,null);assert.equal(o.paid_at,null);}
