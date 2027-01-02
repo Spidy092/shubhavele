@@ -93,28 +93,83 @@ async function compile(row){
  const planRef=await hash(JSON.stringify(['shubhavele:template-draft-copy:v1',row.owner_id,row.id,row.draft_version,row.draft,TARGET,V1,targetDraft,willCopy,staysInOriginal]));
  return {draft:JSON.stringify(targetDraft),publicPlan:{sourceId:row.id,sourceVersion:row.draft_version,sourceTemplateId:SOURCE,targetTemplateId:TARGET,targetPins:{...V1},planRef,willCopy,staysInOriginal}};
 }
-export async function readTemplateDraftCopyPlan(env,o){
+
+ // Paid-source copy is an isolated helper only. The mounted ordinary copy
+ // route continues to read/write the exact existing unpaid eligibility.
+ function paidCopyEnabled(env,request){
+  return templateDraftCopyLocalEnabled(env,request)&&env.INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL==='local-v1'&&env.TEAM_TEST_ONLY!=='true';
+ }
+ const paidJoins=`JOIN entitlements e ON e.invitation_id=i.id
+ JOIN payment_orders o ON o.id=e.order_id AND o.invitation_id=i.id
+ JOIN revisions r ON r.id=o.revision_id AND r.invitation_id=i.id
+ JOIN payment_captures c ON c.order_id=o.id
+ AND c.amount_paisa=o.amount_paisa AND c.currency=o.currency AND c.verified_at>=o.created_at`;
+ const paidWhere=`o.provider='cashfree_sandbox' AND o.state='paid' AND o.currency='INR'
+ AND o.paid_at IS NOT NULL AND o.paid_at>=o.created_at AND e.granted_at>=o.paid_at
+ AND json_extract(r.snapshot,'$.templateId')='naadu'
+ AND json_extract(r.snapshot,'$._versions.schema')=1 AND json_extract(r.snapshot,'$._versions.template')=1
+ AND json_extract(r.snapshot,'$._versions.renderer')=1
+ AND NOT EXISTS(SELECT 1 FROM payment_orders active WHERE active.invitation_id=i.id
+  AND active.state IN ('creating','active','paid_pending'))`;
+ const paidFields=`o.id AS paid_order_id,r.id AS paid_revision_id,r.snapshot AS paid_snapshot,
+ o.paid_at AS paid_at,e.granted_at AS granted_at,o.amount_paisa AS paid_amount_paisa,
+ c.provider_payment_id AS paid_capture_id,c.verified_at AS paid_capture_at`;
+ const witnessKeys=['public_id','paid_order_id','paid_revision_id','paid_snapshot','paid_at','granted_at','paid_amount_paisa','paid_capture_id','paid_capture_at'];
+ const witnessValues=row=>witnessKeys.map(k=>row[k]);
+ const paidFence=`EXISTS(SELECT 1 FROM invitations source ${paidJoins.replaceAll('i.','source.')}
+ WHERE source.id=i.id AND source.public_id=? AND ${paidWhere.replaceAll('i.','source.')}
+ AND o.id=? AND r.id=? AND r.snapshot=? AND o.paid_at=? AND e.granted_at=? AND o.amount_paisa=?
+ AND c.provider_payment_id=? AND c.verified_at=?)`;
+ async function currentPaidSource(env,o){
+  if(!paidCopyEnabled(env,o.request))fail(404,'not_found');
+  // Read identity/version before verifying the exact paid witness. A known
+  // other account cannot distinguish any funding or publication state.
+  const own=await stmt(env,`SELECT i.id,i.draft_version FROM invitations i WHERE i.id=? AND i.owner_id=? AND ${sessionFence}`,o.sourceId,o.ownerId,o.sessionId,o.ownerId).first();
+  if(!own){await enforce(env,o);fail(404,'not_found');}
+  if(own.draft_version!==o.sourceVersion)fail(409,'design_copy_source_changed');
+  const row=await stmt(env,`SELECT i.*,${paidFields} FROM invitations i ${paidJoins}
+ WHERE i.id=? AND i.owner_id=? AND i.template_id='naadu' AND i.draft_version=? AND ${paidWhere} AND ${sessionFence}
+ ORDER BY c.provider_payment_id LIMIT 1`,o.sourceId,o.ownerId,o.sourceVersion,o.sessionId,o.ownerId).first();
+  if(!row)fail(409,'design_copy_source_unavailable');
+  if(!isId(row.public_id)||!isId(row.paid_revision_id))fail(409,'design_copy_source_unavailable');
+  // Only a canonical V1 paid frozen source can qualify. The actual copy
+  // nevertheless reviews the CURRENT SAVED draft; never silently use the paid snapshot.
+  try{exactSource({...row,draft:row.paid_snapshot});}catch{fail(409,'design_copy_source_unavailable');}
+  return row;
+ }
+ const sourceFor=(env,o,kind)=>kind==='paid'?currentPaidSource(env,o):currentSource(env,o);
+ const samePaid=(a,b)=>witnessKeys.every(k=>a[k]===b[k]);
+ async function compileFor(row,kind){
+  const mapped=await compile(row);
+  if(kind!=='paid')return mapped;
+  // Keep the previous unpaid plan namespace untouched. Never infer new
+  // creation authority from an old pre-payment plan even if text is unchanged.
+  const planRef=await hash(JSON.stringify(['shubhavele:local-paid-source-unpaid-copy:v1',mapped.publicPlan.planRef,witnessValues(row)]));
+  return {...mapped,publicPlan:{...mapped.publicPlan,planRef,sourceKind:'paid-current-saved-draft'}};
+ }
+
+async function readCopyPlan(env,o,kind){
  requireInput(env,o);await enforce(env,o);
  // Missing review-only optional schema must not advertise an actionable plan.
  try{
   const probe=await stmt(env,'SELECT owner_id,copy_intent_id FROM invitation_design_copy_receipts LIMIT 0').all();
   if(probe?.success!==true||!Array.isArray(probe.results)||probe.results.length!==0)fail(503,'design_copy_receipt_unavailable');
  }catch{fail(503,'design_copy_receipt_unavailable');}
- const row=await currentSource(env,o),plan=await compile(row);
+ const row=await sourceFor(env,o,kind),plan=await compileFor(row,kind);
  await enforce(env,o);
  // Recheck current exact raw state after the asynchronous plan digest.
- const latest=await currentSource(env,o);
- if(latest.draft!==row.draft)fail(409,'design_copy_source_changed');
+ const latest=await sourceFor(env,o,kind);
+ if(latest.draft!==row.draft||(kind==='paid'&&!samePaid(row,latest)))fail(409,'design_copy_source_changed');
  return plan.publicPlan;
 }
-export async function copyTemplateDraft(env,o){
+async function writeCopy(env,o,kind){
  requireInput(env,o);
  if(o.reviewed!==true||typeof o.copyIntentId!=='string'||!INTENT.test(o.copyIntentId)||typeof o.planRef!=='string'||! /^[a-f0-9]{64}$/.test(o.planRef))fail(400,'invalid_design_copy_request');
  await enforce(env,o);
  // Historical exact replay is separate from current source and target state.
  // It returns only the original creation receipt, never current access/data.
  const prior=await receipt(env,o);if(prior)return prior;
- const row=await currentSource(env,o),plan=await compile(row);
+ const row=await sourceFor(env,o,kind),plan=await compileFor(row,kind);
  if(plan.publicPlan.planRef!==o.planRef)fail(409,'design_copy_plan_changed');
  const newId=crypto.randomUUID(),newPublicId=crypto.randomUUID(),at=Date.now();
  // One batch: receipt intent is claimed only on exact same current owned
@@ -125,10 +180,10 @@ export async function copyTemplateDraft(env,o){
  const result=await env.DB.batch([
   stmt(env,`INSERT INTO invitation_design_copy_receipts (${receiptColumns})
    SELECT ?,?,?,?,?,?,?,?,?,? FROM invitations i WHERE i.id=? AND i.owner_id=? AND i.template_id=? AND i.draft_version=? AND i.draft=?
-   AND ${eligible} AND ${sessionFence}
+   AND ${kind==='paid'?paidFence:eligible} AND ${sessionFence}
    AND NOT EXISTS(SELECT 1 FROM invitation_design_copy_receipts c WHERE c.owner_id=? AND c.copy_intent_id=?)`,
    o.ownerId,o.copyIntentId,o.sourceId,o.sourceVersion,SOURCE,TARGET,o.planRef,newId,1,at,
-   o.sourceId,o.ownerId,SOURCE,o.sourceVersion,row.draft,o.sessionId,o.ownerId,o.ownerId,o.copyIntentId),
+   o.sourceId,o.ownerId,SOURCE,o.sourceVersion,row.draft,...(kind==='paid'?witnessValues(row):[]),o.sessionId,o.ownerId,o.ownerId,o.copyIntentId),
   stmt(env,`INSERT INTO invitations (id,owner_id,public_id,template_id,draft,draft_version,created_at,updated_at)
    SELECT created_invitation_id,owner_id,?,target_template_id,?,created_version,created_at,created_at
    FROM invitation_design_copy_receipts WHERE owner_id=? AND copy_intent_id=? AND created_invitation_id=?`,
@@ -146,8 +201,21 @@ export async function copyTemplateDraft(env,o){
  if(result[0]?.meta?.changes!==0||result[1]?.meta?.changes!==0)fail(503,'design_copy_receipt_unavailable');
  await enforce(env,o);
  const won=await receipt(env,o);if(won)return won;
- await currentSource(env,o);
+ await sourceFor(env,o,kind);
  fail(409,'design_copy_source_changed');
+}
+
+// Existing public-facing ordinary path remains explicitly unpaid.
+export async function readTemplateDraftCopyPlan(env,o){return readCopyPlan(env,o,'unpaid');}
+export async function copyTemplateDraft(env,o){return writeCopy(env,o,'unpaid');}
+// Isolated synthetic helper only. No route or current detail marker mounts it.
+export async function readLocalPaidTemplateDraftCopyPlan(env,o){
+ if(!paidCopyEnabled(env,o?.request))fail(404,'not_found');
+ return readCopyPlan(env,o,'paid');
+}
+export async function copyLocalPaidTemplateDraft(env,o){
+ if(!paidCopyEnabled(env,o?.request))fail(404,'not_found');
+ return writeCopy(env,o,'paid');
 }
 
 // Reuse the exact existing projection in the isolated unpaid switch fixture.
