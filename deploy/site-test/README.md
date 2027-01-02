@@ -20,3 +20,9 @@ The Worker regression uses an isolated Miniflare database, R2 and provider fixtu
 Only a verified owner can download the QR or change a publication. Republish freezes the reviewed draft and replaces the guest copy under an R2 ETag condition. Taking the link offline blocks guest HTML and media. Restoring publishes the saved version at the original URL. The initial object remains the hosting clock. Test purchase and renewal history comes from the verified order chain. These controls do not grant live entitlements.
 
 Check that a second browser with an older publication tag cannot overwrite a newer publication. Check that the guest URL and hosting expiry stay fixed across edits and restoration. The no-store guest response exposes the hosting end in the Expires header.
+
+## Shared previews
+
+The main application Worker reads SHARED_PREVIEW_POLICY from its Cloudflare environment. The matching non-secret configuration is in shared-preview-policy.json. Keep this binding on the application Worker when releasing changes. The public catalogue reports sharedPreviewsEnabled. Checkout and preview creation use separate services.
+
+Each customer may issue three immutable one-hour previews. Each link permits the owner and up to three verified guest email addresses. Guest lists are independent. A blank list is owner-only. Expiry and withdrawal do not replenish the allowance. Test with fictitious content and accounts you control. No invitation email is sent automatically.

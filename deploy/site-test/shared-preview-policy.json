@@ -1,0 +1,9 @@
+{
+  "scope": "preview",
+  "recipientVerification": "verified-email",
+  "ownerCounts": false,
+  "pendingReserves": true,
+  "replacements": false,
+  "clock": "issuance",
+  "replenish": false
+}

@@ -110,11 +110,15 @@ test('Actual Customer Studio pilot expiry presentation and stale-control protect
  await expect(p.locator('#formal-share-controls')).toContainText('expire after one hour');
  await expect(p.locator('#checkout')).toBeHidden();await expect(p.locator('#publish')).toBeHidden();
  const input=form.locator('[name=memberEmails]'),create=form.getByRole('button',{name:'Create shareable preview',exact:true});
+ await input.fill(owner.email.toUpperCase());await create.click();
+ await expect(p.locator('#studio-error')).toContainText('You already have access');
+ assert.equal(await count(),0);
  const expected=[[a.email],[a.email,b.email],[c.email]],issued=[];
  for(const [idx,emails] of expected.entries()){
   await input.fill(emails.join(', '));await create.click();
   await expect(rows).toHaveCount(idx+1);
   await expect(p.locator('#studio-status')).toHaveText('Shareable preview created.');
+  await expect(input).toHaveValue('');
   assert.equal(await count(),idx+1);
   const grants=(await db.prepare('SELECT id,issued_at,expires_at,recipients FROM preview_grants WHERE owner_id=?').bind(owner.id).all()).results;
   assert.equal(grants.length,idx+1);
