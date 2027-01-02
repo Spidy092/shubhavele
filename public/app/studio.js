@@ -166,6 +166,7 @@ function setSave(message, { sectionRetry = false } = {}) {
   const sections = $('section-list');
   sections.toggleAttribute('data-section-retryable', sectionRetry);
   for (const node of sections.querySelectorAll('[data-section-save-state]')) setSectionSaveLabel(node, message);
+  renderLocalOfferReview();
 }
 function holdFocusedSectionActionsLayout(event) {
   if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
@@ -768,7 +769,7 @@ function maskCustomerScope() {
   }
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
   clearSuggestionStatus();
-  renderOrdinaryPublicOffer();
+  renderOrdinaryPublicOffer();renderLocalOfferReview();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
@@ -776,7 +777,7 @@ function unmaskCustomerScope(restoreFocus=true) {
     if(restoreFocus&&old.focus?.isConnected&&(document.activeElement===document.body||document.activeElement?.id==='customer-scope-retry'))old.focus.focus({preventScroll:true});
   }
   show($('customer-scope-check'),false);
-  renderOrdinaryPublicOffer();
+  renderOrdinaryPublicOffer();renderLocalOfferReview();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   renderGuestbookOwner();rsvpAggregateUI?.render();
 }
@@ -971,7 +972,9 @@ function renderTemplateSelect() {
 }
 // Optional local-only offer display. It is deliberately separate from
 // updateCheckoutTerms and never sets checkout, payment or entitlement state.
-let presentPublicOffer=null;
+let presentPublicOffer=null,publicOfferReceipt=null,samePublicOfferReceipt=null;
+// This is disposable local readback state, never persisted or sent to payment.
+let localOfferReview=null;
 function localPublicOfferPanel(){
   const panel=$('customer-public-offer');
   return panel&&panel.dataset.localOrigin===location.origin&&/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)?panel:null;
@@ -999,6 +1002,8 @@ function ordinaryPublicOfferPanel(){return $('customer-current-offer');}
 function renderOrdinaryPublicOffer(){
   const panel=ordinaryPublicOfferPanel();if(!panel)return;
   const values=$('customer-current-offer-values');
+  const localNote=$('customer-local-offer-display-note');
+  if(localNote){localNote.textContent='Last displayed offer. Check again for updates; this is not a quote lock.';localNote.hidden=true;}
   values.replaceChildren();
   const eligible=ordinaryVerifiedDashboard()&&!scopeMask&&!state.features.teamTestCheckoutOnly&&
     state.features.catalogueConfirmed&&catalogueStatus==='ready'&&presentPublicOffer;
@@ -1006,8 +1011,107 @@ function renderOrdinaryPublicOffer(){
   const visible=model.state==='available';
   show(values,visible);show(panel,visible);
   if(visible)appendPublicOfferValues(values,model);
+  if(localNote&&localOfferReviewPanel())localNote.hidden=!visible;
 }
-function renderPublicOffer(){renderLocalPublicOffer();renderOrdinaryPublicOffer();}
+function localOfferReviewPanel(){
+  const panel=$('customer-local-offer-review');
+  return panel?.dataset.localOrigin===location.origin&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)?panel:null;
+}
+function offerReviewScope(){
+  const inv=state.inv,owner=verifiedOwner();
+  if(!localOfferReviewPanel()||!inv||!owner||!ordinaryVerifiedDashboard()||scopeMask||document.hidden||
+    state.features.teamTestCheckoutOnly||knownTeamContext||formalCandidate(inv)||inv.draft?.templateId!=='naadu'||
+    inv.ordinaryCapabilityOwner!==owner||inv.ordinaryCapabilitySelection!==state.choosing||
+    !Number.isSafeInteger(inv.version)||inv.version<1||state.dirty||state.flight||state.saveConflict||state.uploading||
+    $('save-state')?.dataset.saveStatus!=='saved')return null;
+  // Reuse the existing exact compiled/current native Naadu V1 descriptor.
+  // The legacy empty draft may omit stored pins; mountedNaaduCapability
+  // already holds malformed or mismatched pins. This is not eligibility.
+  const capability=mountedNaaduCapability(inv);
+  if(!capability)return null;
+  return {inv,owner,epoch:scopeEpoch,selection:state.choosing,version:inv.version,
+    draftJSON:JSON.stringify(inv.draft),capabilityJSON:JSON.stringify(capability)};
+}
+function sameOfferReviewScope(a,b){
+  return Boolean(a&&b&&a.inv===b.inv&&a.owner===b.owner&&a.epoch===b.epoch&&a.selection===b.selection&&
+    a.version===b.version&&a.draftJSON===b.draftJSON&&a.capabilityJSON===b.capabilityJSON);
+}
+function currentOfferReviewReceipt(){
+  if(!state.features.customerOfferReview||!state.features.catalogueConfirmed||catalogueStatus!=='ready'||
+    state.features.checkoutEnabled||state.features.paymentCheckEnabled||state.features.sandboxPrice!==null||
+    typeof publicOfferReceipt!=='function'||typeof samePublicOfferReceipt!=='function')return null;
+  return publicOfferReceipt(state.features.publicInvitationOffer,state.features.customerOfferReview,globalThis.shubhavelePublicOfferFormatter);
+}
+function renderLocalOfferReview(){
+  const panel=localOfferReviewPanel();if(!panel)return;
+  const scope=offerReviewScope(),receipt=currentOfferReviewReceipt(),review=localOfferReview;
+  if(review&&(!sameOfferReviewScope(review.scope,scope)||review.catalogue!==catalogueRequest||
+    (review.phase!=='pending'&&review.receipt&&!samePublicOfferReceipt?.(review.receipt,receipt))))localOfferReview=null;
+  const phase=localOfferReview?.phase;
+  const visible=Boolean(scope&&(receipt||phase==='pending'||phase==='unavailable'));
+  show(panel,visible);
+  $('customer-local-offer-review-check').disabled=!visible||!receipt||phase==='pending'||phase==='draft-changed';
+  $('customer-local-offer-review-status').textContent=!visible?'':phase==='pending'?'Checking the current offer and saved draft…':
+    phase==='checked'?'Offer checked for this saved draft. No payment is available here.':
+    phase==='changed'?'The offer changed. Review the displayed terms, then check again.':
+    phase==='draft-changed'?'The saved draft changed. Reload this draft before checking again.':
+    phase==='unavailable'?'The current offer could not be confirmed. Reload this page and try again.':'';
+}
+async function readOfferReviewSession(){
+  // This explicit check is read-only and bounded independently of payment.
+  const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),10000);
+  try{
+    const res=await fetch('/api/auth/get-session',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json'},signal:controller.signal});
+    if(!res.ok){void res.body?.cancel().catch(()=>{});throw new ApiError(res.status,{});}
+    const data=await res.json();if(controller.signal.aborted)throw new ApiError(0,{});
+    return data?.user?.emailVerified===true?data.user.id:null;
+  }finally{clearTimeout(deadline);}
+}
+async function checkCurrentLocalOffer(){
+  const scope=offerReviewScope(),before=currentOfferReviewReceipt();
+  if(!scope||!before||localOfferReview?.phase==='pending')return;
+  const job={scope,receipt:before,catalogue:catalogueRequest,phase:'pending'};
+  localOfferReview=job;renderLocalOfferReview();
+  const current=()=>localOfferReview===job&&job.catalogue===catalogueRequest&&sameOfferReviewScope(scope,offerReviewScope());
+  const finish=(phase,receipt=null)=>{
+    if(!current())return;job.phase=phase;job.receipt=receipt;renderLocalOfferReview();
+  };
+  try{
+    const firstOwner=await readOfferReviewSession();
+    if(!current())return;
+    if(firstOwner!==scope.owner){localOfferReview=null;renderLocalOfferReview();void revalidateDashboardScope({renew:true});return;}
+    const detail=unwrap(await readOrdinaryDashboardInvitation(scope.inv.id,scope.owner),'invitation');
+    if(!current())return;
+    if(detail?.id!==scope.inv.id||detail.version!==scope.version||!detail.draft||
+      JSON.stringify(cloneDraft(detail.draft))!==scope.draftJSON||
+      JSON.stringify(detail.ordinaryCapability)!==scope.capabilityJSON)return finish('draft-changed',currentOfferReviewReceipt());
+    if(await readOfferReviewSession()!==scope.owner){
+      if(current()){localOfferReview=null;renderLocalOfferReview();void revalidateDashboardScope({renew:true});}return;
+    }
+    if(!current())return;
+    // Read the public offer LAST, after the awaited native detail/owner checks.
+    // This prevents an older offer observed before a long detail read from
+    // being called checked after a newer publish/withdraw. No lifetime/lock.
+    // This action owns exactly one fresh catalogue read.
+    if(catalogueStatus==='loading')return finish('unavailable');
+    job.catalogue=catalogueRequest+1;
+    const refreshed=await loadCatalogue();
+    if(!current())return;
+    const after=currentOfferReviewReceipt();
+    if(!refreshed||!after)return finish('unavailable');
+    // No further awaited reads; the check describes this exact response only.
+    finish(samePublicOfferReceipt(before,after)?'checked':'changed',after);
+  }catch(error){
+    if(!current())return;
+    if(error instanceof ApiError&&[401,403].includes(error.status)){
+      localOfferReview=null;renderLocalOfferReview();void revalidateDashboardScope({renew:true});return;
+    }
+    if(error instanceof ApiError&&error.status===404)return finish('draft-changed',currentOfferReviewReceipt());
+    finish('unavailable');
+  }
+}
+function renderPublicOffer(){renderLocalPublicOffer();renderOrdinaryPublicOffer();renderLocalOfferReview();}
 function updateCheckoutTerms(data) {
     state.features.sandboxPrice = sandboxQuote(data?.sandboxPrice);
     state.features.resumeOnly = data?.resumeOnly === true;
@@ -1030,6 +1134,7 @@ function clearCatalogueCapabilities() {
   state.features.privateWoodlandChapterStudy = false;
   updateCheckoutTerms(null);
   delete state.features.publicInvitationOffer;
+  delete state.features.customerOfferReview;
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
   renderPublicOffer();
@@ -1071,6 +1176,9 @@ async function loadCatalogue() {
     state.features.sharedPreviewsEnabled = data?.sharedPreviewsEnabled === true;
     updateCheckoutTerms(data); state.features.catalogueConfirmed = true; catalogueStatus = 'ready';
     if((localPublicOfferPanel()||ordinaryPublicOfferPanel())&&!state.features.teamTestCheckoutOnly)state.features.publicInvitationOffer=data.publicInvitationOffer;
+    if(localOfferReviewPanel()&&data.customerOfferReview&&data.checkoutEnabled===false&&data.sandboxPrice===null&&
+      data.paymentCheckEnabled===false&&!['resumeOnly','hostingOffer','saleEndsAt','testSubscriptionsEnabled','teamTestCheckoutOnly'].some(key=>Object.hasOwn(data,key)))
+      state.features.customerOfferReview=data.customerOfferReview;
   } catch (error) {
     if (!current()) return false;
     clearCatalogueCapabilities(); state.templates = []; catalogueStatus = 'error';
@@ -1089,9 +1197,11 @@ if(localPublicOfferPanel()||ordinaryPublicOfferPanel()){
   // always uses the latest successfully confirmed catalogue state.
   window.addEventListener('shubhavele-public-offer-formatter-ready',renderPublicOffer);
   import('./customer-public-offer.js').then(module=>{
-    presentPublicOffer=module.presentCustomerPublicOffer;renderPublicOffer();
+    presentPublicOffer=module.presentCustomerPublicOffer;publicOfferReceipt=module.customerPublicOfferReviewReceipt;
+    samePublicOfferReceipt=module.sameCustomerPublicOfferReceipt;renderPublicOffer();
   }).catch(()=>renderPublicOffer());
   if(localPublicOfferPanel())$('customer-public-offer-refresh').addEventListener('click',()=>void loadCatalogue());
+  if(localOfferReviewPanel())$('customer-local-offer-review-check').addEventListener('click',()=>void checkCurrentLocalOffer());
   renderPublicOffer();
 }
 function invitationListControls() {
@@ -1496,6 +1606,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
+  renderLocalOfferReview();
   clearSuggestionStatus();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   const initialFocus=document.activeElement;let moved=false;
@@ -1641,6 +1752,7 @@ function renderEditor({ focus = false } = {}) {
     }
   }
   renderSavedDraftVersion();
+  renderLocalOfferReview();
   renderSuggestionStatus();
   renderGuestbookOwner();rsvpAggregateUI?.render();
   renderOwnerCeremonies();
@@ -1834,6 +1946,7 @@ async function flushDraft() {
     if(pendingNotice!==null)clearTimeout(pendingNotice);
     if (state.flight === job) {
       state.flight = null;
+      renderLocalOfferReview();
       if (retry) retry.disabled = false;
       if(state.inv===inv&&formalCandidate(inv)) { renderFormalReview(); void refreshFormalReview(); }
       if(state.inv===inv)designCopyUI?.render();
@@ -2663,7 +2776,7 @@ async function uploadFile(file, sectionId = '') {
     showImageUploadFeedback(inv, sectionId, 'Choose a nonempty JPEG, PNG or WebP image.', true);
     return;
   }
-  state.uploading++;
+  state.uploading++;renderLocalOfferReview();
   clearSuggestionStatus();
   designCopyUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
@@ -2696,7 +2809,7 @@ async function uploadFile(file, sectionId = '') {
   } catch (error) {
     showImageUploadFeedback(inv, sectionId, imageUploadError(error), true);
   } finally {
-    state.uploading--;
+    state.uploading--;renderLocalOfferReview();
     designCopyUI?.render();
     renderImageUploadControls();
   }
