@@ -356,7 +356,38 @@ export function createCustomerPlanningController({readContext,api,refreshMarker,
    }
   }
  }
- select.addEventListener('click',()=>void write('select'));
+ select.addEventListener('click',async()=>{
+  // The existing write temporarily disables this exact focused selector.
+  // Restore it only after a confirmed same-scope Choose/Hide; no navigation
+  // or focus change while the actual request waits may be overridden.
+  const c=fresh(),m=active,before=data;
+  if(!c||!m||!before||document.hidden||document.activeElement!==select){await write('select');return;}
+  let moved=false;
+  const watchFocus=e=>{if(e.target!==select&&e.target!==document.body)moved=true;};
+  const watchPointer=()=>{moved=true;};
+  const watchKey=e=>{if(['Tab','PageUp','PageDown','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))moved=true;};
+  document.addEventListener('focusin',watchFocus);
+  document.addEventListener('pointerdown',watchPointer,true);
+  document.addEventListener('wheel',watchPointer,true);
+  document.addEventListener('keydown',watchKey,true);
+  document.addEventListener('visibilitychange',watchPointer);
+  window.addEventListener('blur',watchPointer);
+  const seq=sequence+1;
+  try{
+   await write('select');
+   if(!moved&&!document.hidden&&current(c,m,seq)&&data&&data.version===before.version+1&&
+      data.configRef===before.configRef&&data.selected===!before.selected&&
+      !loading&&!mutating&&!needsCheck&&!conflict&&!leaseFor()&&!panel.hidden&&!detail.hidden&&!select.hidden&&!select.disabled&&
+      (document.activeElement===select||document.activeElement===document.body))select.focus({preventScroll:true});
+  }finally{
+   document.removeEventListener('focusin',watchFocus);
+   document.removeEventListener('pointerdown',watchPointer,true);
+   document.removeEventListener('wheel',watchPointer,true);
+   document.removeEventListener('keydown',watchKey,true);
+   document.removeEventListener('visibilitychange',watchPointer);
+   window.removeEventListener('blur',watchPointer);
+  }
+ });
  save.addEventListener('click',()=>void write('save'));
  check.addEventListener('click',async()=>{
   // A normal explicit check disables the focused button while its GET is
