@@ -55,7 +55,7 @@ function getDialog(title,fields,saveLabel,handle,danger=false){
  const f=$('form',dialog);
  const currentDialog=()=>dialog.open&&dialogGeneration===generation&&$('form',dialog)===f;
  const currentView=()=>currentDialog()&&sequence===view;
- $('[data-cancel]',dialog).onclick=()=>dialog.close();f.onsubmit=async ev=>{ev.preventDefault();if(!f.reportValidity())return;const vals=Object.fromEntries(new FormData(f));Object.keys(vals).forEach(k=>vals[k]=String(vals[k]).trim());const submit=$('[type=submit]',f);submit.disabled=true;try{await handle(vals,currentView);if(currentDialog())dialog.close()}catch(err){$('.sk-error',f).textContent=err.message||'The change was not saved.'}finally{submit.disabled=false}};dialog.showModal();return f;
+ $('[data-cancel]',dialog).onclick=()=>dialog.close();f.onsubmit=async ev=>{ev.preventDefault();if(!f.reportValidity())return;const vals=Object.fromEntries(new FormData(f));Object.keys(vals).forEach(k=>vals[k]=String(vals[k]).trim());const submit=$('[type=submit]',f);submit.disabled=true;$('.sk-error',f).textContent='';try{await handle(vals,currentView);if(currentDialog())dialog.close()}catch(err){$('.sk-error',f).textContent=err.message||'The change was not saved.'}finally{submit.disabled=false}};dialog.showModal();return f;
 }
 async function projectForm(p){
  const intent=++projectFormIntent,view=sequence,opening=dialogGeneration;

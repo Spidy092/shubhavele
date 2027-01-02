@@ -133,3 +133,21 @@ test('older failed review remains isolated from newer dialog',async()=>{
  assert.equal(form.error.textContent,'Fictional stale failure');assert.deepEqual(f.notes,[]);assert.deepEqual(f.draws,[]);assert.deepEqual(f.frames,[]);
  assert.equal(f.operations.length,1);
 });
+
+for(const review of [false,true]){
+ test((review?'Review':'Record')+' deliberate valid retry clears only the previous attempt alert while pending',async()=>{
+  const f=fixture(review);f.open(f.a);const form=f.dialog.form,vals=f.openedValues;
+  const first=f.submit(form,vals);f.pending[0].reject(Error('Fictional first attempt failed'));await first;
+  assert.equal(form.error.textContent,'Fictional first attempt failed');assert.equal(form.submit.disabled,false);
+  form.reportValidity=()=>false;await f.submit(form,vals);
+  assert.equal(form.error.textContent,'Fictional first attempt failed');assert.equal(form.submit.disabled,false);assert.equal(f.operations.length,1);
+  form.reportValidity=()=>true;const retry=f.submit(form,vals);
+  try{
+   assert.equal(form.submit.disabled,true);assert.equal(form.error.textContent,'');assert.equal(f.operations.length,2);
+   assert.equal(f.dialog.open,true);assert.equal(f.dialog.form,form);assert.deepEqual(form.vals,vals);
+  }finally{f.pending[1].reject(Error('Fictional second attempt failed'));await retry;}
+  assert.equal(form.error.textContent,'Fictional second attempt failed');assert.equal(form.submit.disabled,false);
+  assert.equal(f.dialog.open,true);assert.equal(f.dialog.form,form);assert.deepEqual(form.vals,vals);
+  assert.equal(f.operations.length,2);assert.deepEqual(f.draws,[]);assert.deepEqual(f.notes,[]);assert.deepEqual(f.frames,[]);
+ });
+}
