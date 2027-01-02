@@ -74,25 +74,9 @@ git show 03fc7fca55920846872606f0bd6e92b461424c10:docs/agents/agent-3/review-60-
 git diff --stat c6976d46a3835fe546dd0a6bca7027057207be85...03fc7fca55920846872606f0bd6e92b461424c10
 ```
 
-## First session
+## Starting work
 
-1. Read [AGENTS.md](AGENTS.md), [engineering map](docs/phase0/README.md), [agent protocol](docs/phase0/01-agents.md), [status history](docs/PROJECT-STATUS.md) and the assigned ticket. Preserve uncommitted work. Run in a clean authorized checkout. Use a separate worktree per agent.
-2. Check git status, fetch remote refs and compare the live PR heads, base and file diffs. Check automatic Pages and Worker deployment triggers before pushing. Never force push, delete another agent's work or merge all historical branches.
-3. Check the merged decision log and work register. Review the remaining engineering and release dependencies individually.
-4. Review the PR inventory below before writing code. Do not duplicate an existing change. Freeze an exact integrated revision for QA. Never infer deployed behavior from a branch name, receipt date, build, or a successful HTTP response alone.
-5. After every batch push the scoped branch, record SHA, PR, remaining blockers, exact test results and next action. Check remote SHA matches local HEAD. Never rely on a /tmp file or chat-only handoff. If an agent runs out of tokens, transfer ownership explicitly. Never wait on an inactive agent when independent work is available.
-
-```sh
-git status --short --branch
-git fetch origin --prune
-git rev-parse origin/main
-git log -8 --oneline origin/main
-git branch -r --no-merged origin/main
-gh pr list --state open --limit 100
-gh pr view 103 --json state,headRefOid,baseRefName,mergeable,statusCheckRollup
-```
-
-Use the GitHub connector if gh is unavailable. Keep private media, credentials, verification links, inbox contents, personal identity, MFA seeds, raw backups and secrets out of Git, chat and logs. Reauthorize the repository and provider accounts through their own sign-in flows when changing subscriptions or machines. A Git clone does not restore Cloudflare data, secret values, account grants or unsaved local work.
+Follow [AGENTS.md](AGENTS.md) for routine development. The dated release inventory below is background. For integration, check the current target branch, overlapping work and deployment triggers. Preserve other contributors’ work and keep private data out of logs. Confirm the exact revision and relevant checks before release.
 
 ## Ownership and immediate work
 
@@ -200,4 +184,4 @@ A new agent needs repository access, the pinned toolchain, provider authorizatio
 
 ## Copy into a new agent session
 
-> Read AGENT-HANDOFF.md and AGENTS.md in Spidy092/shubhavele. Start with docs/phase0/design-readiness/10-readiness.md and follow the UI/UX workflow above for every affected product surface. Read the Shubhavele design skill, its SaaS reference library and UX-01 before UI work. Check main, open PRs and provider evidence before editing. Report which scope you own, work on the highest unblocked item, test it, push the scoped branch and provide the verified remote SHA and handover. Preserve owner approvals, existing customer authentication and restricted release gates. Never claim deployed or accepted without evidence. If blocked, document the specific missing dependency and continue independent work.
+> Follow AGENTS.md. Work directly on the requested feature, run relevant tests and report the result. Check this handover only where the task depends on a prior decision or release.
