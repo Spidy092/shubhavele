@@ -154,6 +154,7 @@ test('C07 isolated canonical renderer first-live calendar receipt recovers nativ
  assert.deepEqual(await faultState(),{mode:'lost',firstAttempts:2,firstWrites:1,firstConditions:['*','*']});
  await fault('off');await due();await failClosed(await retry());
  const settled=await receipts(),activation=JSON.parse(settled.activation_json),raw=JSON.parse(settled.receipt_json);
+ assert.ok(raw&&activation,'First receipt must survive retry: '+JSON.stringify((await jobs()).map(j=>({generation:j.generation,work_state:j.work_state,last_error:j.last_error,attempts:j.attempts}))));
  assert.equal(settled.target_json,registration.target_json);assert.equal(settled.sold_json,registration.sold_json);
  assert.deepEqual(raw,{publicId:before.public_id,generation:1,revisionId:scope.paidRevisionId,kind:'calendar-first-live-v1',months:12,calendar:'Asia/Kolkata',sha256:target.sha256,bodySha256:target.bodySha256,uploaded:first.uploaded,version:first.version,etag:first.etag});
  assert.deepEqual(activation.soldTerm,sold.soldTerm);
@@ -178,7 +179,20 @@ test('C07 isolated canonical renderer first-live calendar receipt recovers nativ
  assert.deepEqual(await financial(),financialBefore);assert.deepEqual(financialBefore[3],[originalPin]);
  const gatewayAfter=await evidence();assert.equal(gatewayAfter.creates,gatewayBefore.creates);assert.equal(gatewayAfter.confirmations,gatewayBefore.confirmations);
  await run();assert.deepEqual(await snapshot(),fixed);assert.deepEqual(await snapshot(archive2),fixedArchive);assert.deepEqual(await receipts(),settled);
+ // Real later owner edit and republish, on the same paid invitation and link.
+ // This is a new generation, never a second activation or payment.
+ const edited=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({version:saved.version,draft:{...created.draft,title:'Fictional C07 updated invitation',celebrants:'Fictional couple'}})}),200);
+ assert.ok(edited.version>saved.version);
+ const republished=await json(await post(api+'/publish',{idempotencyKey:'fixture-c07-republish'},cookie),202);
+ assert.equal(republished.generation,3);assert.equal((await jobs())[2].expires_at,activation.expiresAtMs);
+ await run();
+ const newer=await publication();assert.equal(newer.liveGeneration,3);assert.equal(newer.hostingExpiresAt,activation.expiresAtMs);
+ assert.equal(new URL(newer.url,origin).href,guestUrl);
+ const repub=await snapshot();assert.equal(repub.metadata.generation,'3');assert.equal(repub.metadata.expiresAt,String(activation.expiresAtMs));
+ assert.match(await guestCheck(guest,200),/Fictional C07 updated invitation/);
+ assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(archive1),archived);assert.deepEqual(await snapshot(archive2),fixedArchive);
+ assert.deepEqual(await financial(),financialBefore);const lastGateway=await evidence();assert.deepEqual(lastGateway,gatewayAfter);
  assert.deepEqual(await faultState(),{mode:'off',firstAttempts:2,firstWrites:1,firstConditions:['*','*']});
  assert.deepEqual(outgoing,[]);
- t.diagnostic('Local #730 native application/Naadu canonical renderer joined #781 fictional pre-capture sold pin with gen1 first live write failure and lost ACK, validated archive/native uploaded receipt, gen2 fixed bridge same paid revision/body/URL and one synthetic charge. No actual publishing/provider, production activation or formal C07/E06 acceptance.');
+ t.diagnostic('Local #730 native application/Naadu canonical renderer joined #781 fictional pre-capture sold pin with gen1 first live write failure and lost ACK, validated archive/native uploaded receipt, gen2 fixed bridge same paid revision/body/URL and later owner republish preserving expiry, one synthetic charge. No actual publishing/provider, production activation or formal C07/E06 acceptance.');
 });
