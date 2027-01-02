@@ -32,6 +32,10 @@ const paidCopyLocal=publicBuild.target==='apex-primary'&&process.env.SHUBHAVELE_
  process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.INVITATION_DESIGN_COPY_LOCAL==='true'&&process.env.INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL==='local-v1'&&
  process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
  typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
+const calendarReviewLocal=publicBuild.target==='apex-primary'&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
+ process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.TEST_CUSTOMER_FROZEN_CEREMONY_REVIEW==='local-v1'&&
+ process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
+ typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 const guestbookOrigin=process.env.APP_ORIGIN;
@@ -56,6 +60,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
     <link rel="modulepreload" href="/app/formal-invitation-editor.js" />
     <link rel="modulepreload" href="/app/design-copy.js" />
     {designSwitchLocal && <link rel="modulepreload" href="/app/customer-template-switch.js" />}
+    {calendarReviewLocal && <link rel="modulepreload" href="/app/customer-ceremony-calendar.js" />}
     <link rel="modulepreload" href="/app/customer-planning.js" />
     <link rel="modulepreload" href="/app/customer-registration-drafts.js" />
     <link rel="modulepreload" href="/app/customer-hosting-presentation.js" />
@@ -566,6 +571,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
             <p id="owner-ceremony-move-status" class="studio-small" role="status" aria-atomic="true"></p>
             <ol id="owner-ceremony-list" class="studio-section-list"></ol>
           </section>
+          {calendarReviewLocal && <section class="studio-card" id="customer-ceremony-calendar" data-local-origin={switchOrigin} aria-label="Review event programme and calendar" hidden></section>}
           <section class="studio-card" id="formal-sections-panel" aria-labelledby="sections-title">
             <h2 id="sections-title">Sections</h2>
             <p class="studio-small">Hide a section to keep its content. Delete it to remove it from your draft. Duplicated sections start hidden.</p>
