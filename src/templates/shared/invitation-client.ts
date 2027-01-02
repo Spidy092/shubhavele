@@ -1017,11 +1017,11 @@ function wireAmbientParticles(root: HTMLElement, preference: MediaQueryList) {
   }
 }
 
-export function wireInvitation(root: HTMLElement) {
+export function wireInvitation(root: HTMLElement, sharedPreference?: MediaQueryList) {
   const button = root.querySelector<HTMLButtonElement>('[data-open]');
   const scene = root.querySelector<HTMLElement>('[data-scene]');
   const details = root.querySelector<HTMLElement>('#details-title');
-  const preference = window.matchMedia(reducedMotion);
+  const preference = sharedPreference ?? window.matchMedia(reducedMotion);
 
   const openingLabel = button?.textContent ?? '';
   const enhanced = root.hasAttribute('data-chapter-opening');
