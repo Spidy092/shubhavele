@@ -20,7 +20,7 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'd19586a3a7828be50390ed5b4ac3891ef5b960dc'
+          test "$(git rev-parse HEAD^)" = '8c6a1a99625bf5edd02dc44aa5d156e75cd545d5'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-copy-status-current-scope.yml'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
           test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
@@ -46,7 +46,7 @@ jobs:
           test "$(git hash-object workers/application/media.mjs)" = 4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf
           test "$(git hash-object tests/customer-private-preview-native-held-save.browser.mjs)" = 556e568b12e7fea78b4f98b7449aac7477c250d8
           test "$(git hash-object public/app/customer-hosting-presentation.js)" = aa2183e26dfc1ff8b884b89b0b9cfe9923040208
-          test "$(git hash-object tests/customer-hosting-canonical-cutoff.browser.mjs)" = 1738f6cbfa2248dd4152764f240d3f0031506d9c
+          test "$(git hash-object tests/customer-hosting-canonical-cutoff.browser.mjs)" = 8d68c78f9792b4ee98a7f7949881cc7f45c8481c
           test "$(git hash-object tests/customer-hosting-presentation.test.mjs)" = fb14b5d3ef6f4e695c24557a90adeea50f68a112
           test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = 98bb50da5f88728d18a6bdf125f3ab0f46e5f0d2
       - name: Install locked dependencies and Chromium
