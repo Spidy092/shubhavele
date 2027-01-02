@@ -794,6 +794,22 @@ export async function retryPublication(env, { ownerId, invitationId, generation,
   await ownerInvitation(env, ownerId, invitationId);
   return runPublicationJobs(env, {render, onlyRetry:{invitationId,generation}});
 }
+function localPublicationFailureReceiptsEnabled(env) {
+  return env.APP_ENV === 'development' && env.AUTH_LOCAL_DEV === 'true' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_ORIGIN || '') &&
+    env.TEST_SUPPORT_INTAKE === 'enabled' &&
+    env.TEST_PUBLICATION_FAILURE_RECEIPTS === 'enabled' && env.TEAM_TEST_ONLY !== 'true';
+}
+
+// Fixed operational categories only. Never retain a thrown message, arbitrary
+// PublicationError code, customer/provider detail, payer or lease credential.
+function localPublicationFailureCategory(code) {
+  if (code === 'publication-infrastructure-error') return 'infrastructure';
+  if (code === PUBLICATION_MEDIA_UNAVAILABLE) return 'media-unavailable';
+  if (['recovery-history-missing','recovery-history-conflict','recovery-history-malformed','recovery-history-unavailable'].includes(code)) return 'history-unverified';
+  return 'other';
+}
+
 export async function runPublicationJobs(env, { render, limit = 1, onlyRetry } = {}) {
   if (typeof render !== 'function') throw new TypeError('A trusted publication renderer is required');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new TypeError('Invalid job limit');
@@ -808,12 +824,44 @@ export async function runPublicationJobs(env, { render, limit = 1, onlyRetry } =
     } catch (error) {
       const code = error instanceof PublicationError ? error.code : 'publication-infrastructure-error';
       const nextAttempt = date() + Math.min(900_000, 1_000 * 2 ** Math.min(row.attempts, 10));
-      await operation(env, `
+      const retry = operation(env, `
         UPDATE publication_jobs SET work_state='retry', lease_id=NULL, lease_until=NULL,
           last_error=CASE WHEN last_error IN ${RECOVERY_HISTORY_ERRORS} AND ? NOT IN ${RECOVERY_HISTORY_ERRORS}
             THEN last_error ELSE ? END, next_attempt_at=?
         WHERE invitation_id=? AND generation=? AND lease_id=?`,
-        code, code, nextAttempt, row.invitation_id, row.generation, leaseId).run();
+        code, code, nextAttempt, row.invitation_id, row.generation, leaseId);
+      if (localPublicationFailureReceiptsEnabled(env) && row.kind === 'live' &&
+          row.generation === 1 && row.request_key?.startsWith('purchase:')) {
+        // Same D1 atomic batch: the receipt SELECT sees the winning failure
+        // lease/attempt; the unchanged retry UPDATE consumes that lease.
+        // A replaced/expired lease, superseded generation or unrelated paid
+        // order can never mint a receipt. No actual case, grant or association.
+        const receipt = operation(env, `
+          INSERT INTO local_publication_failure_receipts
+            (invitation_id,generation,attempt,failure_category,recorded_at)
+          SELECT j.invitation_id,j.generation,j.attempts,?,
+            CAST(unixepoch('subsec')*1000 AS INTEGER)
+          FROM publication_jobs j
+          JOIN entitlements e ON e.invitation_id=j.invitation_id
+          JOIN payment_orders o ON o.id=e.order_id AND o.invitation_id=j.invitation_id
+            AND o.revision_id=j.revision_id
+          JOIN revisions r ON r.id=j.revision_id AND r.invitation_id=j.invitation_id
+          WHERE j.invitation_id=? AND j.generation=? AND j.generation=1
+            AND j.kind='live' AND j.revision_id=? AND j.request_key=?
+            AND j.request_key='purchase:'||o.id AND o.state='paid' AND o.paid_at IS NOT NULL
+            AND EXISTS(SELECT 1 FROM payment_captures c WHERE c.order_id=o.id AND c.amount_paisa=o.amount_paisa AND c.currency=o.currency)
+            AND j.work_state='running' AND j.attempts=? AND j.lease_id=?
+            AND j.lease_until>CAST(unixepoch('subsec')*1000 AS INTEGER)
+            AND NOT EXISTS(SELECT 1 FROM publication_jobs n
+              WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation)
+            AND NOT EXISTS(SELECT 1 FROM local_publication_failure_receipts f
+              WHERE f.invitation_id=j.invitation_id AND f.generation=j.generation AND f.attempt=j.attempts)`,
+          localPublicationFailureCategory(code), row.invitation_id, row.generation,
+          row.revision_id, row.request_key, row.attempts, leaseId);
+        await env.DB.batch([receipt, retry]);
+      } else {
+        await retry.run();
+      }
       counts.retry = (counts.retry || 0) + 1;
     }
   }
