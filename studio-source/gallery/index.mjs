@@ -141,7 +141,9 @@ export function mountGallery(root,ctx){
  }
  function roleButton(r,label){return btn(label,()=>{role=r;filter='';page=1;compare=[];lastStatus='';draw()},r===role?'active':'',{'aria-pressed':String(r===role)})}
  function draw(){
-  if(!active)return;const s=state(), approved=s.approvals.at(-1),filtered=filterPhotos(photos,group,filter,s);page=Math.max(1,Math.min(page,Math.ceil(filtered.length/24)));compare=clearId(compare);
+  if(!active)return;
+  if(group&&!photos.some(p=>p.ceremony===group)){group='';page=1;}
+  const s=state(), approved=s.approvals.at(-1),filtered=filterPhotos(photos,group,filter,s);page=Math.max(1,Math.min(page,Math.ceil(filtered.length/24)));compare=clearId(compare);
   const shell=E('section',{class:'pg-shell','aria-label':'Photo gallery and proofing'});
   const status=E('p',{class:'pg-status','data-gallery-status':'',role:'status',text:lastStatus});
   const groups=[...new Set(photos.map(p=>p.ceremony).filter(Boolean))];
