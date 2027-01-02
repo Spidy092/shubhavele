@@ -19,12 +19,25 @@ const digest=html=>createHash('sha256').update(html).digest('hex');
 const wrapper=`
 import app from './workers/application/index.mjs';
 import {getIdentity} from './workers/application/auth.mjs';
-import {queuePublication,PublicationError} from './workers/application/publication.mjs';
+import {queuePublication,getPublicationStatus,PublicationError} from './workers/application/publication.mjs';
 import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';
 const fixture=checkoutFixture(app);
 let mode='off',firstAttempts=0,firstWrites=0,firstConditions=[];
 export default {async fetch(req,env,ctx){
  const path=new URL(req.url).pathname;
+ if(path==='/__fixture/grace-clock-status'&&req.method==='POST'){
+  // Native session verified at the real clock, then only the disposable
+  // owner-status function observes a deterministic future boundary.
+  if(env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.TEST_HOSTING_CALENDAR_GUEST_GRACE!=='local-v1'||new URL(req.url).origin!==env.APP_ORIGIN)return new Response(null,{status:404});
+  const identity=await getIdentity(req,env);
+  if(!identity?.emailVerified)return Response.json({error:'not-authorized'},{status:401});
+  const {clock,invitationId}=await req.json();
+  if(!Number.isSafeInteger(clock)||clock<=0)return new Response(null,{status:400});
+  const previous=Date.now;Date.now=()=>clock;
+  try{return Response.json(await getPublicationStatus(env,{ownerId:identity.id,invitationId}));}
+  catch(e){if(e instanceof PublicationError)return Response.json({error:e.code},{status:e.status});throw e;}
+  finally{Date.now=previous;}
+ }
  if(path==='/__fixture/grace-clock-queue'&&req.method==='POST'){
   // Disposable harness-only seam: verify the actual native session using
   // the actual clock, then call the existing queue with a controlled clock.
@@ -314,6 +327,29 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
   await assertGrace(repub,activation.expiresAtMs);assert.match(repub.html,/Fictional C07 updated invitation/);
   assert.equal(fixed.metadata.guestAccessEndsAt,repub.metadata.guestAccessEndsAt);
   assert.deepEqual(await snapshot(),repub);
+  // Exact actual native owner readback on the latest same-link generation.
+  // getPublicationStatus returns publicPath; the ordinary application route
+  // already maps this exact field to url. Do not fabricate a route response.
+  const paidEnds=activation.expiresAtMs,guestEnds=paidEnds+graceDays*dayMs;
+  const beforeStatus={live:await snapshot(),jobs:await jobs(),observed:await observed(),receipt:await receipts(),financial:await financial(),gateway:await evidence()};
+  const ownerStatusAt=(clock,invitationId=created.id,session=cookie)=>post('/__fixture/grace-clock-status',{clock,invitationId},session);
+  for(const [clock,phase,visible] of [[paidEnds-1,'active',true],[paidEnds,'grace',true],[guestEnds-1,'grace',true],[guestEnds,'expired',false]]){
+   const dto=await json(await ownerStatusAt(clock),200);
+   assert.equal(dto.state,visible?'live':'expired');
+   assert.equal(dto.publicId,visible?before.public_id:null);
+   assert.equal(dto.publicPath,visible?new URL(guestUrl).pathname:null);
+   if(visible)assert.equal(new URL(dto.publicPath,origin).href,guestUrl);
+   assert.equal(dto.hostingExpiresAt,paidEnds);assert.equal(dto.liveGeneration,3);assert.equal(dto.pending,null);
+   assert.deepEqual(dto.hostingGuestAccess,{contract:'hosting-guest-access/v1',paidTermEndsAtMs:paidEnds,guestAccessEndsAtMs:guestEnds,graceDays:15,phase,observedAtMs:clock});
+   assert.deepEqual(await snapshot(),beforeStatus.live);assert.deepEqual(await jobs(),beforeStatus.jobs);
+   assert.deepEqual(await observed(),beforeStatus.observed);assert.deepEqual(await receipts(),beforeStatus.receipt);
+  }
+  assert.deepEqual(await json(await ownerStatusAt(paidEnds,created.id,''),401),{error:'not-authorized'});
+  assert.deepEqual(await json(await ownerStatusAt(paidEnds,crypto.randomUUID()),404),{error:'invitation-not-found'});
+  assert.deepEqual(await snapshot(),beforeStatus.live);assert.deepEqual(await jobs(),beforeStatus.jobs);
+  assert.deepEqual(await observed(),beforeStatus.observed);assert.deepEqual(await receipts(),beforeStatus.receipt);
+  assert.deepEqual(await financial(),beforeStatus.financial);assert.deepEqual(await evidence(),beforeStatus.gateway);
+  t.diagnostic('Actual authenticated native owner readback at paid E-1/E and guest G-1/G observes exact active/grace/expired policy and stable publicPath, then null at cutoff; no publication state, receipt, financial, or R2 rewrite. Test clock never enters real auth or product route.');
  }else assert.match(await guestCheck(guest,200),/Fictional C07 updated invitation/);
  assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(archive1),archived);assert.deepEqual(await snapshot(archive2),fixedArchive);
  assert.deepEqual(await financial(),financialBefore);const lastGateway=await evidence();assert.deepEqual(lastGateway,gatewayAfter);
