@@ -21,7 +21,7 @@ function project(list){
  if(initial)pinProject(initial.id);
  return initial;
 }
-let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false,projectFormIntent=0,dialogGeneration=0,clientQueuePending=false;
+let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false,projectFormIntent=0,dialogGeneration=0,clientQueuePending=false,briefRefreshProject=null;
 const mayLeave=destination=>typeof cleanup?.mayLeave!=='function'||cleanup.mayLeave(destination);
 function openRoute(tab,scroll=true){
  // The caller already checked the mounted component. Push once; don't
@@ -47,6 +47,7 @@ dialog.addEventListener('close',()=>{
  dialog.replaceChildren();
  if(projectQueuePending){projectQueuePending=false;refreshProjectQueue?.();}
  if(clientQueuePending){clientQueuePending=false;if(route==='clients')draw();}
+ if(route==='overview'&&briefRefreshProject!==null){const id=briefRefreshProject;briefRefreshProject=null;if(tabProject===id)draw();}
 });
 function getDialog(title,fields,saveLabel,handle,danger=false){
  const generation=++dialogGeneration,view=sequence;
@@ -87,13 +88,26 @@ function deleteRecord(kind,item){const isP=kind==='project';getDialog('Delete '+
 function briefDesk(p){
  const actual=projects().find(row=>row.id===p.id);if(!actual){announce('This project is no longer available.');return;}
  const rev=(actual.briefRevisions||[]).find(r=>r.fields.some(f=>!f.decision));
- const back=()=>{draw();announce('Brief saved on this browser. Nothing was published or sent.');requestAnimationFrame(()=>main.querySelector('[data-brief]')?.focus({preventScroll:true}));};
+ const back=currentView=>{
+  if(currentView()){
+   draw();announce('Brief saved on this browser. Nothing was published or sent.');
+   const view=sequence,generation=dialogGeneration;
+   requestAnimationFrame(()=>{
+    if(!dialog.open&&sequence===view&&dialogGeneration===generation&&route==='overview'&&tabProject===actual.id)
+     main.querySelector('[data-brief]')?.focus({preventScroll:true});
+   });
+  }else if(route==='overview'&&tabProject===actual.id){
+   if(dialog.open)briefRefreshProject=actual.id;else draw();
+  }else if(route==='projects'){
+   if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();
+  }
+ };
  if(!rev){
   const fields=Object.entries(BRIEF_FIELDS).map(([k,label])=>formField(label,k,'','maxlength="'+({partnerOne:70,partnerTwo:70,date:10,venue:180}[k])+'"',k==='venue',k==='date'?'date':'text')).join('');
-  getDialog('Record a received brief','<p>For this project only. Enter changes received by your team, not the existing details. Leave missing fields blank. Recording does not edit the project or verify who supplied the information.</p><div class="sk-fields">'+fields+'</div>','Save for review',async vals=>{await recordReceivedBrief(actual,vals);back()});return;
+  getDialog('Record a received brief','<p>For this project only. Enter changes received by your team, not the existing details. Leave missing fields blank. Recording does not edit the project or verify who supplied the information.</p><div class="sk-fields">'+fields+'</div>','Save for review',async (vals,currentView)=>{await recordReceivedBrief(actual,vals);back(currentView)});return;
  }
  const fields=rev.fields.filter(f=>!f.decision).map(f=>'<label class="wide"><strong>'+e(BRIEF_FIELDS[f.key])+'</strong><small>When recorded: '+e(f.baseline||'Not set')+' · Now: '+e(actual[f.key]||'Not set')+' · Proposed: '+e(f.proposed)+'</small>'+(f.baseline!==(actual[f.key]||'')?'<small>Changed since the brief was opened. Compare before applying.</small>':'')+'<select name="'+e(f.key)+'"><option value="later">Decide later</option><option value="use">Use proposed</option><option value="keep">Keep current</option></select></label>').join('');
- getDialog('Review received details','<p>Local staff transcription, not verified client approval. Only fields you decide change. Nothing is published.</p><div class="sk-fields">'+fields+'</div>','Save decisions',async vals=>{await decideReceivedBrief(actual,rev.id,vals);back()});
+ getDialog('Review received details','<p>Local staff transcription, not verified client approval. Only fields you decide change. Nothing is published.</p><div class="sk-fields">'+fields+'</div>','Save decisions',async (vals,currentView)=>{await decideReceivedBrief(actual,rev.id,vals);back(currentView)});
 }
 function overview(p,ctx,ticket){
  const linked=clients().find(c=>c.id===p.clientId);
@@ -180,7 +194,7 @@ function records(kind){
  applyFilters();
 }
 const loaders={gallery:()=>import('../gallery/index.mjs').then(x=>x.mountGallery),album:()=>import('../album/index.js').then(x=>x.mountAlbum),invites:()=>import('../invites/index.js').then(x=>x.mountInvites)};
-async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;clientQueuePending=false;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
+async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;clientQueuePending=false;briefRefreshProject=null;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
  const ps=projects(),p=project(ps);
  pick.replaceChildren(...ps.map(p=>new Option(p.title,p.id)));
  pick.disabled=!ps.length;
