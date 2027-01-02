@@ -230,6 +230,11 @@ pick.onchange=()=>choose(pick.value,route==='projects'||route==='clients'?'overv
 // Ordinary worktable links are checked before changing browser history. For
 // direct hashes and browser Back/Forward, hashchange below is the fallback.
 document.addEventListener('click',event=>{
+ // The local skip fragment is not a worktable route. Keep the current hash,
+ // mounted editor and any unsaved review; move only focus and scroll.
+ if(!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&event.target.closest?.('a.sk-skip[href="#studio-main"]')){
+  event.preventDefault();main.focus({preventScroll:true});main.scrollIntoView({block:'start'});return;
+ }
  const link=event.target.closest?.('a[data-nav]'),tab=link?.dataset.nav;
  if(!link||typeof cleanup?.mayLeave!=='function'||!Object.hasOwn(labels,tab)||tab===route||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  event.preventDefault();if(mayLeave('the '+labels[tab].toLowerCase()+' desk'))openRoute(tab);
