@@ -1723,7 +1723,19 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     upsertVerifiedInvite(item);
     const shouldFocus=focusEditor&&!moved;
     renderInvites();
-    renderEditor({focus:shouldFocus,beforeFocus:beforeEditorFocus});
+    if(beforeEditorFocus){
+      // Render selected data synchronously. On the cold owned-link path the
+      // existing collection observer is queued by the saved-list redraw.
+      // Let it decorate before revealing and scrolling the hidden workspace.
+      renderEditor({focus:false});
+      await Promise.resolve();
+      if(!current())return false;
+      const mayFocus=beforeEditorFocus()&&!scopeMask&&!document.hidden;
+      if(shouldFocus&&!moved&&mayFocus){
+        $('editor-title').focus({preventScroll:true});
+        $('editor').scrollIntoView({block:'start',behavior:'instant'});
+      }
+    }else renderEditor({focus:shouldFocus,beforeFocus:beforeEditorFocus});
     // Existing preview, publication and checkout interfaces remain read-only here.
     if(formalCandidate()) void refreshFormalReview();
     else await Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
