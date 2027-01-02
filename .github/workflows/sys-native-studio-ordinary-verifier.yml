@@ -1,0 +1,49 @@
+name: SYS ordinary Studio native browser verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-ordinary-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object studio-source/invites/index.js)" = "d71fdd8e337441d5e74d77b85817fe2659eb8def"
+          test "$(git hash-object studio-source/invites/designs.js)" = "51de41335c544d5ce0e8a9e71daa00265688bf41"
+          test "$(git hash-object studio-source/invites/exports.js)" = "ae70a7a5d7946ee584b8b0d225316a4c47822ba1"
+          test "$(git hash-object studio-source/invites/invites.css)" = "1a35191c0ddfb324f7b62ed957e21d446269c0ad"
+          test "$(git hash-object studio-source/web/app.js)" = "5100803b3185a11f01e9d9a819728b855298fccb"
+          test "$(git hash-object studio-source/web/store.js)" = "f07119274a3e4c7bcd6b788dd0e4b49611dae89e"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object studio-source/service/costing-pilot.mjs)" = "91ed7b9cd0d215f98b3e00725a7e2264c3666b86"
+          test "$(git hash-object studio-source/album/index.js)" = "c61d3e7e7f759b92fc212683157d1d19931a4753"
+          test "$(git hash-object studio-source/album/model.mjs)" = "c39875fa7a6f95fed4880a6cbe150708d0a060b9"
+          test "$(git hash-object studio-source/album/portable.mjs)" = "252d7532a205df3491b92c2a4991fbc5e35d09c1"
+          test "$(git hash-object studio-source/album/pdf.mjs)" = "6642e71e78045540f082909ca752d731215f0b36"
+          test "$(git hash-object studio-source/album/media.mjs)" = "6fa5bca5b0418c3456de213d069827355b362ee0"
+          test "$(git hash-object studio-source/album/style.css)" = "045ddd92fae038c15bdfe7fc76431e962af6c1cd"
+          test "$(git hash-object src/pages/app/index.astro)" = "0d23b11c310b8b9b1c48fecb5aa82f713186dcbf"
+          test "$(git hash-object src/studio/trial-applicant-entry.mjs)" = "14fdde5be108bf8697700bebec86edb924de1c9c"
+          test "$(git hash-object tests/sys-native-studio-album-guards.browser.mjs)" = "dbe843b500e353aab477c3401730d5a0affdd813"
+          test "$(git hash-object tests/sys-native-studio-costing.browser.mjs)" = "da147332e669cb50743f56c73977cd2e19913aee"
+          test "$(git hash-object tests/sys-native-studio-portable-note.browser.mjs)" = "3b817bc575b06b40e0705fd722e9d8dc2530d9b8"
+          test "$(git hash-object tests/sys-native-studio-project-queue.browser.mjs)" = "04fa7ba279e2833d0645a8219060b9f0d22f9d5d"
+          test "$(git hash-object tests/sys-native-studio-stationery.browser.mjs)" = "0bf0ab49420d35d8265805f2b3a8b8feead1b299"
+          test "$(git hash-object tests/sys-native-studio-trial-description.browser.mjs)" = "6a93b796bcf76cb24451f9a6f26cb05df6cd92c4"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify six ordinary inert Studio browser files (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-album-guards.browser.mjs tests/sys-native-studio-costing.browser.mjs tests/sys-native-studio-portable-note.browser.mjs tests/sys-native-studio-project-queue.browser.mjs tests/sys-native-studio-stationery.browser.mjs tests/sys-native-studio-trial-description.browser.mjs
