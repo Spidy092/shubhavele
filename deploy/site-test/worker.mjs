@@ -1,3 +1,4 @@
+import {responses} from './responses.mjs';
 import {renderSVG} from 'uqr';
 import {siteOrigin,siteSession} from '../../workers/application/site-test-context.mjs';
 import {siteGuest,siteStatus,publishSiteTest,updateGuestCopy} from '../../workers/application/site-test-hosting.mjs';
@@ -11,6 +12,7 @@ const json=(value,status=200)=>Response.json(value,{status});
 const fail=(status,code)=>{throw Object.assign(Error(code),{status,code})};
 const absent=()=>fail(404,'not_found');
 const uuid='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+const responseRoute=new RegExp('^/(api/site-test/invitations|i/test)/('+uuid+')/responses$');
 const guest=new RegExp('^/i/test/('+uuid+')/(?:media/('+uuid+'))?$');
 const invitation=new RegExp('^/api/site-test/invitations/('+uuid+')/(orders|publication|qr)$');
 const orderPath=/^\/api\/site-test\/orders\/(shv_[a-f0-9]{32})(?:\/(verify-razorpay|preview))?$/;
@@ -60,6 +62,8 @@ async function handle(req,bindings,fetcher){
  const env={...bindings,APP_ORIGIN:siteOrigin,APP_ENV:'site-test',DB:bindings.TEST_DB,PUBLISHED_HTML:bindings.TEST_HTML,
   PAYMENT_TEST_PROVIDER:'razorpay',RAZORPAY_TEST_ENABLED:'true',PAYMENT_PRICE_PAISA:String(annualTest.amountPaisa),
   RAZORPAY_TEST_OFFER_KEY:annualTest.key,TEST_HOSTING_OFFER:JSON.stringify({key:annualTest.key})};
+ const route=responseRoute.exec(path);
+ if(route)return responses(req,env,route[2],route[1]==='api/site-test/invitations');
  const g=guest.exec(path);
  if(g&&['GET','HEAD'].includes(method))return siteGuest(env,g[1],method,g[2]);
  if(!/^rzp_test_[a-zA-Z0-9]+$/.test(env.RAZORPAY_TEST_KEY_ID)||!env.RAZORPAY_TEST_KEY_SECRET||!env.RAZORPAY_TEST_MERCHANT_REF)fail(503,'test_unavailable');
@@ -138,7 +142,9 @@ export async function siteFetch(req,env,fetcher){
  const headers=new Headers(r.headers);
  headers.set('Cache-Control','private, no-store');headers.set('X-Robots-Tag','noindex, nofollow');
  headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
- headers.set('Content-Security-Policy',"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+ const forms=responseRoute.test(new URL(req.url).pathname);
+ if(forms)headers.set('Referrer-Policy','same-origin');
+ headers.set('Content-Security-Policy',forms?"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'":"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
  return new Response(r.body,{status:r.status,headers});
 }
 export default {fetch(req,env){return siteFetch(req,env,(url,opts)=>fetch(url,opts))}};

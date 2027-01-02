@@ -10,7 +10,7 @@ import {emptyInvitation} from '../workers/shared/invitations.mjs';
 
 test('website Test checkout binds the owner, publishes only a verified revision and renews once per payment',async t=>{
  const origin='https://shubhavele.life',id=randomUUID(),secret='fictional_site_only',orderPath='/api/site-test/invitations/'+id;
- const bundle=await build({stdin:{contents:`import worker from './deploy/site-test/worker.mjs';export default {fetch(req,env){const request=new Request('https://shubhavele.life'+new URL(req.url).pathname,req);request.headers.set('origin','https://shubhavele.life');return worker.fetch(request,env)}}`,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['worker','workerd'],external:['node:*','cloudflare:*']});
+ const bundle=await build({stdin:{contents:`import worker from './deploy/site-test/worker.mjs';export default {fetch(req,env){const request=new Request('https://shubhavele.life'+new URL(req.url).pathname,req);request.headers.set('origin',request.headers.get('x-fixture-origin')??'https://shubhavele.life');return worker.fetch(request,env)}}`,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['worker','workerd'],external:['node:*','cloudflare:*']});
  const orders=new Map();
  let captured=false,version=1;
  const provider=async req=>{
@@ -95,4 +95,108 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  assert.equal(restored.siteTestPath,live.siteTestPath);
  assert.equal(restored.hostingExpiresAt,renewed.hostingExpiresAt);
  assert.equal(orders.size,2);
+ const manage=orderPath+'/responses',guest=live.siteTestPath+'responses';
+ const form=(path,fields,cookie='member')=>worker.fetch('https://localhost:8788'+path,{
+  method:'POST',headers:{cookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString(),redirect:'manual'});
+ const readPage=async(path,cookie)=>{const r=await call(path,undefined,cookie);assert.equal(r.status,200);return r.text()};
+ assert.equal((await call(manage,undefined,'')).status,403);
+ assert.equal((await call(manage,undefined,'other')).status,404);
+ assert.equal((await call(guest,undefined,'')).status,404);
+ assert.doesNotMatch(await readPage(live.siteTestPath,''),/Guestbook/);
+ const enable={version:0,action:'settings',rsvp:'on',guestbook:'on'};
+ assert.equal((await form(manage,enable,'other')).status,404);
+ assert.equal((await form(manage,enable)).status,303);
+ assert.equal((await form(manage,enable)).status,409);
+ assert.match(await readPage(live.siteTestPath,''),/RSVP and Guestbook/);
+ const attending={version:1,action:'rsvp',name:'Private attendee',answer:'Yes'};
+ assert.equal((await form(guest,attending,'')).status,403);
+ assert.equal((await form(guest,attending,'guest1')).status,303);
+ assert.equal((await form(guest,attending,'guest1')).status,409);
+ const token=text=>text.match(/name="token" value="([a-f0-9-]+)"/)[1];
+ const edit=token(await readPage(guest,'guest1'));
+ assert.equal((await form(guest,{...attending,token:edit,answer:'Maybe'},'guest1')).status,303);
+ assert.equal((await form(guest,{...attending,token:edit},'guest1')).status,409);
+ assert.match(await readPage(manage,'member'),/Private attendee — Maybe/);
+ assert.doesNotMatch(await readPage(guest,'guest2'),/Private attendee/);
+ const message={version:1,action:'guestbook',name:'Visitor',answer:'<b>Wedding wishes</b>'};
+ assert.equal((await form(guest,message,'guest2')).status,400);
+ message.consent='on';
+ assert.equal((await form(guest,message,'guest2')).status,303);
+ assert.doesNotMatch(await readPage(guest,''),/Wedding wishes/);
+ const review={version:1,action:'approved',token:token(await readPage(manage,'member'))};
+ assert.equal((await form(manage,review,'other')).status,404);
+ assert.equal((await form(manage,review)).status,303);
+ assert.match(await readPage(guest,''),/&lt;b&gt;Wedding wishes/);
+ assert.equal((await form(manage,review)).status,409);
+ const current=token(await readPage(manage,'member'));
+ assert.equal((await form(guest,{...message,token:current,answer:'Edited wishes'},'guest2')).status,303);
+ assert.doesNotMatch(await readPage(guest,''),/Edited wishes|Wedding wishes/);
+ assert.equal((await form(manage,{version:1,token:token(await readPage(manage,'member')),action:'hidden'})).status,303);
+ assert.doesNotMatch(await readPage(guest,''),/Edited wishes/);
+ const off=await json(call(status,{action:'withdraw',tag:restored.publicationTag}));
+ assert.equal((await call(guest,undefined,'guest2')).status,404);
+ assert.equal((await form(guest,attending,'other')).status,404);
+ await json(call(status,{action:'publish',tag:off.publicationTag}));
+ assert.equal((await form(manage,{version:1,action:'settings'})).status,303);
+ assert.equal((await call(guest,undefined,'guest1')).status,404);
+ assert.equal((await form(guest,attending,'guest1')).status,404);
+
+ if(process.env.LOCAL_CHROMIUM)await t.test('owner and guest use real Worker forms in separate Chromium sessions',async()=>{
+  const {chromium,expect}=await import('@playwright/test');
+  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM});
+  try{
+   const session=async subject=>{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(6000);
+    const {createServer}=await import('node:http');
+    const server=createServer(async(incoming,out)=>{
+     try{
+      const chunks=[];
+      for await(const chunk of incoming)chunks.push(chunk);
+      const headers={cookie:subject,'content-type':incoming.headers['content-type']??'',
+       'x-fixture-origin':incoming.headers.origin===base?origin:'none'};
+      const res=await worker.fetch('https://localhost:8788'+incoming.url,{method:incoming.method,headers,
+       body:chunks.length?Buffer.concat(chunks):undefined,redirect:'manual'});
+      const responseHeaders=Object.fromEntries(res.headers);
+      delete responseHeaders['content-length'];delete responseHeaders['transfer-encoding'];
+      out.writeHead(res.status,responseHeaders);
+      out.end(await res.text());
+     }catch{out.writeHead(500);out.end();}
+    });
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const base='http://127.0.0.1:'+server.address().port;
+    page.on('close',()=>server.close());
+    await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+    page.base=base;
+    return page;
+   };
+   const ownerPage=await session('member'),visitor=await session('browser-guest'),anon=await session('');
+   await ownerPage.goto(ownerPage.base+manage);
+   await ownerPage.getByLabel('Collect private RSVPs').check();
+   await ownerPage.getByLabel('Open moderated guestbook').check();
+   await ownerPage.getByText('Save settings').click();
+   await expect(ownerPage.getByText('Private RSVPs',{exact:true})).toBeVisible();
+   await visitor.goto(visitor.base+live.siteTestPath);
+   await visitor.getByRole('link',{name:'RSVP and Guestbook'}).click();
+   await visitor.getByLabel('Your name').first().fill('Browser guest');
+   await visitor.getByLabel('Will you attend?').selectOption('Yes');
+   await visitor.getByText('Save RSVP').click();
+   await expect(visitor.getByText('Saved · Yes')).toBeVisible();
+   await visitor.getByLabel('Your name').last().fill('Wishes author');
+   await visitor.getByLabel('Message',{exact:true}).fill('Congratulations!');
+   await visitor.getByRole('checkbox').check();
+   await visitor.getByText('Send for review').click();
+   await expect(visitor.getByText('Saved · pending')).toBeVisible();
+   await anon.goto(anon.base+guest);
+   await expect(anon.locator('body')).not.toContainText('Congratulations!');
+   await ownerPage.reload();
+   await expect(ownerPage.locator('body')).toContainText('Browser guest — Yes');
+   await ownerPage.locator('article').filter({hasText:'Wishes author'}).getByText('Approve',{exact:true}).click();
+   await expect(ownerPage.locator('article').filter({hasText:'Wishes author'})).toContainText('approved');
+   await anon.reload();
+   await expect(anon.locator('body')).toContainText('Congratulations!');
+   await expect(anon.locator('body')).not.toContainText('Browser guest');
+   for(const p of [ownerPage,visitor,anon])assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+  }finally{await browser.close();}
+ });
 });

@@ -128,7 +128,7 @@ async function fixture(t,mode){
  const checkout=page.locator('#checkout'),button=checkout.getByRole('button',{name:mode==='reload-resume'?'Resume existing checkout':'Continue to checkout'}),check=page.locator('#refresh-payment');
  await expect(button).toBeVisible();if(mode!=='reload-resume')await checkout.locator('[name=customerPhone]').fill('9999999999');
  assert.deepEqual(sdk,[]);assert.deepEqual(calls,[]);
- return {page,checkout,button,check,calls,sdk,unexpected,errors,switchAccount:()=>{currentOwner='fictional-second-owner'}};
+ return {page,checkout,button,check,calls,sdk,unexpected,errors,rows,switchAccount:()=>{currentOwner='fictional-second-owner'}};
 }
 const start=async f=>{await f.button.click();await f.page.waitForFunction(()=>window.rzOpens===1);};
 const finish=f=>{assert.deepEqual(f.unexpected,[]);assert.deepEqual(f.errors,[])};
@@ -303,4 +303,21 @@ test('site Test owner copies, downloads, republishes, withdraws and restores one
  assert.deepEqual(f.calls.filter(([type])=>type==='publication').map(x=>x[1]),['publish','withdraw','publish']);
  assert.equal(f.calls.filter(([type])=>type==='order').length,1);
  finish(f);
+});
+
+test('remote draft version is announced and requires an explicit fresh read',async t=>{
+ const f=await fixture(t,'site'),p=f.page;
+ const row=f.rows[0];
+ row.version=2;
+ row.title=row.draft.title='Second device title';
+ await p.locator('#invite-list-refresh').click();
+ await expect(p.locator('#invite-open-feedback')).toContainText('A newer draft is saved (version 2)');
+ row.version=1;
+ await p.locator('#invite-reopen').click();
+ await expect(p.locator('#invite-open-feedback')).toContainText('changed while it was loading');
+ row.version=2;
+ await p.locator('#invite-open-retry').click();
+ await expect(p.locator('#invite-open-feedback')).toBeHidden();
+ await expect(p.locator('#invite-list button[aria-current=true]')).toContainText('Second device title');
+ assert.deepEqual(f.calls,[]);finish(f);
 });

@@ -1450,6 +1450,14 @@ async function loadInvites({more=false,reads=null}={}) {
 function renderInviteOpenState(){
   const {openNote,openRetry,reopen}=invitationListControls(),active=inviteOpenState?.owner===verifiedOwner()?inviteOpenState:null;
   openNote.textContent=active?.status==='loading'?'Opening saved draft…':active?.message||'';
+  const selected=state.inv;
+  if(!active&&selected&&verifiedOwner()&&inviteListOwner===verifiedOwner()&&inviteListStatus==='ready'){
+    const saved=inviteVersion(state.invites.find(item=>valueId(item)===selected.id));
+    if(saved>selected.version){
+      openNote.textContent='A newer draft is saved (version '+saved+'). This tab has version '+selected.version+'. '+
+        (state.dirty||state.flight||state.saveConflict?'Resolve your local edits before reloading.':'Choose Reload selected draft to open the latest version.');
+    }
+  }
   show(openNote,Boolean(openNote.textContent));openRetry.hidden=active?.status!=='error';openRetry.disabled=active?.status==='loading';
   reopen.hidden=!verifiedOwner()||!state.inv;reopen.disabled=active?.status==='loading';
 }
@@ -1755,7 +1763,8 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
       Number(item.version)!==designSwitchReceipt.result.version||item.draft.templateId!==designSwitchReceipt.result.templateId))return false;
     // Reload is also a selection: a delayed read of this same draft cannot
     // replace a newer version acknowledged while the read was in flight.
-    if(reload&&state.inv?.id===id&&Number(item.version)<state.inv.version)throw new ApiError(409,{error:'invitation_read_stale'});
+    if(reload&&state.inv?.id===id&&Number(item.version)<Math.max(state.inv.version,
+        owner&&inviteListOwner===owner?inviteVersion(state.invites.find(row=>valueId(row)===id))??0:0))throw new ApiError(409,{error:'invitation_read_stale'});
     if(!formalGuard({write:false}))return false;
     state.inv={id,version:Number(item.version),draft:cloneDraft(item.draft),formalManifest:item.formalManifest??null,formalOwnerId:owner,ordinaryCapability:item.ordinaryCapability??null,ordinaryCapabilityOwner:owner,ordinaryCapabilitySelection:pick,designCopy:item.designCopy??null,designCopyOwner:owner,designCopySelection:pick,designSwitch:normalizeCustomerTemplateSwitchMarker(item.designSwitch),designSwitchOwner:owner,designSwitchSelection:pick,planning:item.planning??null,planningOwner:owner,planningSelection:pick,registrationDraft:item.registrationDraft??null,registrationOwner:owner,registrationSelection:pick};
     state.inv.calendarReview=normalizeCalendarReviewMarker(item.calendarReview,id,Number(item.version));
@@ -3637,7 +3646,10 @@ function renderPublication() {
     const qr=element('a','Download invitation QR');
     qr.href='/api/site-test/invitations/'+encodeURIComponent(inv.id)+'/qr';
     qr.download='invitation-qr.svg';
-    item.append(link,copy,qr);list.append(item);
+    const responses=element('a','Manage RSVP and guestbook','studio-button');
+    responses.href='/api/site-test/invitations/'+encodeURIComponent(inv.id)+'/responses';
+    responses.target='_blank';responses.rel='noopener noreferrer';
+    item.append(link,copy,qr,responses);list.append(item);
   }
   if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&!awaitingTerm&&p?.publicationTag){
     if(p.hostingExpiresAt>Date.now()){
