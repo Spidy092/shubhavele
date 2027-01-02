@@ -383,3 +383,20 @@ test('REQ-023: final slot race, exact one-hour boundary and no credit after with
  assert.equal((await issue('boundary-fifth')).status,409);
  assert.deepEqual(await (await issue('boundary-first')).json(),first);
 }));
+
+test('website previews permit the owner and three verified guests independently on each of three links',()=>runtime(async({env,req})=>{
+ env.SHARED_PREVIEW_POLICY=await fs.readFile(new URL('../deploy/site-test/shared-preview-policy.json',import.meta.url),'utf8');
+ const row=await create(req);
+ assert.equal((await update(req,row,{})).status,200);
+ const guests=[viewer.email,'one@example.test','two@example.test'];
+ assert.equal((await submit(req,row.id,'too-many-guests',[...guests,other.email])).status,400);
+ const first=await (await submit(req,row.id,'three-guest-first',guests)).json();
+ assert.equal(first.expiresAt-first.issuedAt,3600000);
+ for(const user of ['a','v'])assert.match(await (await req(first.url,{user})).text(),/Fixture title/);
+ for(const user of ['x','b'])assert.equal((await req(first.url,{user})).status,404);
+ const second=await submit(req,row.id,'three-guest-second',[other.email,'three@example.test','four@example.test']);
+ assert.equal(second.status,201);
+ assert.match(await (await req((await second.json()).url,{user:'b'})).text(),/Fixture title/);
+ assert.equal((await submit(req,row.id,'third-preview')).status,201);
+ assert.equal((await submit(req,row.id,'fourth-preview')).status,409);
+}));

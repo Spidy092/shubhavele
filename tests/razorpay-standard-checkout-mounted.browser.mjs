@@ -29,7 +29,7 @@ test.after(async()=>{await browser?.close()});
 async function fixture(t,mode){
  const site=mode==='site',origin=site?'https://shubhavele.life':'http://127.0.0.1:19994';
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});t.after(()=>ctx.close());
- const calls=[],sdk=[],unexpected=[],errors=[];let existing=mode==='reload-resume'?rzOrder:null,paid=false,renewalReads=0,currentOwner=owner;
+ const calls=[],sdk=[],unexpected=[],errors=[];let offline=false,version=0,existing=mode==='reload-resume'?rzOrder:null,paid=false,renewalReads=0,currentOwner=owner;
  const draft=id=>({...emptyInvitation('classic-ivory'),title:id===invite?'Fictional invitation':'Other fictional invitation',celebrants:'Synthetic A & B'});
  const rows=[invite,other].map(id=>({id,title:draft(id).title,version:1,draft:draft(id)}));
  await ctx.route('**/*',async route=>{
@@ -42,13 +42,21 @@ async function fixture(t,mode){
    const path=site?u.pathname.replace('/api/site-test/','/api/'):u.pathname;
    if(site&&path==='/api/offer')return json({hostingOffer:{amountPaisa:199900,currency:'INR',key:'annual',months:12,starts:'first-publication',calendar:'Asia/Kolkata'}});
    if(site&&path==='/api/templates')return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:false});
+   if(site&&path.endsWith('/qr')&&paid&&!offline){
+    return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
+   }
    if(site&&path.endsWith('/publication')&&paid){
+    if(method==='POST'){
+     const {action,tag}=req.postDataJSON();
+     if(tag!=='version-'+version||!['withdraw','publish'].includes(action))return json({},409);
+     calls.push(['publication',action]);version++;offline=action==='withdraw';
+    }
     // The first read after renewal still points to the prior purchase.
     const renewed=existing.orderId===renewalId&&renewalReads++>0;
     const receipts=[{orderId:appId,paidAt:Date.now(),renewal:false}];
     if(renewed)receipts.push({orderId:renewalId,paidAt:Date.now(),renewal:true});
-    return json({state:'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000+(renewed?31536000000:0),
-     siteTestPath:'/i/test/11111111-1111-1111-1111-111111111111/',publicationTag:'original',receipts,
+    return json({state:offline?'unpublished':'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000+(renewed?31536000000:0),
+     siteTestPath:offline?null:'/i/test/11111111-1111-1111-1111-111111111111/',publicationTag:'version-'+version,receipts,
      renewableOrderId:renewed?renewalId:appId,revisionId:base.revisionId});
    }
    if(site&&method==='POST'&&path.endsWith('/orders')){
@@ -266,5 +274,33 @@ test('site Test checkout discloses public publication and explicitly renews the 
  await expect(f.page.locator('#payment-status')).toHaveText('Test renewal confirmed. No real charge.');
  await expect(f.page.getByText('Test renewal',{exact:true})).toBeVisible();
  await expect(f.page.locator('#refresh-publication')).toBeVisible();
+ finish(f);
+});
+
+test('site Test owner copies, downloads, republishes, withdraws and restores one guest link',async t=>{
+ const f=await fixture(t,'site'),page=f.page;
+ await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'https://shubhavele.life'});
+ await page.locator('#hosting-plan').selectOption('annual');
+ await start(f);
+ await page.evaluate(p=>window.rzOptions.handler(p),proof);
+ const link=page.getByRole('link',{name:'Open guest invitation'});
+ await expect(link).toBeVisible();
+ const href=await link.getAttribute('href');
+ const click=name=>page.getByRole('button',{name,exact:true}).click();
+ await click('Copy guest link');
+ await expect(page.locator('#studio-status')).toHaveText('Guest link copied.');
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'https://shubhavele.life'+href);
+ const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Download invitation QR'}).click()]);
+ assert.equal(file.suggestedFilename(),'invitation-qr.svg');
+ page.on('dialog',d=>d.accept());
+ await click('Republish saved changes');
+ await expect(page.locator('#studio-status')).toContainText('published at the same link');
+ await click('Take invitation offline');
+ await expect(link).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Download invitation QR'})).toHaveCount(0);
+ await click('Restore guest link');
+ await expect(link).toHaveAttribute('href',href);
+ assert.deepEqual(f.calls.filter(([type])=>type==='publication').map(x=>x[1]),['publish','withdraw','publish']);
+ assert.equal(f.calls.filter(([type])=>type==='order').length,1);
  finish(f);
 });

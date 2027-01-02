@@ -1,3 +1,7 @@
+## 2 January 2027 · Hosted shared previews
+
+Enabled three verified guests per preview plus owner. The main site catalogue returned sharedPreviewsEnabled true. Added recipient validation, cleared submitted recipient fields and prevented stale inventory responses from hiding newer grants. The local owner workflow exercises copy, QR download, republish, withdrawal and restoration. Signed-in hosted verification is separate. [Configuration](../deploy/site-test/README.md).
+
 ## 2 January 2027 · Verified website Test renewal
 
 Two hosted ₹1,999 Test orders were paid. The same guest URL retained identical HTML at 390 and 1440 pixels and its expiry moved from 2 January 2028 to 2 January 2029. Studio now checks the order against Test receipts, hides stale dates while waiting and offers a publishing status refresh. The browser regression covers a delayed renewal read. All 174 checks in the 22 local Customer groups passed on 5d5c164. Formal acceptance remains open.

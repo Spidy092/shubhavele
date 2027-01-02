@@ -1769,6 +1769,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     state.saveConflict=null;
     state.conflictRetained=null;
     state.previewKey=null;
+    $('share-preview')?.reset();
     state.publishKey=null;
     state.previews=[];
     clearPublicationExpiry();
@@ -3222,13 +3223,15 @@ function renderPreviews({ focusId, focusAction } = {}) {
   focusTarget?.focus({ preventScroll: true });
   schedulePreviewExpiry(shareEnabled, renderedAt);
 }
+let previewReadSequence=0;
 async function refreshPreviews(reportError = true) {
   if(formalCandidate())return;
   const inv = state.inv;
   if (!inv || !state.features.catalogueConfirmed || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly) return;
+  const sequence=++previewReadSequence;
   try {
     const data = await api(invitePath(inv.id) + '/previews');
-    if (state.inv !== inv) return;
+    if (state.inv !== inv || sequence!==previewReadSequence) return;
     const current = state.previews;
     const incoming = Array.isArray(data) ? data : (data?.previews || []);
     // A list read begun before a confirmed withdrawal may return an old row.
@@ -3239,7 +3242,7 @@ async function refreshPreviews(reportError = true) {
     });
     renderPreviews();
   } catch (error) {
-    if (reportError && state.inv === inv) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
+    if (reportError && state.inv === inv && sequence===previewReadSequence) tell('error', publicError(error, 'Shareable previews couldn’t be loaded.'));
   }
 }
 async function withdrawPreview(trigger) {
@@ -3293,11 +3296,18 @@ async function sharePreview(event) {
     const inv = state.inv;
     if (!inv || !state.features.catalogueConfirmed || !state.features.sharedPreviewsEnabled || state.features.teamTestCheckoutOnly || !invitationTitlePresent() || !(await ensureSaved())) return;
     if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
-    const memberEmails = [...new Set(plain(getForm(form).memberEmails).split(/[\s,;]+/).filter(Boolean).map((email) => email.toLowerCase()))];
+    const field=form.elements.namedItem('memberEmails'),entered=field.value;
+    const memberEmails = [...new Set(plain(entered).split(/[\s,;]+/).filter(Boolean).map((email) => email.toLowerCase()))];
     if (memberEmails.length > 3 || memberEmails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
       tell('error', 'Enter up to three valid email addresses.');
       return;
     }
+    if (memberEmails.includes(state.user?.email?.toLowerCase())) {
+      tell('error','You already have access. Remove your own email address.');
+      field.focus();
+      return;
+    }
+    memberEmails.sort();
     const signature = inv.id + ':' + inv.version + ':' + memberEmails.join(',');
     if (state.previewKey?.signature !== signature) state.previewKey = { signature, key: uid() };
     const json = { idempotencyKey: state.previewKey.key };
@@ -3305,12 +3315,15 @@ async function sharePreview(event) {
     const calendarRefresh=calendarReviewBase();
     const preview = unwrap(await api(invitePath(inv.id) + '/previews', { method: 'POST', json }), 'preview');
     if (state.inv !== inv) return;
+    previewReadSequence++;
     state.previewKey = null;
+    if(field.value===entered)field.value='';
     if (preview?.id && !state.previews.some((p) => p.id === preview.id)) state.previews.unshift(preview);
     renderPreviews();
     await refreshPreviews();
+    if(state.inv!==inv)return;
     if(sameCalendarBase(calendarRefresh))await refreshCalendarReviewMarker(calendarRefresh);
-    tell('status', 'Shareable preview created.');
+    if(state.inv===inv)tell('status', 'Shareable preview created.');
   });
 }
 
