@@ -1,0 +1,44 @@
+name: Verify native local read-only synthetic alias and strict text projection
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-local-alias-readback-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'b560693dce4f89286a3acb2ab57584096ac40c2e'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-local-alias-readback.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'workers/application/index.mjs')" = '03d85b44ab8c3c336ee2e434872cad57270331b8'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/hosting-alias-ledger.mjs')" = 'b8dda76bb75541a1f0649d493bd71176fd5212ef'
+          test "$(git hash-object 'tools/rehearsal/platform-subdomain-reservation.mjs')" = '699db291260652a0be32432f889b013d64bd1e33'
+          test "$(git hash-object 'tools/rehearsal/hosting-alias.sql')" = '0cc8c73b7b3f0d9abe8f7b3bc0a988ba35d6c297'
+          test "$(git hash-object 'workers/application/customer-alias-readback.mjs')" = 'f5631b54ee0b660332df771cd86b52609f0c0f88'
+          test "$(git hash-object 'tests/customer-local-alias-readback.workerd.test.mjs')" = 'fbaccd3ef436d15c1551c42542e7447ee1084128'
+          test "$(git hash-object 'public/app/customer-alias-readback.js')" = '30c0b5f84279e00db632c81c6a27b56626d21aff'
+          test "$(git hash-object 'tests/customer-alias-readback-presentation.test.mjs')" = 'd87978cb751fa501c819a9b07179c62f2679079e'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test --test-concurrency=1 tests/customer-local-alias-readback.workerd.test.mjs tests/customer-alias-readback-presentation.test.mjs
