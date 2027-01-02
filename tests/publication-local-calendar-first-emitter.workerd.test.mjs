@@ -154,6 +154,7 @@ test('C07 isolated canonical renderer first-live calendar receipt recovers nativ
  assert.deepEqual(await faultState(),{mode:'lost',firstAttempts:2,firstWrites:1,firstConditions:['*','*']});
  await fault('off');await due();await failClosed(await retry());
  const settled=await receipts(),activation=JSON.parse(settled.activation_json),raw=JSON.parse(settled.receipt_json);
+ t.diagnostic('FIRST_RECEIPT_RECOVERY '+JSON.stringify((await jobs()).map(j=>({generation:j.generation,work_state:j.work_state,attempts:j.attempts,last_error:j.last_error,lease_present:Boolean(j.lease_id)})))+' receipt_present='+Boolean(raw));
  assert.equal(settled.target_json,registration.target_json);assert.equal(settled.sold_json,registration.sold_json);
  assert.deepEqual(raw,{publicId:before.public_id,generation:1,revisionId:scope.paidRevisionId,kind:'calendar-first-live-v1',months:12,calendar:'Asia/Kolkata',sha256:target.sha256,bodySha256:target.bodySha256,uploaded:first.uploaded,version:first.version,etag:first.etag});
  assert.deepEqual(activation.soldTerm,sold.soldTerm);
