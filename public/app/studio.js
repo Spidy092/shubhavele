@@ -2606,13 +2606,20 @@ function showImageUploadFeedback(inv, sectionId, message, error = false) {
   imageUploadFeedback = { inv, sectionId, message, error };
   renderImageUploadControls();
 }
-function imageUploadError(error) {
+function imageUploadError(error, ordinary = false) {
   if (error instanceof ApiError) {
     if (error.status === 413) return 'This image is too large. Choose a smaller file.';
     if (error.status === 415) return 'We couldn’t read this image or its dimensions are not supported. Choose a valid JPEG, PNG or WebP, or try a smaller copy.';
     if (error.status === 409 && error.data?.error === 'image_limit') {
       return 'This invitation has reached its stored image limit. Removing a photo from the draft won’t make room for another upload.';
     }
+  }
+  // A missing acknowledgement is not proof that storage did not commit.
+  // Keep the explicit native no-write policy rejection and validation/limit
+  // guidance; warn only for an ordinary ambiguous response or receipt.
+  if (ordinary && (!(error instanceof ApiError) || error.status === 0 || error.status === 408 ||
+      (error.status >= 500 && error.status <= 599 && !(error.status === 503 && error.data?.error === 'upload_policy_not_configured')))) {
+    return 'Upload not confirmed. Retrying may use another stored image slot.';
   }
   return publicError(error, 'Image upload didn’t finish. Choose the file again to retry.');
 }
@@ -2958,6 +2965,7 @@ async function uploadFile(file, sectionId = '') {
     showImageUploadFeedback(inv, sectionId, 'Choose a nonempty JPEG, PNG or WebP image.', true);
     return;
   }
+  const ordinaryUpload = Boolean(ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv) && !state.features.teamTestCheckoutOnly && !knownTeamContext);
   state.uploading++;renderLocalOfferReview();
   clearSuggestionStatus();
   designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();
@@ -2989,7 +2997,7 @@ async function uploadFile(file, sectionId = '') {
     if (sectionId) renderSections();
     showImageUploadFeedback(inv, sectionId, 'Image added to the draft. Check Save status for confirmation.');
   } catch (error) {
-    showImageUploadFeedback(inv, sectionId, imageUploadError(error), true);
+    showImageUploadFeedback(inv, sectionId, imageUploadError(error, ordinaryUpload), true);
   } finally {
     state.uploading--;renderLocalOfferReview();
     designCopyUI?.render();calendarReviewUI?.render();
