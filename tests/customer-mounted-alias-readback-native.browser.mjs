@@ -115,7 +115,12 @@ test('actual mounted owner synthetic alias readback, native enlarged text and st
   args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize='+font+',minimumFontSize='+(font===32?32:0)]});
  const addCookie=(target,who)=>{const pos=who.cookie.indexOf('=');return target.addCookies([{name:who.cookie.slice(0,pos),value:who.cookie.slice(pos+1),url:origin,httpOnly:true,secure:true,sameSite:'Lax'}]);};
  const contextOptions={viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'};
- normalBrowser=await makeBrowser(16);normalContext=await normalBrowser.newContext(contextOptions);
+ const nativeBlank=async(target,expected)=>{const probe=await target.newPage();try{
+  await probe.goto('about:blank');const observed=await probe.evaluate(()=>({root:getComputedStyle(document.documentElement).fontSize,body:getComputedStyle(document.body).fontSize}));
+  assert.deepEqual(observed,{root:expected+'px',body:expected+'px'});return observed;
+ }finally{await probe.close();}};
+ const loadedFont=page=>page.evaluate(async()=>{await document.fonts.ready;return {root:getComputedStyle(document.documentElement).fontSize,body:getComputedStyle(document.body).fontSize,fonts:document.fonts.status,zoom:getComputedStyle(document.documentElement).zoom};});
+ normalBrowser=await makeBrowser(16);normalContext=await normalBrowser.newContext(contextOptions);const normalNative=await nativeBlank(normalContext,16);
  await addCookie(normalContext,owner);await normalContext.route('**/*',routeHandler);
  const normal=await normalContext.newPage();normal.on('pageerror',e=>errors.push(e.message));
  const opened=async(page,title=A.title)=>{await page.goto(entry);await expect(page.getByLabel('Invitation title')).toHaveValue(title);await expect(page.locator('#save-state')).toHaveAttribute('data-save-status','saved');};
@@ -127,9 +132,10 @@ test('actual mounted owner synthetic alias readback, native enlarged text and st
  await expect(normalPanel).toBeVisible();await expect(normal.locator('#customer-alias-readback-result')).toBeHidden();assert.deepEqual(aliasReads,[]);
  await normalPanel.getByRole('button',{name:'Check test reservation'}).click();await expect(normalName).toHaveText(hostname);
  const glyph=locator=>locator.evaluate(node=>{const t=[...node.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim());if(!t)throw Error('Missing hostname text');const i=t.textContent.search(/\S/),range=document.createRange();range.setStart(t,i);range.setEnd(t,i+1);const b=range.getBoundingClientRect();return {glyph:t.textContent[i],width:b.width,height:b.height,css:getComputedStyle(node).fontSize};});
+ const normalLoaded=await loadedFont(normal);assert.equal(normalLoaded.fonts,'loaded');assert.ok(parseFloat(normalLoaded.root)>0&&parseFloat(normalLoaded.body)>0);
  const normalGlyph=await glyph(normalName);assert.ok(normalGlyph.glyph==='a'&&normalGlyph.width>0&&normalGlyph.height>0);
  await normalContext.close();normalContext=null;await normalBrowser.close();normalBrowser=null;
- browser=await makeBrowser(32);context=await browser.newContext(contextOptions);await addCookie(context,owner);await context.route('**/*',routeHandler);
+ browser=await makeBrowser(32);context=await browser.newContext(contextOptions);const enlargedNative=await nativeBlank(context,32);await addCookie(context,owner);await context.route('**/*',routeHandler);
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
  // Actual native unpaid publication read is received and deliberately dropped
  // once, producing the existing visible Check publishing status action. No
@@ -159,12 +165,30 @@ test('actual mounted owner synthetic alias readback, native enlarged text and st
  await settleHeld(oldAlias);await expect(check).toBeEnabled();await expect(result).toBeHidden();await expect(name).toHaveText('');
  await check.focus();await page.keyboard.press('Enter');await expect(name).toHaveText(hostname);
  await expect(notice).toHaveText('Reserved test name; it is not a guest link.');await noLink();
+ const enlargedLoaded=await loadedFont(page);assert.equal(enlargedLoaded.fonts,'loaded');assert.ok(parseFloat(enlargedLoaded.root)>0&&parseFloat(enlargedLoaded.body)>0);
  const largeGlyph=await glyph(name),ratio={width:largeGlyph.width/normalGlyph.width,height:largeGlyph.height/normalGlyph.height};
- assert.ok(largeGlyph.glyph===normalGlyph.glyph&&largeGlyph.height>=32&&ratio.width>=1.8&&ratio.height>=1.8,JSON.stringify({normalGlyph,largeGlyph,ratio}));
+ assert.ok(largeGlyph.glyph===normalGlyph.glyph&&largeGlyph.height>=32&&ratio.width>=1.9&&ratio.width<=2.1&&ratio.height>=1.9&&ratio.height<=2.1,JSON.stringify({normalGlyph,largeGlyph,ratio}));
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:844});
-  const geometry=await name.evaluate(node=>{const r=node.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(node);const boxes=[...range.getClientRects()].map(b=>({left:b.left,right:b.right}));return {left:r.left,right:r.right,scroll:document.documentElement.scrollWidth,viewport:innerWidth,boxes};});
-  assert.ok(geometry.scroll<=width+1&&geometry.right<=width+1&&geometry.left>=-1&&geometry.boxes.every(b=>b.left>=-1&&b.right<=width+1),JSON.stringify(geometry));
+  await name.scrollIntoViewIfNeeded();await loadedFont(page);
+  const geometry=await name.evaluate(node=>{
+   const card=node.closest('#customer-alias-readback'),dd=node.getBoundingClientRect(),cr=card.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(node);
+   const box=b=>({left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height});
+   const fragments=[...range.getClientRects()].map(box).filter(b=>b.width>0&&b.height>0);
+   const siblings=[...card.querySelectorAll('h3,p,button,dt,dd')].filter(n=>n!==node&&!n.contains(node)&&!node.contains(n)&&n.getClientRects().length&&getComputedStyle(n).visibility==='visible').map(n=>({tag:n.tagName,id:n.id,...box(n.getBoundingClientRect())}));
+   const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+   const fragmentOverlap=fragments.some((a,i)=>fragments.slice(i+1).some(b=>overlap(a,b)));
+   const siblingOverlap=fragments.flatMap(a=>siblings.filter(b=>overlap(a,b)).map(b=>b.tag+'#'+b.id));
+   return {dd:box(dd),card:box(cr),scroll:document.documentElement.scrollWidth,viewport:innerWidth,viewportHeight:innerHeight,
+    ddScrollWidth:node.scrollWidth,ddClientWidth:node.clientWidth,fragments,fragmentOverlap,siblingOverlap};
+  });
+  const {dd,card,viewport,viewportHeight,fragments}=geometry;
+  assert.ok(fragments.length>0&&geometry.scroll<=viewport+1&&geometry.ddScrollWidth<=geometry.ddClientWidth+1&&
+   fragments.every(b=>b.left>=Math.max(0,dd.left,card.left)-1&&b.right<=Math.min(viewport,dd.right,card.right)+1&&
+    b.top>=Math.max(dd.top,card.top)-1&&b.bottom<=Math.min(dd.bottom,card.bottom)+1)&&
+   !geometry.fragmentOverlap&&geometry.siblingOverlap.length===0,JSON.stringify(geometry));
+  const top=Math.min(...fragments.map(b=>b.top)),bottom=Math.max(...fragments.map(b=>b.bottom));
+  if(bottom-top<=viewportHeight-2)assert.ok(top>=-1&&bottom<=viewportHeight+1,JSON.stringify(geometry));
  }
  await page.setViewportSize({width:390,height:844});
  // Scope 2: same actual owner selects a different saved invitation.
@@ -198,5 +222,5 @@ test('actual mounted owner synthetic alias readback, native enlarged text and st
  for(const name of ['DRAFTS','PUBLISHED_HTML','PUBLIC_ASSETS'])assert.deepEqual((await (await runtime.getR2Bucket(name,'alias-app')).list()).objects,[]);
  assert.ok(moduleRequests.some(x=>!x.defaultBuild));assert.equal(moduleRequests.some(x=>x.defaultBuild),false);
  assert.deepEqual(outgoing,[]);assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
- t.diagnostic('Actual current verified owner synthetic .test alias readback, default build no module, native held responses across publication/selection/account scope, exact single-glyph normal/enlarged metrics '+JSON.stringify({normalGlyph,largeGlyph,ratio})+'. Existing absent guest link unchanged; no claim/rename/DNS/payment/production or live-link verification.');
+ t.diagnostic('Actual current verified owner synthetic .test alias readback, default build no module, native held responses across publication/selection/account scope, exact single-glyph normal/enlarged metrics '+JSON.stringify({normalNative,enlargedNative,normalLoaded,enlargedLoaded,normalGlyph,largeGlyph,ratio})+'. Existing absent guest link unchanged; no claim/rename/DNS/payment/production or live-link verification.');
 });
