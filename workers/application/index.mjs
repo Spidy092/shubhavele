@@ -460,16 +460,33 @@ function primaryHostFence(request,env){
 // The ordinary catalogue owns response composition. Only an explicit local,
 // server-composed reader can supply a compact offer pair; the default Worker
 // and all production requests remain unchanged until a trusted producer exists.
-async function localCatalogueOfferField(request,env,readOffer){
+// A separate, explicitly injected local review marker, not checkout or a
+// quote. The capability and public DTO must come from one fresh pair read.
+function localCatalogueOfferReviewEnabled(request,env,readOffer,reviewOffer){
+ const url=new URL(request.url),origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
+ return typeof reviewOffer==='function'&&reviewOffer===readOffer&&request.method==='GET'&&
+  env.APP_ENV==='development'&&env.AUTH_LOCAL_DEV==='true'&&env.TEAM_TEST_ONLY!=='true'&&
+  env.TEST_PUBLIC_OFFER_APP_READ==='enabled'&&env.TEST_CUSTOMER_OFFER_REVIEW==='enabled'&&
+  env.TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT==='local-v1'&&
+  env.TEST_PUBLIC_OFFER_JOURNAL_D1==='enabled'&&env.TEST_OPERATOR_PRICING_ATOMIC_DECISION==='enabled'&&
+  env.TEST_OPERATOR_PRICING_ATOMIC_DELIVERY==='enabled'&&
+  /^https:\/\/(?:localhost|127\.0\.0\.1)(?::[0-9]+)?$/.test(env.APP_ORIGIN||'')&&
+  url.origin===env.APP_ORIGIN&&url.pathname==='/api/templates'&&!url.search&&!url.hash&&
+  (origin===null||origin===env.APP_ORIGIN)&&(site===null||site==='same-origin'||site==='none');
+}
+async function localCatalogueOfferField(request,env,readOffer,reviewOffer){
  const url=new URL(request.url);
  if(typeof readOffer!=='function'||request.method!=='GET'||env.TEAM_TEST_ONLY==='true'||
     env.TEST_PUBLIC_OFFER_APP_READ!=='enabled'||!localQR(env)||url.origin!==env.APP_ORIGIN)return {};
  try{
   const pair=await readOffer(env);
-  return publicInvitationOfferField(pair?.snapshotJSON,pair?.currentPointerJSON);
+  const field=publicInvitationOfferField(pair?.snapshotJSON,pair?.currentPointerJSON),offer=field.publicInvitationOffer;
+  if(offer.state==='available'&&offer.offerId==='standard-invitation'&&localCatalogueOfferReviewEnabled(request,env,readOffer,reviewOffer))
+   return {...field,customerOfferReview:Object.freeze({contract:'local-customer-offer-review/v1',available:true,offerId:offer.offerId,version:offer.version})};
+  return field;
  }catch{return publicInvitationOfferField(undefined,undefined);}
 }
-async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={},readOffer){
+async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={},readOffer,reviewOffer){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
  // Trusted local TEST transport is usable only on the actual configured origin.
@@ -508,7 +525,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     shareEnabled=await privateSharedPreviewPilotIssuanceReady(env,await getIdentity(request,env));
    }catch{/* no capability from unavailable native identity */}
   }
-  const offerField=await localCatalogueOfferField(request,env,readOffer);
+  const offerField=await localCatalogueOfferField(request,env,readOffer,reviewOffer);
   return asJSON({...offerField,...(!atomicOnly&&commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(!atomicOnly&&validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
    ...(!atomicOnly&&commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
    ...(atomicOnly||env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
@@ -1112,7 +1129,7 @@ export const createApp=(adapter={})=>({
     }
     return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest,localAtomicCheckout:adapter.localAtomicCheckout},
       {readPolicy:adapter.customerPlanningReadPolicy ?? bound?.customerPlanningReadPolicy},
-      {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy},adapter.readPublicInvitationOffer);
+      {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy},adapter.readPublicInvitationOffer,adapter.readCustomerOfferReview);
   }
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
