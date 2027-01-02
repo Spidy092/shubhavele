@@ -1,0 +1,53 @@
+name: Verify canonical local calendar first emitter only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/diagnose-calendar-receipt-infrastructure-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '52d1f766cbcf628b43157f20d82db6475d8c816f'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-diagnose-calendar-receipt-infrastructure.yml'
+          test "$(git hash-object 'workers/application/publication.mjs')" = '1cbc15969add138750174b9045e72f58471785a4'
+          test "$(git hash-object 'tests/publication-local-calendar-first-emitter.workerd.test.mjs')" = 'db11c329fd55e62877c4433720bcfe7e13cc9f34'
+          test "$(git hash-object 'tests/publication-local-calendar-runner-guard.workerd.test.mjs')" = '82c71710703e7b83105ee691381e274832e11ba1'
+          test "$(git hash-object 'tests/publication-local-calendar-fixed-bridge.workerd.test.mjs')" = '1f91342ed3f4c50d01a4b246074a343a892b2a5c'
+          test "$(git hash-object 'tests/fixtures/hosting-calendar-first-live-rehearsal.mjs')" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object 'tests/fixtures/hosting-calendar-first-live-rehearsal.sql')" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object 'tests/fixtures/hosting-sold-order-carrier.mjs')" = 'd2a97cc0a587cf1806d7e7707109e6a11bd4f71a'
+          test "$(git hash-object 'tests/fixtures/hosting-sold-order-carrier.sql')" = '60de610b0fc852b8b71ccf374b14094f4f9b5653'
+          test "$(git hash-object 'tests/fixtures/checkout-provider.workerd.mjs')" = '7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/hosting-calendar-term.mjs')" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '7debe41ae38c2a576a89b7cb8ad7664fb654ae6c'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/delivery/index.mjs')" = '50ad9430f7b70149c2203e722ddf92b95f6a3b06'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tools/rehearsal/public-invitation-offer-d1-journal.mjs')" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object 'tools/rehearsal/migrations/public-invitation-offer-journal.local.sql')" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+      - name: Install locked existing dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Canonical first producer and unchanged adjacent guard and bridge
+        run: node --test --test-concurrency=1 tests/publication-local-calendar-first-emitter.workerd.test.mjs
