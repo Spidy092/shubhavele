@@ -1,0 +1,40 @@
+name: SYS ordinary Studio recovery follow-up native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-recovery-followup.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-recovery-followup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object studio-source/invites/index.js)" = "35f813b5528bbadaa642cd7bf67b359714fa5725"
+          test "$(git hash-object studio-source/invites/designs.js)" = "51de41335c544d5ce0e8a9e71daa00265688bf41"
+          test "$(git hash-object studio-source/invites/exports.js)" = "ae70a7a5d7946ee584b8b0d225316a4c47822ba1"
+          test "$(git hash-object studio-source/invites/invites.css)" = "1a35191c0ddfb324f7b62ed957e21d446269c0ad"
+          test "$(git hash-object studio-source/gallery/index.mjs)" = "6dd126857a87d92db3691bc26530cce4f54b3535"
+          test "$(git hash-object studio-source/album/index.js)" = "5826eeba8a6a72a48bd3e4f301ddb5cfb5050a0d"
+          test "$(git hash-object studio-source/album/model.mjs)" = "c39875fa7a6f95fed4880a6cbe150708d0a060b9"
+          test "$(git hash-object studio-source/web/app.js)" = "68f74d2619c97e4031c7c5bb9326d0b4292dae66"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/sys-native-studio-guest-note-readback.browser.mjs)" = "f094a88ae915b0cd79a5143ad54e65b76d42c752"
+          test "$(git hash-object tests/sys-native-studio-gallery-retry.browser.mjs)" = "21206e80690512f0dfad0ae4dc47f44128b862ba"
+          test "$(git hash-object tests/sys-native-studio-inspector-focus.browser.mjs)" = "e0157d637bb01423eec22b56a7f69b4aa2dc7bf1"
+          test "$(git hash-object tests/sys-native-studio-client-save-intent.browser.mjs)" = "3a8605d7ef05ee7eeb0bc517f35dd2267dbac6ac"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify four ordinary inert Studio recovery follow-up browser files (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-guest-note-readback.browser.mjs tests/sys-native-studio-gallery-retry.browser.mjs tests/sys-native-studio-inspector-focus.browser.mjs tests/sys-native-studio-client-save-intent.browser.mjs
