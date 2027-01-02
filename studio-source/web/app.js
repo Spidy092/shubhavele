@@ -21,7 +21,7 @@ function project(list){
  if(initial)pinProject(initial.id);
  return initial;
 }
-let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false,projectFormIntent=0,dialogGeneration=0;
+let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false,projectFormIntent=0,dialogGeneration=0,clientQueuePending=false;
 const mayLeave=destination=>typeof cleanup?.mayLeave!=='function'||cleanup.mayLeave(destination);
 function openRoute(tab,scroll=true){
  // The caller already checked the mounted component. Push once; don't
@@ -46,6 +46,7 @@ dialog.addEventListener('close',()=>{
  if(dialog.open)return;
  dialog.replaceChildren();
  if(projectQueuePending){projectQueuePending=false;refreshProjectQueue?.();}
+ if(clientQueuePending){clientQueuePending=false;if(route==='clients')draw();}
 });
 function getDialog(title,fields,saveLabel,handle,danger=false){
  const generation=++dialogGeneration,view=sequence;
@@ -77,7 +78,11 @@ function clientForm(c){
   c=clients().find(row=>row.id===c.id);
   if(!c){announce('This client is no longer available.');draw();return;}
  }
- const v=c||{},formClientId=v.id||fresh('client');getDialog(c?'Edit client':'New client','<div class="sk-fields">'+formField('Client name','name',v.name,'required maxlength="120"',true)+formField('Email (optional)','email',v.email,'maxlength="160"',false,'email')+formField('Phone (optional)','phone',v.phone,'maxlength="45"',false,'tel')+'<label class="wide">Studio note (optional)<textarea name="note" maxlength="500">'+e(v.note)+'</textarea></label></div>',c?'Save client':'Create client',async vals=>{if(!vals.name)throw Error('Enter a client name.');await updateClient({...v,...vals,id:formClientId},c);draw();announce(c?'Client updated.':'Client created in this browser.')})}
+ const v=c||{},formClientId=v.id||fresh('client');getDialog(c?'Edit client':'New client','<div class="sk-fields">'+formField('Client name','name',v.name,'required maxlength="120"',true)+formField('Email (optional)','email',v.email,'maxlength="160"',false,'email')+formField('Phone (optional)','phone',v.phone,'maxlength="45"',false,'tel')+'<label class="wide">Studio note (optional)<textarea name="note" maxlength="500">'+e(v.note)+'</textarea></label></div>',c?'Save client':'Create client',async (vals,currentView)=>{if(!vals.name)throw Error('Enter a client name.');await updateClient({...v,...vals,id:formClientId},c);
+  if(currentView()){draw();announce(c?'Client updated.':'Client created in this browser.')}
+  else if(route==='clients'){if(dialog.open)clientQueuePending=true;else draw();}
+  else if(route==='projects'){if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();}
+ })}
 function deleteRecord(kind,item){const isP=kind==='project';getDialog('Delete '+kind+'?', '<p><strong>'+e(item.title||item.name)+'</strong></p><p>'+(isP?'This permanently removes this project’s local proofs, album versions, saved cards and settings from this browser. Client contacts are kept.':'This removes this client contact from this browser. A client linked to a project must be unlinked first.')+'</p>', 'Delete '+kind,async()=>{if(isP)await removeProject(item.id);else await removeClient(item.id);draw();announce('Deleted '+kind+'.')},true)}
 function briefDesk(p){
  const actual=projects().find(row=>row.id===p.id);if(!actual){announce('This project is no longer available.');return;}
@@ -175,7 +180,7 @@ function records(kind){
  applyFilters();
 }
 const loaders={gallery:()=>import('../gallery/index.mjs').then(x=>x.mountGallery),album:()=>import('../album/index.js').then(x=>x.mountAlbum),invites:()=>import('../invites/index.js').then(x=>x.mountInvites)};
-async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
+async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;clientQueuePending=false;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
  const ps=projects(),p=project(ps);
  pick.replaceChildren(...ps.map(p=>new Option(p.title,p.id)));
  pick.disabled=!ps.length;
