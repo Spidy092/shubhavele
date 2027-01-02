@@ -1,0 +1,70 @@
+name: Verify corrected Panna preview and guest transient recovery separately
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-panna-and-guest-corrected-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '6420221fee7a60a62f538838b17014e706acbd79'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-panna-and-guest-corrected.yml'
+          test "$(git diff --name-only '64d5e2eaa6c891c254e8cf68c73159971f55ca33' HEAD -- src public workers package.json package-lock.json astro.config.mjs)" = $'src/lib/public-invitation-sample-preview.mjs\nworkers/delivery/index.mjs'
+          test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object astro.config.mjs)" = e33e072ca64f0c39361072478c0d5dcc92792814
+          test "$(git hash-object workers/delivery/index.mjs)" = 709327f893931180d5d651927bdb9575cf91067e
+          test "$(git hash-object src/lib/public-invitation-sample-preview.mjs)" = 364ee3501bfe6b59cd71cc1c6aade9ac13dd0079
+          test "$(git hash-object src/components/PublicInvitationSamplePreview.astro)" = c660c66461c1e0a0be74e87e927e010ae0dbc3dc
+          test "$(git hash-object src/lib/public-invitation-readiness.mjs)" = 7816bcebc5c827746ace4d7775ff112388fd5997
+          test "$(git hash-object src/styles/public-invitation-sample-preview.css)" = 35b4a6a6a38492349628f9c062830c2d79f80405
+          test "$(git hash-object src/templates/panna/Invitation.astro)" = 77bae9e4d92491438a09eb264da43017e9ab2338
+          test "$(git hash-object 'tests/customer-panna-sample-stale-preview.browser.mjs')" = '58fc767c3f265b624f14bee34a55d19719a1c851'
+          test "$(git hash-object 'tests/guest-invitation-transient-native-browser-red.browser.mjs')" = '1489d3236d81fa6ad982609cbc0959bc413128bc'
+          test "$(git hash-object 'tests/dot-public-invitation-sample-validation.browser.mjs')" = 'e07a310c63d42b6f2b2d47ad57a49a2110778973'
+          test "$(git hash-object 'tests/dot-public-invitation-readiness-mounted.browser.mjs')" = 'e1d18a99193ba7e256834b5a42f25210c4dde05d'
+          test "$(git hash-object 'tests/dot-public-invitation-sample-preview.test.mjs')" = 'ca25ec1c5c58c16997feb1520f3b792e679e21aa'
+          test "$(git hash-object 'tests/dot-public-invitation-readiness.test.mjs')" = '538cab142dc0a9c481149424d8b6df338842c3e0'
+          test "$(git hash-object 'tests/guest-invitation-not-found-presentation.test.mjs')" = 'b2853b9a646f8825944e441c809e423069ed1d18'
+          test "$(git hash-object 'tests/delivery-local-portability.test.mjs')" = '33430fae80b5bc73f7d379157d00fbd13871840f'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Compile existing ordinary public catalogue and sample
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Corrected actual Panna sample and exact existing validation/readiness
+        id: panna
+        continue-on-error: true
+        env:
+          PUBLIC_SAMPLE_STATIC_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-panna-sample-stale-preview.browser.mjs tests/dot-public-invitation-sample-validation.browser.mjs tests/dot-public-invitation-readiness-mounted.browser.mjs tests/dot-public-invitation-sample-preview.test.mjs tests/dot-public-invitation-readiness.test.mjs
+      - name: Corrected actual native transient guest and exact existing 404/portability
+        id: guest
+        continue-on-error: true
+        run: node --test --test-concurrency=1 tests/guest-invitation-transient-native-browser-red.browser.mjs tests/guest-invitation-not-found-presentation.test.mjs tests/delivery-local-portability.test.mjs
+      - name: Record separate actual outcomes
+        env:
+          PANNA_OUTCOME: ${{ steps.panna.outcome }}
+          GUEST_OUTCOME: ${{ steps.guest.outcome }}
+        run: |
+          printf 'PANNA_OUTCOME=%s GUEST_OUTCOME=%s\n' "$PANNA_OUTCOME" "$GUEST_OUTCOME"
+          test "$PANNA_OUTCOME" = success && test "$GUEST_OUTCOME" = success
