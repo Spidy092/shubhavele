@@ -824,12 +824,13 @@ async function runLocalCalendarFirst(env,row,leaseId,target,render){
   if(prior.activation_json===null){
     const scope=localCalendarClaimScope(row,leaseId,selected);
     await operation(env,`
+      WITH exact_claim AS MATERIALIZED (SELECT 1 AS valid `+scope.sql+`)
       UPDATE calendar_first_live_rehearsal SET activation_json=?,receipt_json=?
       WHERE invitation_id=? AND order_id=? AND public_id=? AND sold_json=? AND target_json=?
         AND activation_json IS NULL AND receipt_json IS NULL
-        AND EXISTS(SELECT 1 `+scope.sql+`)`,
-      JSON.stringify(activation),JSON.stringify(raw),row.invitation_id,sold.orderId,first.publicId,
-      prior.sold_json,prior.target_json,...scope.args).run();
+        AND EXISTS(SELECT 1 FROM exact_claim WHERE valid=1)`,
+      ...scope.args,JSON.stringify(activation),JSON.stringify(raw),row.invitation_id,sold.orderId,first.publicId,
+      prior.sold_json,prior.target_json).run();
   }
   // Existing #823 exact private receipt validator; this is the verification
   // boundary before claiming a local first success. A failed readback is not
