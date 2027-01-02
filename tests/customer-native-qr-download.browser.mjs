@@ -100,7 +100,7 @@ test('AT-E02 local actual browser download saves exact native authorized QR file
    if(req.headers.host!==new URL(origin).host||u.origin!==origin)return res.writeHead(404,{'Cache-Control':'no-store'}).end();
    const isGuest=u.pathname===stablePath,application=u.pathname.startsWith('/api/');
    if(isGuest||application){
-    if(!['GET','HEAD'].includes(req.method)||isGuest&&u.search||application&&!(u.pathname.startsWith('/api/auth/')||u.pathname==='/api/templates'||u.pathname==='/api/invitations'||[api,api+'/previews',api+'/orders',api+'/publication',qrPath].includes(u.pathname))){
+    if(!['GET','HEAD'].includes(req.method)||isGuest&&u.search||application&&!(u.pathname.startsWith('/api/auth/')||u.pathname==='/api/templates'||(req.method==='GET'&&u.pathname==='/api/save-date/capabilities'&&!u.search)||u.pathname==='/api/invitations'||[api,api+'/previews',api+'/orders',api+'/publication',qrPath].includes(u.pathname))){
      serverErrors.push('unexpected '+req.method+' '+u.pathname);return res.writeHead(404).end();
     }
     const headers=Object.fromEntries(Object.entries(req.headers).filter(([k])=>k!=='host'));
