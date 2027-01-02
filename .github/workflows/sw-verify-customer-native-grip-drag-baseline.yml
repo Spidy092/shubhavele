@@ -14,16 +14,16 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 5
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Verify baseline plus exact test only
         run: |
-          test "$(git rev-parse HEAD^)" = '4a87110ae25e185fc3ed239dd594ee83b7e56b0e'
-          test "$(git rev-parse HEAD^^)" = '3bdaaddf23c90c25907ba5406ad10a32041b1245'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-native-grip-drag-baseline.yml'
-          test "$(git diff --name-only HEAD^^ HEAD^)" = 'tests/customer-section-native-grip-drag.browser.mjs'
+          test "$(git rev-parse HEAD~3)" = '4a87110ae25e185fc3ed239dd594ee83b7e56b0e'
+          test "$(git rev-parse HEAD~4)" = '3bdaaddf23c90c25907ba5406ad10a32041b1245'
+          test "$(git diff --name-only HEAD~3 HEAD)" = '.github/workflows/sw-verify-customer-native-grip-drag-baseline.yml'
+          test "$(git diff --name-only HEAD~4 HEAD~3)" = 'tests/customer-section-native-grip-drag.browser.mjs'
           test "$(git hash-object 'tests/customer-section-native-grip-drag.browser.mjs')" = '361c0c23dbbbe2aa289f28be6c064aab1623f1f2'
           test "$(git hash-object 'public/app/studio.js')" = 'b05ee8d23c0179a5a339272419a062f7ee677fbf'
           test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
