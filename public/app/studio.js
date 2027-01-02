@@ -3548,7 +3548,7 @@ function renderPublication() {
   }else if(state.features.hostingOffer?.months===12&&$('hosting-plan').options[1]){
     $('hosting-plan').options[1].textContent='12 calendar months from first successful publication (India time)';
   }
-  show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (state.features.siteTest&&!p?.siteTestPath) || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
+  show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (state.features.siteTest&&!p?.publicationTag) || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
   // A continued guest link is not an extension of the paid republish right.
@@ -3604,7 +3604,39 @@ function renderPublication() {
     status.textContent='Test invitation published until '+formatTime(p.hostingExpiresAt)+'. Anyone with this link can open it.';
     const link=element('a','Open guest invitation');
     link.href=p.siteTestPath;link.target='_blank';link.rel='noopener noreferrer';
-    const item=element('li');item.append(link);list.append(item);
+    const item=element('li'),copy=element('button','Copy guest link','studio-button');
+    copy.type='button';
+    copy.addEventListener('click',async()=>{
+      if(state.inv!==inv||state.publication!==p||scopeMask||!verifiedOwner()||Date.now()>=p.hostingExpiresAt)return;
+      try{
+        await navigator.clipboard.writeText(link.href);
+        if(state.inv===inv&&state.publication===p)tell('status','Guest link copied.');
+      }catch{if(state.inv===inv)tell('status','Open the invitation and copy the address from your browser.');}
+    });
+    const qr=element('a','Download invitation QR');
+    qr.href='/api/site-test/invitations/'+encodeURIComponent(inv.id)+'/qr';
+    qr.download='invitation-qr.svg';
+    item.append(link,copy,qr);list.append(item);
+  }
+  if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&p?.publicationTag){
+    if(p.hostingExpiresAt>Date.now()){
+      const item=element('li');
+      const update=element('button',p.state==='live'?'Republish saved changes':'Restore guest link','studio-button');
+      update.type='button';update.dataset.action='site-publish';
+      item.append(update);
+      if(p.state==='live'){
+        const withdraw=element('button','Take invitation offline','studio-button');
+        withdraw.type='button';withdraw.dataset.action='site-withdraw';item.append(withdraw);
+      }else status.textContent='Invitation offline. Restore it to publish your saved version at the same address.';
+      list.append(item);
+    }else status.textContent='Test hosting expired. The guest link is offline.';
+    for(const receipt of p.receipts??[]){
+      const line=element('li');
+      line.append(element('strong',receipt.renewal?'Test renewal':'Test purchase'),
+        element('span','₹1,999 · No real charge · '+formatTime(receipt.paidAt),'studio-small'),
+        element('span',receipt.orderId,'studio-small'));
+      list.append(line);
+    }
   }
   show(status, Boolean(status.textContent));
   // Existing support pilot only; no case is filed or resource disclosed here.
@@ -4356,6 +4388,22 @@ document.addEventListener('click', (event) => {
     } else if (action === 'open-invite' && id) await openDashboardInvitation(id,{resumeCard:event.isTrusted?b:null});
     else if (action === 'conflict-reload') await resolveConflict('reload');
     else if (action === 'conflict-overwrite') await resolveConflict('overwrite', conflictOverwriteFocus);
+    else if(action==='site-publish'||action==='site-withdraw'){
+      const inv=state.inv,p=state.publication,owner=verifiedOwner(),publish=action==='site-publish';
+      if(!inv||!owner||!state.features.siteTest||!p?.publicationTag||scopeMask||!b.isConnected)return;
+      if(publish&&!(await ensureSaved()))return;
+      const current=()=>state.inv===inv&&state.publication===p&&verifiedOwner()===owner&&!scopeMask;
+      if(!current()||!confirm(publish?'Publish this saved version, including visible photos, for anyone with the link?':'Stop guest access now? You can restore this address later.'))return;
+      try{
+        const result=await api(invitePath(inv.id)+'/publication',{method:'POST',headers:{'X-Reviewed-Draft-Version':String(inv.version)},
+          json:{tag:p.publicationTag,action:publish?'publish':'withdraw'}});
+        if(!current())return;
+        acceptPublicationStatus(result);
+        tell('status',publish?'Saved invitation published at the same link.':'The guest link is offline.');
+      }catch(error){
+        if(current()){await refreshPublication();if(state.inv===inv)tell('error','Check the latest invitation status before trying again.');}
+      }
+    }
     else if (action === 'refresh-payment') await refreshOrder(true);
     else if (action === 'retry-returned-payment' && state.returnedPaymentPhase === 'retry') await checkReturnedPayment({ requested: true });
     else if (action === 'refresh-publication') await refreshPublication();

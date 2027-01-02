@@ -35,7 +35,12 @@ async function readTerm(env,publicId,body=false){
   if(order.idempotency_key!=='renew:'+orders[i-1].id||order.revision_id!==first.revision_id)unavailable();
   expiry=addHostingCalendarMonthsIst(Math.max(expiry,order.paid_at),annualTest.months);
  }
- return {object,expiry,first,last:orders.at(-1),generation:orders.length};
+ const override=await env.PUBLISHED_HTML[body?'get':'head'](key(publicId)+'.current');
+ const current=override??object;
+ if(current.customMetadata?.purchase!==first.id||!current.customMetadata.revision)unavailable();
+ return {object:current,expiry,first,last:orders.at(-1),generation:orders.length,
+  original:!override,offline:current.customMetadata.offline==='true',receipts:orders.map(o=>({
+   orderId:o.id,paidAt:o.paid_at,renewal:o.idempotency_key.startsWith('renew:')}))};
 }
 export async function publishSiteTest(env,order){
  if(!siteAnnual(env)||order?.status!=='paid')return;
@@ -57,21 +62,45 @@ export async function siteStatus(env,row,owner){
  const term=await readTerm(env,row.public_id);
  if(!term)return null;
  if(term.first.owner_id!==owner||term.first.invitation_id!==row.id)unavailable();
- const active=Date.now()<term.expiry;
- return {state:active?'live':'expired',entitled:false,url:null,publicPath:null,pending:null,
+ const active=Date.now()<term.expiry&&!term.offline;
+ return {state:active?'live':Date.now()>=term.expiry?'expired':'unpublished',
+  publicationTag:term.object.etag,receipts:term.receipts,entitled:false,url:null,publicPath:null,pending:null,
   hostingExpiresAt:term.expiry,liveGeneration:term.generation,siteTestPath:active?'/i/test/'+row.public_id+'/':null,
   renewableOrderId:active?term.last.id:null,revisionId:term.first.revision_id};
 }
+// The first upload is the immutable hosting clock. Replace only the guest copy.
+export async function updateGuestCopy(env,row,owner,tag,revisionId){
+ const term=await readTerm(env,row.public_id);
+ if(!term||term.first.owner_id!==owner||term.first.invitation_id!==row.id||
+    term.object.etag!==tag||Date.now()>=term.expiry)unavailable();
+ let html='',revision=term.object.customMetadata.revision;
+ if(revisionId){
+  const current=await env.DB.prepare(`SELECT r.snapshot,i.template_id FROM revisions r JOIN invitations i
+   ON i.id=r.invitation_id AND i.draft_version=r.draft_version WHERE r.id=? AND i.id=? AND i.owner_id=?`)
+   .bind(revisionId,row.id,owner).first();
+  if(!current)unavailable();
+  revision=revisionId;
+  html=renderInvitationHtml(checkedRevisionDraft(current.snapshot,current.template_id),{
+   mediaUrl:id=>'/i/test/'+row.public_id+'/media/'+id});
+ }
+ // Include a nonce in the bytes so repeated identical content cannot reuse a prior ETag.
+ const written=await env.PUBLISHED_HTML.put(key(row.public_id)+'.current',html+'<!-- '+crypto.randomUUID()+' -->',{
+  onlyIf:term.original?{etagDoesNotMatch:'*'}:{etagMatches:tag},
+  customMetadata:{purchase:term.first.id,revision,offline:String(!revisionId)}});
+ if(!written)unavailable();
+ return siteStatus(env,row,owner);
+}
 export async function siteGuest(env,publicId,method,asset){
  const term=await readTerm(env,publicId,!asset);
- if(!term||Date.now()>=term.expiry)return new Response(null,{status:404});
+ if(!term||term.offline||Date.now()>=term.expiry)return new Response(null,{status:404});
  if(asset){
-  const image=await env.TEST_MEDIA.get(term.first.revision_id+'/'+asset);
+  const image=await env.TEST_MEDIA.get(term.object.customMetadata.revision+'/'+asset);
   if(!image)return new Response(null,{status:404});
   return new Response(method==='HEAD'?null:image.body,{headers:{'Content-Type':image.httpMetadata.contentType}});
  }
  return new Response(method==='HEAD'?null:term.object.body,{headers:{
   'Content-Type':'text/html; charset=utf-8',
+  'Expires':new Date(term.expiry).toUTCString(),'Cache-Control':'private, no-store',
   'Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
  }});
 }
