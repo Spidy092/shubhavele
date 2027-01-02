@@ -1,0 +1,77 @@
+name: Verify Little Moon actual compiled preference callback trace
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-little-moon-preference-callback-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '3d2a2663d86311a68ffee5457dfd1a27b710d94a'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-little-moon-preference-callback.yml'
+          git diff --exit-code '75094a1d873f5f304a49a90dcc070b2d9aeae3bf' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object 'src/templates/shared/invitation-client.ts')" = '19c15fc9c4ddcdd3685f6b488974705a9db95deb'
+          test "$(git hash-object 'src/templates/little-moon/Invitation.astro')" = '6f5fa25d32395f88375f96cfc01d2ddb88908002'
+          test "$(git hash-object 'src/templates/little-moon/demo.json')" = '9d204108ac96a0d97a8d43beba4c088864d7f197'
+          test "$(git hash-object 'src/templates/little-moon/styles.css')" = '39ba938727afcd6fc42c4865f4ec15e16e25fa3b'
+          test "$(git hash-object 'src/templates/shared/catalogue.ts')" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'tests/little-moon-details-access.spec.ts')" = '6d7487079dadecc8d9e518f1c3d8dd0d9cd1ca4a'
+          test "$(git hash-object 'tests/per-template-layouts.spec.ts')" = '4ae0aa1c0335780045183eee936f66ea2369455d'
+          test "$(git hash-object 'tests/customer-little-moon-compiled-autoplay-callback-readback.mjs')" = 'b2b8cad099dfdfb1cb914e65d751640dd284381f'
+          test "$(git hash-object 'tests/customer-little-moon-autoplay-preference-diagnostic-exact-edits.json')" = 'bbce49b8a5431fc18571e2a342afeb054d0ee474'
+          test "$(git hash-object 'tests/customer-little-moon-native-interrupted-preference-diagnostic.browser.mjs')" = '341cb68af855e81a97887a36cc31f718249a5f18'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Read-only uninstrumented compiled callback gate
+        run: node tests/customer-little-moon-compiled-autoplay-callback-readback.mjs dist
+      - name: Observe actual existing callback using ephemeral logging-only overlay
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          CUSTOMER_NATIVE_DIST: dist-diagnostic
+        run: |
+          p='src/templates/shared/invitation-client.ts'
+          test "$(git hash-object "$p")" = '19c15fc9c4ddcdd3685f6b488974705a9db95deb'
+          trap 'git restore --worktree -- "$p"' EXIT
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const plan=JSON.parse(fs.readFileSync('tests/customer-little-moon-autoplay-preference-diagnostic-exact-edits.json','utf8'));
+          if(plan.path!=='src/templates/shared/invitation-client.ts'||plan.edits.length!==1)throw Error('scope mismatch');
+          let s=fs.readFileSync(plan.path,'utf8');
+          for(const x of plan.edits){
+            if(s.split(x.from).length!==2)throw Error('exact anchor absent');
+            s=s.replace(x.from,x.to);
+          }
+          fs.writeFileSync(plan.path,s);
+          JS
+          test "$(git diff --name-only)" = "$p"
+          env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build -- --outDir dist-diagnostic
+          node --test --test-concurrency=1 tests/customer-little-moon-native-interrupted-preference-diagnostic.browser.mjs
+      - name: Confirm disposable source restored
+        if: always()
+        run: git diff --exit-code -- src public workers
