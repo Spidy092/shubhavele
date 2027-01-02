@@ -1,0 +1,22 @@
+<figure class="bm-garden" aria-hidden="true">
+  <svg class="bm-orrery" viewBox="-200 -200 400 400" fill="none" stroke="currentColor">
+    <circle r="169" stroke-width=".7" />
+    <circle r="177" stroke-dasharray=".7 6" stroke-linecap="round" />
+    <g class="bm-orbit">
+      <ellipse rx="152" ry="194" transform="rotate(36)" stroke-width=".55" />
+      <ellipse rx="152" ry="194" transform="rotate(-36)" stroke-width=".55" />
+      {[0, 90, 180, 270].map(angle => (
+        <g transform={`rotate(${angle})`}>
+          <circle cx="0" cy="-169" r="12" fill="var(--blush)" stroke="none" />
+          <path d="M0 -181 Q1 -170 8 -169 Q1 -168 0 -157 Q-1 -168 -8 -169 Q-1 -170 0 -181" fill="currentColor" />
+          <circle cx="-22" cy="-167.5" r="1.6" fill="currentColor" />
+          <circle cx="22" cy="-167.5" r="1.6" fill="currentColor" />
+        </g>
+      ))}
+    </g>
+  </svg>
+  <div class="bm-sculpture">
+    <img src="/media/blush-minimal/bloom.webp" alt="" width="640" height="640" />
+    <canvas class="bm-model" width="560" height="560"></canvas>
+  </div>
+</figure>

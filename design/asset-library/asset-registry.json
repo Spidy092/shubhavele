@@ -1539,6 +1539,14 @@
   "rights": "Fictional demo. Review generation terms, likeness and location accuracy before commercial use. No customer photos or third-party design elements supplied."
  },
  {
+  "asset": "public/media/blush-minimal/bloom.webp and src/templates/blush-minimal/{Garden.astro,Seafront.astro,motion.ts,rose-mesh.ts}",
+  "createdOn": "2027-01-02",
+  "source": "Original geometry and drawings for the Blush Minimal motion study in design/review/blush-minimal/README.md.",
+  "creator": "Shubhavele project",
+  "method": "WebGL 2 renders 42 curved petals from one indexed surface. Rendered the fully opened flower locally at 960 px and exported a 640 px transparent WebP with Sharp. Drawn SVG rings, a stylized Mumbai sea link and Canvas 2D petals use no downloaded models or textures.",
+  "rights": "Project-created artwork. The silent browser recordings in design/review/blush-minimal are internal design evidence. Existing stationery, fictional portrait and venue usage terms still apply."
+ },
+ {
   "asset": "src/templates/blush-minimal/Rose.astro and inline petal paths",
   "createdOn": "2027-01-02",
   "source": "Original botanical line drawing for this layout. Existing local Fontsource Cormorant Garamond and DM Sans. Existing public/audio/bollywood-romance.mp3 as registered on 2026-12-06.",

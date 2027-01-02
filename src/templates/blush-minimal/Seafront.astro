@@ -1,0 +1,75 @@
+---
+// Bandra's sea link seen across two layers of receding shoreline.
+const series = (count: number) => Array.from({ length: count }, (_, i) => i);
+---
+<div class="bm-sea" aria-hidden="true">
+  <svg viewBox="0 0 920 230" fill="none" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="bm-sky" x2="0" y2="1">
+        <stop stop-color="#efc0ae"/>
+        <stop offset=".64" stop-color="#ffedc9"/>
+        <stop offset="1" stop-color="#ecb49b"/>
+      </linearGradient>
+      <linearGradient id="bm-night" x2=".1" y2="1">
+        <stop stop-color="#492039"/>
+        <stop offset=".45" stop-color="#a85166"/>
+        <stop offset=".7" stop-color="#ffb792"/>
+        <stop offset="1" stop-color="#8e445d"/>
+      </linearGradient>
+      <linearGradient id="bm-water" x2="0" y2="1">
+        <stop stop-color="#84415a" stop-opacity=".52"/>
+        <stop offset="1" stop-color="#fbdac4" stop-opacity=".14"/>
+      </linearGradient>
+      <radialGradient id="bm-sunlight">
+        <stop stop-color="#fff6c7"/>
+        <stop offset="1" stop-color="#ffb661" stop-opacity="0"/>
+      </radialGradient>
+      <clipPath id="bm-horizon"><path d="M0 0H920V163H0Z"/></clipPath>
+    </defs>
+    <rect width="920" height="230" fill="url(#bm-sky)" />
+    <rect class="bm-dusk" width="920" height="230" fill="url(#bm-night)" />
+    <g clip-path="url(#bm-horizon)">
+      <g class="bm-sun">
+        <circle cx="294" cy="67" r="115" fill="url(#bm-sunlight)" />
+        <circle cx="294" cy="67" r="28" fill="#fff9dd" />
+      </g>
+      <g class="bm-stars" fill="#fff6da">
+        {series(54).map(i => <circle cx={35+(i*135.1)%860} cy={16+(i*71.6)%97} r={i%3*.43+.45} />)}
+        <path class="bm-moon" d="M624 33a25 25 0 1 0 28 34 26 26 0 0 1-28-34" />
+      </g>
+      <path d="M0 119q36-20 85 2t85 13q51-11 119 16t154 3q48-24 128-7t115-7q21-17 75-10t159-28V168H0Z" fill="#9c5266" opacity=".32"/>
+      <g fill="#7e3f50" opacity=".56">
+        {series(90).map(i => {
+          const h = (9 + (i * 59.7)%50) * (.2 + .95*Math.abs(i-45)/45);
+          return <rect x={10.3*i} y={163-h} width={7+(i*13)%12} height={h} />;
+        })}
+      </g>
+      <g class="bm-birds" stroke="#6d3544" stroke-width="1.8" stroke-linecap="round">
+        <path d="M189 88q8-2 12 5 2-8 10-9M221 76q5-1 8 3 3-5 8-6M210 100q5-1 7 4 3-6 8-6"/>
+      </g>
+    </g>
+    <path d="M0 163H920V230H0Z" fill="url(#bm-water)"/>
+    <g stroke="#ffe5c1" stroke-linecap="round">
+      {series(70).map(i => <path opacity={.18 + i%4*.11} d={`M${i*86.2%906} ${167+i*23.2%62}h${6+i*7%30}`} />)}
+    </g>
+    <g fill="#58243b" stroke="#58243b">
+      <path d="M-2 151 Q220 134 504 135 T922 145V149 Q752 137 504 139T-2 155Z"/>
+      {series(18).map(i => <path d={`M${i*54} ${137 + (i-9)**2*.16}l2 18h4l2-18z`}/>)}
+      {[370,545].map(x => (
+        <g transform={`translate(${x},0)`}>
+          <path d="M-16 139L-2 44H2L16 139H10L0 61L-10 139ZM-15 139H15L9 166H-9Z" fill-rule="evenodd"/>
+          <path d="M-16 166H16" stroke-width="4" />
+          {[-1,1].map(side => series(13).map(i =>
+            <path stroke-width=".95" d={`M${side*(3+i*.52)} ${51+i*4}L${side*(86-i*5.6)} 136`}/>
+          ))}
+        </g>
+      ))}
+    </g>
+    <g class="bm-stars" fill="#ffe8a0">
+      {series(57).map(i => <circle cx={4+i*16.2} cy={134.5+(i-30)**2*.017} r="1.35"/>)}
+    </g>
+    <g class="bm-ripples" fill="none" stroke="#ffe6ba" stroke-linecap="round">
+      {series(19).map(i => <path stroke-width={1+i%3} d={`M${280+Math.sin(i*4)*12} ${166+i*3.7}h${9+i*7%41}`}/>)}
+    </g>
+  </svg>
+</div>

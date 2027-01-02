@@ -1,6 +1,10 @@
+## 2 January 2027 · Blush Minimal scroll animations
+
+[Phone and desktop recordings and review](../design/review/blush-minimal/README.md#scroll-and-3d-motion--2-january-2027). The follow-up to #1057 adds a WebGL rose that opens on scroll, a Bandra sunset, and depth and lighting effects across the stationery and photographs. Guests can pause motion or use their device preference. A still rose covers missing WebGL support. Checked the layout at six widths from 320 to 1440 px. Type check, a 43-page build, 14 Chromium tests including scroll reversal and fallback coverage, the Phase 0 quick lane and eight demo readiness tests passed. Phone layouts were verified in Chromium emulation. Physical phone performance remains unmeasured.
+
 ## 2 January 2027 · Blush Minimal invitation
 
-[Local design review, reference notes and captures](../design/review/blush-minimal/README.md). Rebuilt the rose stationery, programme, venue, story, guestbook and closing for the existing public demo. Type check and 43-page build passed. Chromium passed all 18 selected tests across Blush Minimal, the catalogue carousel and initial audio. The Phase 0 quick lane and eight demo readiness tests also passed. The rendered audit retains stylistic findings documented in the review. The generated images depict fictional people and places. Owner review, commercial rights checks and deployment are outstanding.
+[Local design review, reference notes and captures](../design/review/blush-minimal/README.md). Rebuilt the rose stationery, programme, venue, story, guestbook and closing for the existing public demo. Type check and 43-page build passed. Chromium passed all 18 selected tests across Blush Minimal, the catalogue carousel and initial audio. The Phase 0 quick lane and eight demo readiness tests also passed. The rendered audit retains stylistic findings documented in the review. The generated images depict fictional people and places. The stationery shipped in [#1057](https://github.com/Spidy092/shubhavele/pull/1057). Commercial rights checks remain outstanding.
 
 ## 25 December 2026 · Owner decisions
 
