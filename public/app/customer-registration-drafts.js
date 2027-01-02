@@ -1,4 +1,5 @@
-import { registrationDraftFeeIllustration } from './customer-registration-presentation.js';
+import * as registrationPresentation from './customer-registration-presentation.js';
+const {registrationDraftFeeIllustration}=registrationPresentation;
 // Private named organizer drafts only. No enabled registration, guest lists,
 // ceremony association, seller approval, checkout or payment.
 const byId=id=>document.getElementById(id);
@@ -25,7 +26,9 @@ const utcDisplay=ms=>new Date(ms).toISOString()+' (UTC)';
 const zoneText=z=>z.localDateTime.replace('T',' ')+' · '+z.timeZone+' ('+offsetText(z.offsetMinutes)+') · '+utcDisplay(z.registrationDeadlineMs);
 const sameLimits=(a,b)=>Boolean(a&&b&&limitKeys.every(k=>a[k]===b[k]));
 const matchesPolicy=(d,l)=>Boolean(d&&l&&['currency','precision','feeMinor','feePayer','feeBasis','quantityLimit','reservationTtlMs'].every(k=>d[k]===l[k])&&d.ticketMinor>=l.minTicketMinor&&d.ticketMinor<=l.maxTicketMinor&&d.capacity>=l.quantityLimit&&d.capacity<=l.maxCapacity);
-const validCap=x=>exact(x,capFields(x))&&x.available===true&&x.state==='draft-disabled'&&x.registrationEnabled===false&&ref(x.configRef)&&validLimits(x.limits);
+// Preserve exact legacy validation only for an older cached presentation module.
+const legacyValidCap=x=>exact(x,capFields(x))&&x.available===true&&x.state==='draft-disabled'&&x.registrationEnabled===false&&ref(x.configRef)&&validLimits(x.limits);
+const validCap=x=>typeof registrationPresentation.isRegistrationDraftCapability==='function'?registrationPresentation.isRegistrationDraftCapability(x):legacyValidCap(x);
 const validDescriptor=x=>exact(x,['registrationId','name','nameVersion','draftVersion'])&&uuid(x.registrationId)&&nameValid(x.name)&&pos(x.nameVersion)&&nn(x.draftVersion);
 function validList(x){
  if(!exact(x,[...capFields(x),'registrations'])||!validCap(capFrom(x))||!Array.isArray(x.registrations)||!x.registrations.every(validDescriptor))return false;
