@@ -153,9 +153,21 @@ const malligeMood = moodDetails('mallige-morning');
             </div>
             <span class="filters-scroll-cue" aria-hidden="true">Scroll ›</span>
           </div>
-          <div class="invite-grid">
+          <div class="catalogue-search" data-catalogue-search hidden>
+            <label>Design or artwork
+              <input type="search" maxlength="80" placeholder="Try Naadu, gold or jasmine" autocomplete="off" aria-controls="demo-cards" />
+            </label>
+            <label>Demo language
+              <select aria-controls="demo-cards">
+                <option value="">All languages</option>
+                <option value="en">English</option>
+                <option value="kn">Kannada · ಕನ್ನಡ</option>
+              </select>
+            </label>
+          </div>
+          <div class="invite-grid" id="demo-cards">
             {templates.map(item => (
-              <article data-category={item.category}>
+              <article data-category={item.category} data-languages={item.languages.join(" ")}>
                 <a class="invite-link" href={`/invitations/${item.id}/`}>
                   <div class="thumb"><img src={item.art.src} srcset={item.art.src.replace('.webp', '-small.webp') + ' 380w, ' + item.art.src + ' 506w'} sizes="(max-width: 620px) calc(100vw - 40px), (max-width: 1000px) 45vw, 28vw" width="506" height="506" loading="lazy" alt={item.art.alt} /></div>
                   <span class="type">{item.occasion}</span>
@@ -302,23 +314,33 @@ const malligeMood = moodDetails('mallige-morning');
     try { history.replaceState({ ...entry, shvHomeCatalogueCategory: filter }, ''); }
     catch { /* Filtering still works if the browser cannot retain entry state. */ }
   }
+  const search = document.querySelector<HTMLElement>('[data-catalogue-search]');
+  const query = search?.querySelector('input');
+  const language = search?.querySelector('select');
   const noDesigns = 'No designs are available here right now.';
   function applyFilter(filter: string) {
     if (grid) grid.dataset.filter = filter;
     filters?.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
+    const words = (query?.value ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const lang = language?.value;
     let shown = 0;
     cards.forEach(card => {
-      card.hidden = filter !== 'all' && card.dataset.category !== filter;
+      const description = [card.querySelector('h3')?.textContent, card.querySelector('img')?.alt].join(' ').toLowerCase();
+      card.hidden = (filter !== 'all' && card.dataset.category !== filter)
+        || Boolean(lang && !card.dataset.languages?.split(' ').includes(lang))
+        || words.some(word => !description.includes(word));
       if (!card.hidden) shown++;
     });
-    const canReset = shown === 0 && filter !== 'all' && cards.length > 0;
-    const message = canReset ? 'No designs match this occasion.' : noDesigns;
+    const canReset = shown === 0 && Boolean(filter !== 'all' || words.length || lang) && cards.length > 0;
+    const message = canReset ? (words.length || lang ? 'No designs match these filters.' : 'No designs match this occasion.') : noDesigns;
     if (empty) empty.hidden = shown > 0;
     if (emptyMessage) emptyMessage.textContent = message;
     if (reset) reset.hidden = !canReset;
     if (result) result.textContent = shown ? `${shown} shown` : message;
   }
   reset?.addEventListener('click', () => {
+    if (query) query.value = '';
+    if (language) language.value = '';
     applyFilter('all');
     rememberCatalogueFilter('all');
     all?.focus();
@@ -329,6 +351,10 @@ const malligeMood = moodDetails('mallige-morning');
     const entry = history.state;
     const remembered = isPlainRecord(entry) && typeof entry.shvHomeCatalogueCategory === 'string'
       && knownFilters.has(entry.shvHomeCatalogueCategory) ? entry.shvHomeCatalogueCategory : 'all';
+    if (search) search.hidden = false;
+    const refine = () => applyFilter(grid?.dataset.filter ?? 'all');
+    query?.addEventListener('input', refine);
+    language?.addEventListener('change', refine);
     applyFilter(remembered);
     const syncFilterFade = () => {
       const atEnd = filters.scrollWidth <= filters.clientWidth + 1 || filters.scrollLeft + filters.clientWidth >= filters.scrollWidth - 2;

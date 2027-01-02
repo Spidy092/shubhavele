@@ -1,3 +1,4 @@
+import {matchesPreviewRelease} from './planning-studio-release.fixture.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {stat,readFile} from 'node:fs/promises';
@@ -30,10 +31,12 @@ assert.ok(process.env.CUSTOMER_NATIVE_DIST,'Exact compiled current fixture requi
 const dist=resolve(process.env.CUSTOMER_NATIVE_DIST);
 const blobHash=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 for(const width of [320,390])test('Private budget total limit gets actionable guidance at native default32 width '+width,{timeout:90000},async t=>{
- assert.equal(blobHash(await readFile(resolve(dist,'app/studio.js'))),'4291246a645bf5a4b4866e2066152f8833a38496');
- assert.equal(blobHash(await readFile(resolve(dist,'app/customer-planning.js'))),'e80f9c625b3dab01d8a54536e8f600f10d21b31c');
- assert.match(process.env.CUSTOMER_NATIVE_APP_HTML_BLOB||'',/^[a-f0-9]{40}$/,'Independent exact compiled app shell blob required');
- assert.equal(blobHash(await readFile(resolve(dist,'app/index.html'))),process.env.CUSTOMER_NATIVE_APP_HTML_BLOB);
+ if(!await matchesPreviewRelease(dist,blobHash)){
+  assert.equal(blobHash(await readFile(resolve(dist,'app/studio.js'))),'4291246a645bf5a4b4866e2066152f8833a38496');
+  assert.equal(blobHash(await readFile(resolve(dist,'app/customer-planning.js'))),'e80f9c625b3dab01d8a54536e8f600f10d21b31c');
+  assert.match(process.env.CUSTOMER_NATIVE_APP_HTML_BLOB||'',/^[a-f0-9]{40}$/,'Independent exact compiled app shell blob required');
+  assert.equal(blobHash(await readFile(resolve(dist,'app/index.html'))),process.env.CUSTOMER_NATIVE_APP_HTML_BLOB);
+ }
  const before=JSON.stringify(records);
  assert.ok(process.env.LOCAL_CHROMIUM,'Use designated existing Chromium');
  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});t.after(()=>browser.close());

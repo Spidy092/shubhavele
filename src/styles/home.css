@@ -928,3 +928,27 @@ html.js .faq-panel-inner {
 @media (max-width:390px) {
   .hero-options .hero-action { flex:1 0 100%; }
 }
+
+.catalogue-search:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(13rem, 1fr);
+  gap: .85rem;
+  margin-block: 1rem 1.5rem;
+}
+.catalogue-search label { display: grid; gap: .35rem; min-width: 0; font-weight: 600; }
+.catalogue-search :is(input, select) {
+  min-height: 46px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid currentColor;
+  border-radius: .45rem;
+  padding: .6rem .8rem;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: transparent;
+}
+.catalogue-search option { color: #251c1e; background: white; }
+@media (max-width: 620px) {
+  .catalogue-search:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}

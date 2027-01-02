@@ -1,3 +1,7 @@
+## 2 January 2027 · Catalogue discovery and Customer checks
+
+Added demo language selection and text search across design names and artwork descriptions alongside occasion filtering. Both widths passed combined filters, no matches and reset in Chromium. The hosted shared preview was opened by its owner. Its one-hour grant had no additional recipients and the signed-out URL showed no invitation content. Planning, guestbook and RSVP browser fixtures now load the current Studio dependencies. Guestbook and RSVP remain local verification only.
+
 ## 2 January 2027 · Hosted shared previews
 
 Enabled three verified guests per preview plus owner. The main site catalogue returned sharedPreviewsEnabled true. Added recipient validation, cleared submitted recipient fields and prevented stale inventory responses from hiding newer grants. The local owner workflow exercises copy, QR download, republish, withdrawal and restoration. Signed-in hosted verification is separate. [Configuration](../deploy/site-test/README.md).
