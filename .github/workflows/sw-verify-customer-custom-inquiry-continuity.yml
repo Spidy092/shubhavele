@@ -1,0 +1,46 @@
+name: Verify local customer custom inquiry only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-custom-inquiry-continuity-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '9ae961d5141159ab934ab1ae00bf9ce6e3e746f0'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-custom-inquiry-continuity.yml'
+          test "$(git hash-object 'workers/application/index.mjs')" = '55729437ef2e4db4916cbd38862e1aaab3d45e31'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '09562fcb9f1ae264f784c26f7018d7564b99ef7d'
+          test "$(git hash-object 'tests/fixtures/customer-atomic-unpaid-order-create.mjs')" = 'bb19207627c4140cf3e3a09f28bdfe2511278a2d'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'workers/application/index.mjs')" = '091788350d102652f98ad072e8476da7ceac304a'
+          test "$(git hash-object 'workers/application/customer-support-entry.mjs')" = '828336d9e6a8affd7b7b3bb98fc4a17e8125d5ba'
+          test "$(git hash-object 'workers/application/support-intake.mjs')" = '90a1fdba126b476623fc39d1b7c640025b1cb0fd'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/custom-build-handoff.mjs')" = 'b5ce787d855b45766c457f51e7fb98a0debd2e8a'
+          test "$(git hash-object 'workers/application/custom-build-assignment.mjs')" = '375400148533d14a3b7a2d99d007c423bd49818b'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/optional-migrations/support-intake/0001.sql')" = 'dd4caf779f978fff307a6849ffb3bddf11e703b9'
+          test "$(git hash-object 'workers/application/optional-migrations/custom-build-handoff/0001.sql')" = '7a5e7b774d8dfedb8a8622977c9f63771441af3e'
+          test "$(git hash-object 'workers/application/optional-migrations/custom-build-handoff/0002_initial_assignment.sql')" = '37bd6a58f4514d50a6c2cef1054609357e2cdd67'
+          test "$(git hash-object 'tests/fixtures/customer-support-local.mjs')" = '08e56966f620aa88e1a2083b9a36614502a96058'
+          test "$(git hash-object 'tests/customer-custom-build-inquiry-continuity.workerd.test.mjs')" = 'ce5c0e930ce48cc14de0a80f9b06403a0572daa9'
+      - name: Install locked native dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual native custom inquiry receipt and historical continuity
+        run: node --test --test-concurrency=1 tests/customer-custom-build-inquiry-continuity.workerd.test.mjs
