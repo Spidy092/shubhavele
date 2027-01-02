@@ -1,0 +1,102 @@
+name: Verify native cold reveal and lazy mixed-cache exact combined A/B
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-cold-editor-lazy-mixed-cache-performance-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '3023ab7ce2eb8ab259251c34f169ee785385eafa'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-cold-editor-lazy-mixed-cache-performance.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'src/pages/app/index.astro')" = 'f172b9bcbe10bd7b39c2a5a1544b03f008008543'
+          test "$(git hash-object 'public/app/studio.js')" = '1f5eaa188acded35dfdfed580a6da15a74263f37'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'workers/application/index.mjs')" = '03d85b44ab8c3c336ee2e434872cad57270331b8'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'tests/customer-approved-lab-performance.browser.mjs')" = '6627e7018bfeaab48e7c9402f85ea23da8270e94'
+          test "$(git hash-object 'tests/customer-native-editor-save-performance.browser.mjs')" = '1d0ec2c29642e28d9b2992c7a69baad3900f1acd'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tests/customer-native-cold-deeplink-reveal.browser.mjs')" = '2d225ab4f6763b32b5ecc77061d1c28a9c41e435'
+          test "$(git hash-object 'public/app/design-copy.js')" = '87e2ce3729ad2f572dcecebe101dabad08682b80'
+          test "$(git hash-object 'public/app/customer-template-switch.js')" = '0a5b2fd358698d3b6212590324b0ec9c35bc27d1'
+          test "$(git hash-object 'tests/customer-template-switch-lazy-native.browser.mjs')" = 'c3e48597cb74bb5405b0405fc654f2ef10de1016'
+          test "$(git hash-object 'workers/application/template-draft-switch.mjs')" = 'a16edd5db29d8d5e2bb4759f7c2c391422101ea1'
+          test "$(git hash-object 'workers/application/template-draft-copy.mjs')" = '9679d2e82ed4da3bf989003caa9711bb741191d7'
+          test "$(git hash-object 'tests/fixtures/template-draft-switch.local.sql')" = 'bfa65c573cc2df67ea7a35a50091ca427827851c'
+          test "$(git hash-object 'workers/application/optional-migrations/template-draft-copy/0001.sql')" = '2c4ccf523db90172d8b66b84d6cf5842fa0cab70'
+          test "$(git hash-object 'workers/application/optional-migrations/formal-invitation-review/0001.sql')" = 'd6f32334bb80212b0976e7805add3a54a68582f1'
+          test "$(git hash-object 'workers/application/optional-migrations/razorpay-test/0001.sql')" = 'fb055467b4d8815c99686dace65a164626469806'
+          git merge-base --is-ancestor 9f7eb0be24333783d3d110bf3084513a4a6ec696 HEAD
+          test "$(git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/studio.js | git hash-object --stdin)" = '054b3bcd0ea3b9d9808785866ea088efcfe80445'
+          test "$(git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/design-copy.js | git hash-object --stdin)" = '6ff46ad7cbbf2c739cfb429931fd0400be27bc17'
+          test "$(git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/customer-template-switch.js | git hash-object --stdin)" = '28497b628cab6c90a03786f86e0315d1a7077a0b'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Actual normal compiled combined Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run build
+          test "$(git hash-object dist/app/studio.js)" = '1f5eaa188acded35dfdfed580a6da15a74263f37'
+          test "$(git hash-object dist/app/design-copy.js)" = '87e2ce3729ad2f572dcecebe101dabad08682b80'
+          test "$(git hash-object dist/app/customer-template-switch.js)" = '0a5b2fd358698d3b6212590324b0ec9c35bc27d1'
+          mv dist dist-default
+          cp -a dist-default dist-baseline
+          git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/studio.js > dist-baseline/app/studio.js
+          git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/design-copy.js > dist-baseline/app/design-copy.js
+          git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/customer-template-switch.js > dist-baseline/app/customer-template-switch.js
+          git show 9f7eb0be24333783d3d110bf3084513a4a6ec696:public/app/design-copy.js > prior-design-copy.js
+      - name: Actual cold native lifecycle with combined default module graph
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-default
+        run: node --test --test-concurrency=1 tests/customer-native-cold-deeplink-reveal.browser.mjs
+      - name: Explicit local switch build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+          INVITATION_DESIGN_SWITCH_LOCAL: 'true'
+        run: npm run build
+      - name: Native default, prior mixed-cache, delayed current module and full local switch
+        env:
+          CUSTOMER_NATIVE_SWITCH_DEFAULT_DIST: ${{ github.workspace }}/dist-default
+          CUSTOMER_NATIVE_SWITCH_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_NATIVE_SWITCH_PRIOR_DESIGN_COPY: ${{ github.workspace }}/prior-design-copy.js
+        run: node --test --test-concurrency=1 tests/customer-template-switch-lazy-native.browser.mjs
+      - name: Exact current-base performance measurements control
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-baseline
+        run: node --test --test-concurrency=1 tests/customer-native-editor-save-performance.browser.mjs
+      - name: Exact combined performance measurements
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-default
+        run: node --test --test-concurrency=1 tests/customer-native-editor-save-performance.browser.mjs
