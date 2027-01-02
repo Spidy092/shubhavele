@@ -139,7 +139,10 @@ function records(kind){
  const grid=document.createElement('div');grid.className='sk-grid';main.append(grid);
  if(!all.length){
    grid.innerHTML='<div class="sk-empty"><p class="sk-eyebrow">Empty directory</p><h2>No '+kind+' yet</h2><p>Add your first '+(isP?'project':'client')+' using the button above.</p></div>';
-   if(isP)refreshProjectQueue=draw;
+   if(isP)refreshProjectQueue=()=>{
+     const focused=document.activeElement===$('[data-new]',main);
+     draw();if(focused)$('[data-new]',main)?.focus({preventScroll:true});
+   };
    return;
  }
  function render(items,clientNames=null){
@@ -170,7 +173,11 @@ function records(kind){
  query.value=projectFilters.query;stage.value=projectFilters.stage;
  function applyFilters(){
    const latest=projects();
-   if(!latest.length){draw();return;}
+   if(!latest.length){
+     const focused=document.activeElement;
+     const preserve=grid.contains(focused)||filters.contains(focused)||focused===$('[data-new]',main);
+     draw();if(preserve)$('[data-new]',main)?.focus({preventScroll:true});return;
+   }
    const clientNames=new Map(clients().map(c=>[c.id,c.name]));
    const keywords=searchText(query.value).trim().split(/\s+/u).filter(Boolean);
    projectFilters.query=query.value;projectFilters.stage=stage.value;
@@ -191,6 +198,7 @@ function records(kind){
    const id=focused?.closest('[data-project]')?.dataset.project;
    const action=['open','edit','delete'].find(name=>focused?.hasAttribute('data-'+name));
    applyFilters();
+   if(!query.isConnected)return;
    if(id&&action){
      const row=Array.from(grid.children).find(el=>el.dataset.project===id);
      const button=row?.querySelector('[data-'+action+']');
