@@ -278,7 +278,7 @@ export function mountAlbum(root,ctx={}) {
  function mayLeaveReview(destination){return !hasPendingReview()||window.confirm('Open '+destination+' without saving this review text?');}
  function mayLeaveWorktable(destination){
   if(busy||reviewPending||layoutReading||draftWritesPending){note('Wait for the current album action to finish before leaving the album.');return false;}
-  if(draftFailureNotice!==null&&!window.confirm('Open '+destination+' without saving these album draft changes? Your latest save failed.'))return false;
+  if(draftFailureNotice!==null&&(conflicted||identity(state)!==expected)&&!window.confirm('Open '+destination+' without saving these album draft changes? Your latest save failed.'))return false;
   if(mayLeaveReview(destination))return true;
   (reviewInput('comment')?.value.trim()?reviewInput('comment'):reviewInput('reviewer'))?.focus({preventScroll:true});
   return false;
