@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const source=readFileSync(new URL('../workers/application/admin-customer-settings.mjs',import.meta.url),'utf8');
+const section=source.match(/<section id="invitation-access-reference" aria-labelledby="invitation-access-heading">[\s\S]*?<\/section>/)?.[0]??'';
+const approved="A stable public link requires verified payment and an authorised publication. A TEST capture does not grant public hosting. The standard paid hosting term is 12 calendar months in India time from first successful publication. Under this policy, guests retain access using the same link through the configured grace period after the paid term ends (15 days by default), subject to current invitation availability. Guest access ends at the final grace cutoff unless renewal is separately authorised. Up to 30 days of private recovery after hosting ends is separate, subject to applicable retention and removal, and does not extend guest access.";
+test('public invitation reference distinguishes paid term, configured grace and private recovery',()=>{
+  assert.ok(section.includes('<dt>Public invitation</dt><dd>'+approved+'</dd>'));
+});
+test('existing policy reference remains noninteractive and not an activation or availability claim',()=>{
+  assert.ok(section.includes('<strong>Read-only policy reference, not current feature availability.</strong>'));
+  assert.ok(section.includes('Saving the settings below does not enable sharing, checkout or public publication.'));
+  assert.doesNotMatch(section,/<(?:a|button|input|select|textarea|form)\b/i);
+  assert.equal([...section.matchAll(/<dt>/g)].length,3);
+});
