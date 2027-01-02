@@ -1,0 +1,82 @@
+name: Verify corrected Customer planning and support accessibility
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-planning-support-accessibility-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '7e3907a8fc56c0d95617fa28625cc9ae3be57e42'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-planning-support-accessibility.yml'
+          test "$(git hash-object 'tests/customer-planning-select-focus-native.browser.mjs')" = '0d9ebb2a4bc7fe921661bbb6a0dd86b6bd56ce4d'
+          test "$(git hash-object 'public/app/customer-planning.js')" = '3baaa27f539a28ec8cc764449446572784042dbc'
+          test "$(git hash-object 'public/app/studio.js')" = '63b15e5ef50059daa9f375a5827cb8c5dcdeba2c'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '0d23b11c310b8b9b1c48fecb5aa82f713186dcbf'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'e90b3c8b2ba74f249fcde74b29fabc1653c573c9'
+          test "$(git hash-object 'workers/application/customer-planning.mjs')" = 'faa42ce87e855dd1ddbed8b11a91ce3da3247bec'
+          test "$(git hash-object 'workers/application/customer-settings-local-entry.mjs')" = '8a088c64d219becc86bd806f6de611b849f4690f'
+          test "$(git hash-object 'workers/operator-access/settings/customer-publication.mjs')" = '3ef25a8e8591a729c3ddc069e3929607e6b9ade4'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/optional-migrations/customer-planning/0001.sql')" = '4b3c082ccc8d6b6db432ed90289c050096b14a33'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tests/customer-support-subject-bounds.browser.mjs')" = '353cfc031d1c112fb28a937484efb58ce4ff2ac2'
+          test "$(git hash-object 'AGENTS.md')" = '028ef75da639988da2caf78c6e17d43463209c28'
+          test "$(git hash-object 'src/pages/app/[supportRoute].astro')" = 'fdea9cbb20f05249a8b985cca1f29e7316ab22f5'
+          test "$(git hash-object 'src/styles/base.css')" = '0228bc08dac816f411647b1baca6d06ed8de6bf1'
+          test "$(git hash-object 'src/lib/customer-support-client.ts')" = '99cc149e5297009d3780ebb51603323696b04fe3'
+          test "$(git hash-object 'tests/fixtures/customer-support-local.mjs')" = '08e56966f620aa88e1a2083b9a36614502a96058'
+          test "$(git hash-object 'tests/customer-support-copy-receipt.browser.mjs')" = 'f91323c8e360c4cd66cb1cec8ca801cdd042296b'
+          test "$(git hash-object 'workers/application/customer-support-entry.mjs')" = '828336d9e6a8affd7b7b3bb98fc4a17e8125d5ba'
+          test "$(git hash-object 'workers/application/support-intake.mjs')" = '90a1fdba126b476623fc39d1b7c640025b1cb0fd'
+          test "$(git hash-object 'workers/application/optional-migrations/support-intake/0001.sql')" = 'dd4caf779f978fff307a6849ffb3bddf11e703b9'
+          test "$(git hash-object 'tests/customer-planning-tasks-all-enabled.browser.mjs')" = '945f377652fdf87deaed5e2866fd6230297699ed'
+      - name: Install locked dependencies and Chromium
+        id: install
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Normal compiled Customer planning workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Actual native planning focus and existing Tasks lifecycle
+        run: node --test --test-concurrency=1 tests/customer-planning-select-focus-native.browser.mjs tests/customer-planning-tasks-all-enabled.browser.mjs
+      - name: Build explicitly isolated Customer support surface
+        if: always() && steps.install.outcome == 'success'
+        id: support_build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+          SHUBHAVELE_LOCAL_SUPPORT_INTAKE: '1'
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+      - name: Actual native support receipt bounds and copy regressions
+        if: always() && steps.support_build.outcome == 'success'
+        run: node --test --test-concurrency=1 tests/customer-support-subject-bounds.browser.mjs tests/customer-support-copy-receipt.browser.mjs
