@@ -19,19 +19,22 @@ const root=fileURLToPath(new URL('../',import.meta.url)),origin='https://localho
 const wrapper=`
 import {createApp} from './workers/application/index.mjs';
 import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';
-import {allocateLocalAtomicUnpaidOrder} from './tests/fixtures/customer-atomic-unpaid-order-create.mjs';
+import {allocateLocalAtomicUnpaidOrder,readLocalAtomicActiveOrder} from './tests/fixtures/customer-atomic-unpaid-order-create.mjs';
 // Fixed selected fictional offer revision is trusted fixture composition, not
 // accepted from the HTTP request or inferred from a real commercial policy.
 const selectedVersion=1,operations=new Map(),transport=[];
-let fakeFetch,lostOnce=false;
+let fakeFetch,lostOnce=false,applicationAckLost=false;
+const offerEnvFor=env=>({APP_ENV:'development',AUTH_LOCAL_DEV:'true',TEST_OPERATOR_PRICING_ATOMIC_DECISION:'enabled',
+ TEST_PUBLIC_OFFER_JOURNAL_D1:'enabled',TEST_OPERATOR_PRICING_ATOMIC_DELIVERY:'enabled',
+ ATOMIC_PRICING_AUTHORITY:env.DB,PUBLIC_OFFER_JOURNAL:env.PUBLIC_OFFER_JOURNAL});
 const localAtomicCheckout={
  async allocate(env,scope){
   const key=JSON.stringify([scope.ownerId,scope.invitationId,scope.revisionId,scope.draftVersion,selectedVersion]);
   if(!operations.has(key))operations.set(key,crypto.randomUUID());
-  const offerEnv={APP_ENV:'development',AUTH_LOCAL_DEV:'true',TEST_OPERATOR_PRICING_ATOMIC_DECISION:'enabled',
-   TEST_PUBLIC_OFFER_JOURNAL_D1:'enabled',TEST_OPERATOR_PRICING_ATOMIC_DELIVERY:'enabled',
-   ATOMIC_PRICING_AUTHORITY:env.DB,PUBLIC_OFFER_JOURNAL:env.PUBLIC_OFFER_JOURNAL};
-  return allocateLocalAtomicUnpaidOrder(env,offerEnv,{...scope,offerVersion:selectedVersion,operationId:operations.get(key)});
+  return allocateLocalAtomicUnpaidOrder(env,offerEnvFor(env),{...scope,offerVersion:selectedVersion,operationId:operations.get(key)});
+ },
+ async readActive(env,scope){
+  return readLocalAtomicActiveOrder(env,offerEnvFor(env),{...scope,offerVersion:selectedVersion});
  },
  async fetcher(input,options){
   // Only creation and conflict readback against the existing in-memory fake.
@@ -62,13 +65,18 @@ const fixture=checkoutFixture(app);
 // checkoutFixture installs its existing in-memory fake; capture that exact
 // function immediately. The injected capability never calls global fetch.
 fakeFetch=globalThis.fetch;
-export default {fetch(req,env,ctx){
+export default {async fetch(req,env,ctx){
  const u=new URL(req.url);
  if(u.origin!==env.APP_ORIGIN||!(u.pathname.startsWith('/api/auth/')||
   u.pathname==='/api/templates'||u.pathname==='/api/invitations'||/^\\/api\\/invitations\\/[a-f0-9-]+(?:\\/orders)?$/.test(u.pathname)||
   ['/__fixture/evidence','/__fixture/transport-evidence'].includes(u.pathname)&&req.method==='GET'))return new Response(null,{status:404});
  if(u.pathname==='/__fixture/transport-evidence')return Response.json({transport,lostOnce});
- return env.TEST_FIXTURE_NO_ATOMIC_ADAPTER==='true'?naked.fetch(req,env,ctx):fixture.fetch(req,env,ctx);
+ const response=await (env.TEST_FIXTURE_NO_ATOMIC_ADAPTER==='true'?naked.fetch(req,env,ctx):fixture.fetch(req,env,ctx));
+ if(!applicationAckLost&&req.headers.get('x-fixture-drop-app-ack')==='true'&&req.method==='POST'&&u.pathname.endsWith('/orders')&&response.status===200){
+  applicationAckLost=true;await response.body?.cancel();
+  return Response.json({error:'fictional_application_ack_lost'},{status:503});
+ }
+ return response;
 }};`;
 async function ddl(db,file){
  let buf='',trigger=false;
@@ -82,7 +90,7 @@ async function ddl(db,file){
 test('ordinary local orders route provisions only the atomic selected offer through synthetic create transport',{timeout:120000},async t=>{
  const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
   BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),
-  TEST_CUSTOMER_ATOMIC_UNPAID_ORDER_CREATE:'enabled',TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT:'local-v1',
+  TEST_CUSTOMER_ATOMIC_UNPAID_ORDER_CREATE:'enabled',TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT:'local-v1',TEST_CUSTOMER_ATOMIC_ACTIVE_RESUME:'local-v1',
   CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'local-checkout-fixture',CASHFREE_CLIENT_SECRET:'local-checkout-fixture-secret',
   PAYMENT_PRICE_PAISA:'12345',PUBLIC_ASSET_ORIGIN:'https://assets.example.test',TEST_GATEWAY_ORIGIN:'https://gateway.fixture.invalid'};
  const {outputFiles}=await build({stdin:{contents:wrapper,resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
@@ -94,6 +102,10 @@ test('ordinary local orders route provisions only the atomic selected offer thro
    r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
   {name:'nakedApp',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
    bindings:{...bindings,TEST_FIXTURE_NO_ATOMIC_ADAPTER:'true'},d1Databases:{DB:'fictional-order-private-app',PUBLIC_OFFER_JOURNAL:'fictional-atomic-public'},
+   r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
+  {name:'resumeOffApp',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
+   bindings:Object.fromEntries(Object.entries(bindings).filter(([k])=>k!=='TEST_CUSTOMER_ATOMIC_ACTIVE_RESUME')),
+   d1Databases:{DB:'fictional-order-private-app',PUBLIC_OFFER_JOURNAL:'fictional-atomic-public'},
    r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
   {name:'legacyCatalogue',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
    bindings:{...Object.fromEntries(Object.entries(bindings).filter(([k])=>k!=='TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT')),TEST_FIXTURE_NO_ATOMIC_ADAPTER:'true'},
@@ -171,7 +183,7 @@ test('ordinary local orders route provisions only the atomic selected offer thro
    body:JSON.stringify({version:created.version,draft:{...created.draft,title,celebrants:'Fictional couple'}})}),200);
   return {id:created.id,api,version:saved.version,title};
  };
- const a=await makeDraft('Fictional ordinary atomic A'),b=await makeDraft('Fictional ordinary atomic B'),c=await makeDraft('Fictional ordinary atomic C');
+ const a=await makeDraft('Fictional ordinary atomic A'),b=await makeDraft('Fictional ordinary atomic B'),c=await makeDraft('Fictional ordinary atomic C'),d=await makeDraft('Fictional expired active receipt fixture');
  const create=(x,body={customerPhone:'9000000000'})=>post(x.api+'/orders',body,cookie);
  const rows=async()=>Promise.all(['local_atomic_unpaid_order_intents','payment_orders','local_hosting_calendar_order_pin'].map(async table=>(await db.prepare('SELECT * FROM '+table+' ORDER BY '+(table==='payment_orders'?'id':'order_id')).all()).results));
  const evidence=()=>app.fetch(origin+'/__fixture/evidence').then(r=>json(r,200));
@@ -199,6 +211,7 @@ test('ordinary local orders route provisions only the atomic selected offer thro
  };
  assert.deepEqual(await rows(),[[],[],[]]);assert.deepEqual(await evidence(),{creates:0,confirmations:0,statusReads:0,captureReads:0});
  await rejected(a,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'); // no public approved selection
+ await rejected(d,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'); // real ordinary freeze; no allocation
  const noAdapter=await nakedApp.fetch(origin+a.api+'/orders',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({customerPhone:'9000000000'})});
  assert.deepEqual(await json(noAdapter,503),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});assert.deepEqual(await rows(),[[],[],[]]);
  await rejected(a,400,'invalid_checkout_request',{customerPhone:'9000000000',amountPaisa:1});
@@ -215,7 +228,25 @@ test('ordinary local orders route provisions only the atomic selected offer thro
  await rejected(a,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'); // no corresponding public materialization
  assert.deepEqual(await rel.materialize(1),materialized(1,'publish'));
  await assertAtomicCatalogue(); // available fictional authority still does not advertise browser checkout
- const firstResult=await json(await create(a),200),A=await verifyOrder(a,firstResult);
+ // Real application route provisions successfully; only its acknowledgement
+ // is discarded after the native 200 (distinct from provider ACK loss below).
+ const missingAck=await app.fetch(origin+a.api+'/orders',{method:'POST',headers:{origin,cookie,'content-type':'application/json','x-fixture-drop-app-ack':'true'},body:JSON.stringify({customerPhone:'9000000000'})});
+ assert.deepEqual(await json(missingAck,503),{error:'fictional_application_ack_lost'});
+ const known=await json(await app.fetch(origin+a.api+'/orders',{headers:{cookie}}),200);
+ assert.equal(known.order.status,'active');assert.equal(Object.hasOwn(known.order,'paymentSessionId'),false);
+ const resume=(inv,id,session=cookie,worker=app)=>worker.fetch(origin+inv.api+'/orders',{method:'POST',headers:{origin,cookie:session,'content-type':'application/json'},body:JSON.stringify({resumeOrderId:id})});
+ const beforeResume=await rows(),beforeTransport=await transportEvidence();
+ const beforeRevisions=(await db.prepare('SELECT * FROM revisions ORDER BY id').all()).results;
+ const firstResult=await json(await resume(a,known.order.orderId),200),A=await verifyOrder(a,firstResult);
+ assert.deepEqual(await json(await resume(a,A.order.id),200),firstResult);
+ assert.deepEqual(await rows(),beforeResume);assert.deepEqual(await transportEvidence(),beforeTransport);
+ assert.deepEqual((await db.prepare('SELECT * FROM revisions ORDER BY id').all()).results,beforeRevisions);
+ assert.deepEqual(await json(await resume(b,A.order.id),404),{error:'PAYMENT_ORDER_NOT_FOUND'});
+ assert.deepEqual(await json(await resume(a,'shv_'+crypto.randomUUID().replaceAll('-','')),404),{error:'PAYMENT_ORDER_NOT_FOUND'});
+ assert.deepEqual(await json(await resume(a,A.order.id,cookie,nakedApp),503),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
+ const resumeOff=await runtime.getWorker('resumeOffApp');
+ assert.deepEqual(await json(await resume(a,A.order.id,cookie,resumeOff),503),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
+ assert.deepEqual(await rows(),beforeResume);assert.deepEqual(await transportEvidence(),beforeTransport);
  const one=await rows();assert.deepEqual(one.map(x=>x.length),[1,1,1]);
  const firstTransport=(await transportEvidence()).transport;
  assert.deepEqual(firstTransport,[{method:'POST',id:A.order.id,amount:172.39,currency:'INR',status:200,key:A.order.idempotency_key}]);
@@ -224,6 +255,22 @@ test('ordinary local orders route provisions only the atomic selected offer thro
  const summary=await json(await app.fetch(origin+a.api+'/orders',{headers:{cookie}}),200);
  assert.equal(summary.order.orderId,A.order.id);assert.equal(summary.order.amountPaisa,17239);
  assert.equal(Object.hasOwn(summary.order,'paymentSessionId'),false);
+ // Genuine second verified fictional account cannot recover the first order,
+ // even with its exact invitation and sanitized known order identifier.
+ const otherEmail='fictional-atomic-order-other@example.invalid',otherPassword='Fictional-'+randomBytes(20).toString('hex');
+ const oldMailIds=new Set((await db.prepare("SELECT id FROM auth_email_outbox WHERE purpose='verify'").all()).results.map(x=>x.id));
+ await json(await post('/api/auth/sign-up/email',{name:'Fictional other order owner',email:otherEmail,password:otherPassword}),200);
+ const otherMails=(await db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify'").all()).results.filter(x=>!oldMailIds.has(x.id));
+ assert.equal(otherMails.length,1);
+ const otherMail=await readAuthEmail(bindings,otherMails[0]);assert.equal(otherMail.email,otherEmail);
+ const otherVerified=await app.fetch(otherMail.url,{redirect:'manual'});assert.ok([302,303].includes(otherVerified.status));await otherVerified.body?.cancel();
+ const otherSigned=await post('/api/auth/sign-in/email',{email:otherEmail,password:otherPassword});
+ const otherCookie=otherSigned.headers.getSetCookie().find(x=>/^(?:__Secure-)?better-auth.session_token=/.test(x)).split(';')[0];await json(otherSigned,200);
+ const otherIdentity=(await json(await app.fetch(origin+'/api/auth/get-session',{headers:{cookie:otherCookie}}),200)).user;
+ assert.equal(otherIdentity.emailVerified,true);assert.notEqual(otherIdentity.id,identity.id);
+ assert.equal((await resume(a,A.order.id,otherCookie)).status,404);
+ assert.equal((await resume(a,A.order.id,'')).status,401);
+ assert.deepEqual(await rows(),beforeResume);assert.deepEqual(await transportEvidence(),beforeTransport);
  // Existing fake create commits then loses ACK, preserving native creating order.
  assert.deepEqual(await json(await create(b),503),{error:'CASHFREE_UNREACHABLE'});
  const Bbefore=await verifyOrder(b,null,'creating');const two=await rows();assert.deepEqual(two.map(x=>x.length),[2,2,2]);
@@ -237,21 +284,54 @@ test('ordinary local orders route provisions only the atomic selected offer thro
   {method:'GET',id:B.order.id,status:200}
  ]);
  assert.deepEqual(await evidence(),{creates:2,confirmations:0,statusReads:1,captureReads:0});
+ // Active recovery of the exact second order is read-only too; now a native
+ // ordinary draft change invalidates only that order's current scope.
+ const afterB=await rows(),afterBTransport=await transportEvidence();
+ assert.deepEqual(await json(await resume(b,B.order.id),200),recovered);
+ const bCurrent=await json(await app.fetch(origin+b.api,{headers:{cookie}}),200);
+ await json(await app.fetch(origin+b.api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({version:bCurrent.version,draft:{...bCurrent.draft,title:'Fictional newer B draft'}})}),200);
+ assert.deepEqual(await json(await resume(b,B.order.id),409),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
+ assert.deepEqual(await rows(),afterB);assert.deepEqual(await transportEvidence(),afterBTransport);
+ // Clock-only negative: a separately coherent expired historical synthetic
+ // order, created via the exact local intent SQL trigger against the already
+ // natively frozen draft and current private offer. It is inert metadata, not
+ // a real provider response or a time rewrite of either active source order.
+ const expiredRevision=await db.prepare('SELECT id FROM revisions WHERE invitation_id=? AND draft_version=?').bind(d.id,d.version).first();assert.ok(expiredRevision);
+ const expiredOperation=crypto.randomUUID(),expiredOrder='shv_'+expiredOperation.replaceAll('-',''),expiredAt=Date.now()-60_000,expiredCreated=expiredAt-30*60*1000;
+ const inserted=await db.prepare(`INSERT INTO local_atomic_unpaid_order_intents
+   (operation_id,order_id,owner_id,invitation_id,revision_id,draft_version,offer_id,offer_version,amount_paisa,currency,
+    reference_amount_paisa,months,start_basis,advertised_tax_inclusive,created_at,expires_at)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(expiredOperation,expiredOrder,identity.id,d.id,expiredRevision.id,d.version,
+    A.intent.offer_id,A.intent.offer_version,A.intent.amount_paisa,A.intent.currency,A.intent.reference_amount_paisa,A.intent.months,A.intent.start_basis,A.intent.advertised_tax_inclusive,expiredCreated,expiredAt).run();
+ assert.equal(inserted.meta.changes,1);
+ assert.equal((await db.prepare("UPDATE payment_orders SET state='active',provider_order_id='99999',payment_session_id=? WHERE id=? AND state='creating'").bind('local_'+expiredOrder,expiredOrder).run()).meta.changes,1);
+ const expiryClock=(await db.prepare("SELECT CAST(unixepoch('subsec')*1000 AS INTEGER) AS now").first()).now;
+ const expiredNative=await db.prepare('SELECT * FROM payment_orders WHERE id=?').bind(expiredOrder).first();
+ const expiredPin=await db.prepare('SELECT * FROM local_hosting_calendar_order_pin WHERE order_id=?').bind(expiredOrder).first();
+ assert.equal(expiredNative.state,'active');assert.equal(expiredNative.expires_at,expiredAt);assert.ok(expiryClock>expiredAt);
+ assert.equal(expiredPin.order_created_at,expiredCreated);assert.equal(expiredPin.paid_revision_id,expiredRevision.id);
+ const beforeExpired=await rows(),transportBeforeExpired=await transportEvidence();
+ assert.deepEqual(await json(await resume(d,expiredOrder),409),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
+ assert.deepEqual(await rows(),beforeExpired);assert.deepEqual(await transportEvidence(),transportBeforeExpired);
  // Same-price newer selected revision never substitutes for the fixed trusted
  // server selection. The actual authority/public projection advance normally.
  assert.equal((await executeNativePricing(env,proof,save(2,17239,34567))).status,201);
  const next=publish(3,1);assert.equal((await call(next)).ok,true);
  assert.deepEqual(await commit(env,proof,next),recorded(2,'publish'));
  await rejected(c,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+ assert.deepEqual(await json(await resume(a,A.order.id),409),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
  assert.deepEqual(await rel.materialize(2),materialized(2,'publish'));
  await rejected(c,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+ assert.deepEqual(await json(await resume(a,A.order.id),409),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
  const remove={action:'withdraw',offerId,privateRevision:null,expectedPublicVersion:2,operationId:crypto.randomUUID()};
  assert.deepEqual(await commit(env,proof,remove),recorded(3,'withdraw'));
  await rejected(c,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
  assert.deepEqual(await rel.materialize(3),materialized(3,'withdraw'));
+ assert.deepEqual(await json(await resume(a,A.order.id),409),{error:'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE'});
  await assertAtomicCatalogue(); // withdrawal cannot fall back to legacy quote
  await rejected(c,409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
- const final=await rows();assert.deepEqual(final.map(x=>x.length),[2,2,2]);
+ const final=await rows();assert.deepEqual(final.map(x=>x.length),[3,3,3]);
+ assert.deepEqual(final,beforeExpired);
  assert.deepEqual(final[0].find(x=>x.order_id===A.order.id),A.intent);assert.deepEqual(final[1].find(x=>x.id===A.order.id),A.order);assert.deepEqual(final[2].find(x=>x.order_id===A.order.id),A.pin);
  for(const table of ['payment_captures','entitlements','publication_jobs','publication_live'])
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM '+table).first()).n,0,table);
