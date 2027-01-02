@@ -24,6 +24,13 @@ function reviewScript(maxResponseBytes){
   a.download='album-review-r'+file.dataset.number+'.json';a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);
   status.textContent='Review saved. Return the downloaded JSON file to your photographer. Nothing is sent automatically.';
  });
+ // Edits after the previous local download must not retain its completion feedback.
+ const form=document.querySelector('form');
+ const markEdited=e=>{
+  if(e.target?.matches?.('select,textarea,#reviewer')&&status.textContent==='Review saved. Return the downloaded JSON file to your photographer. Nothing is sent automatically.')
+   status.textContent='Review edited after the previous download. Download another copy before returning it. Nothing is sent automatically.';
+ };
+ form.addEventListener('input',markEdited);form.addEventListener('change',markEdited);
  // Describe the existing note condition as soon as a spread decision changes.
  for(const el of all){
   const select=el.querySelector('select'),note=el.querySelector('textarea');
