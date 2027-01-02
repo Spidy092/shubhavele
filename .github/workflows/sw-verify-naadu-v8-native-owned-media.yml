@@ -1,0 +1,63 @@
+name: Verify local V8 owned media only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-naadu-v8-native-owned-media-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '1d57549fd3fe57cda68cddebad84ad23ea44070e'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-naadu-v8-native-owned-media.yml'
+          test "$(git hash-object 'tests/naadu-formal-v8-owned-media.browser.mjs')" = 'cb481445f609c42f829e89442e60453b60322314'
+          test "$(git hash-object 'tests/naadu-formal-v8-customer-native.browser.mjs')" = '7393a13468eb5659758aec3a3a30ab883744a564'
+          test "$(git hash-object 'tests/naadu-formal-v8-private-preview.workerd.test.mjs')" = '2daa3113e9940ef5dd427c4869f4b2a420034788'
+          test "$(git hash-object 'public/app/studio.js')" = '4066091573b51a9e2ce858c5d0e040b358290cb6'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'public/app/formal-invitation-editor.js')" = 'fcaf9fee65d2a2edfa21c7fb5ee26686316d38b3'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '2dcc83071f4a98bf915093dbad83f5b8d434f067'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/shared/naadu-formal-v8.mjs')" = 'c231f84377f62a8ee64b4bdabf501e3fcab0d58b'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/template-version.mjs')" = '8b2ed276fa12655716c51bc10c8b090ab9a15e8f'
+          test "$(git hash-object 'workers/application/formal-invitation-review.mjs')" = '00dbf6612baa0c21af944314472198c764298ee0'
+          test "$(git hash-object 'workers/application/formal-invitation-freeze.mjs')" = 'ee7cf7e6aa0b6bc8b6cf68b426aeef1c1e9cfccb'
+          test "$(git hash-object 'workers/application/naadu-formal-render-dispatch.mjs')" = '27ee7c98ead993ef7d12d8fc8e94331fc9fe2d99'
+          test "$(git hash-object 'workers/application/optional-migrations/formal-invitation-review/0001.sql')" = 'd6f32334bb80212b0976e7805add3a54a68582f1'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Normal compiled Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Actual native isolated V8 owned media
+        run: node --test --test-concurrency=1 tests/naadu-formal-v8-owned-media.browser.mjs
