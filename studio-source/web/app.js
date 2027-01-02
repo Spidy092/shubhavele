@@ -21,7 +21,7 @@ function project(list){
  if(initial)pinProject(initial.id);
  return initial;
 }
-let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false;
+let cleanup=null,sequence=0,route='',refreshProjectQueue=null,projectQueuePending=false,projectFormIntent=0,dialogGeneration=0;
 const mayLeave=destination=>typeof cleanup?.mayLeave!=='function'||cleanup.mayLeave(destination);
 function openRoute(tab,scroll=true){
  // The caller already checked the mounted component. Push once; don't
@@ -48,14 +48,18 @@ dialog.addEventListener('close',()=>{
  if(projectQueuePending){projectQueuePending=false;refreshProjectQueue?.();}
 });
 function getDialog(title,fields,saveLabel,handle,danger=false){
+ ++dialogGeneration;
  if(dialog.open)dialog.close();dialog.innerHTML='<form><p class="sk-eyebrow">Photo Studio</p><h2 id="sk-dialog-title">'+e(title)+'</h2><fieldset>'+fields+'</fieldset><p role="alert" class="sk-error"></p><div class="sk-form-end"><button type="button" class="secondary" data-cancel>Cancel</button><button type="submit" class="'+(danger?'danger':'')+'">'+e(saveLabel)+'</button></div></form>';
  const f=$('form',dialog);$('[data-cancel]',dialog).onclick=()=>dialog.close();f.onsubmit=async ev=>{ev.preventDefault();if(!f.reportValidity())return;const vals=Object.fromEntries(new FormData(f));Object.keys(vals).forEach(k=>vals[k]=String(vals[k]).trim());const submit=$('[type=submit]',f);submit.disabled=true;try{await handle(vals);dialog.close()}catch(err){$('.sk-error',f).textContent=err.message||'The change was not saved.'}finally{submit.disabled=false}};dialog.showModal();return f;
 }
 async function projectForm(p){
+ const intent=++projectFormIntent,view=sequence,opening=dialogGeneration;
+ const current=()=>intent===projectFormIntent&&view===sequence&&opening===dialogGeneration;
  let proofs=[];
  if(p){
   const id=p.id;
-  try{proofs=await makeContext(p,announce).listPhotos()}catch{announce('Proof covers are unavailable. Other project details can still be edited.')}
+  try{proofs=await makeContext(p,announce).listPhotos()}catch{if(current())announce('Proof covers are unavailable. Other project details can still be edited.')}
+  if(!current())return;
   // A previously rendered row may still show older details. Reopen with the
   // current saved values and retain that exact baseline until Save.
   p=projects().find(item=>item.id===id);
