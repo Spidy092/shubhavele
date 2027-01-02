@@ -12,7 +12,7 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  const origin='https://shubhavele.life',id=randomUUID(),secret='fictional_site_only',orderPath='/api/site-test/invitations/'+id;
  const bundle=await build({stdin:{contents:`import worker from './deploy/site-test/worker.mjs';export default {fetch(req,env){const request=new Request('https://shubhavele.life'+new URL(req.url).pathname,req);request.headers.set('origin','https://shubhavele.life');return worker.fetch(request,env)}}`,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'esm',conditions:['worker','workerd'],external:['node:*','cloudflare:*']});
  const orders=new Map();
- let captured=false;
+ let captured=false,version=1;
  const provider=async req=>{
   const u=new URL(req.url);
   assert.equal(u.origin,'https://api.razorpay.com');
@@ -32,7 +32,7 @@ test('website Test checkout binds the owner, publishes only a verified revision 
   const owner=req.headers.get('cookie');
   if(req.url.includes('/auth/get-session'))return Response.json({user:{id:owner,emailVerified:true},session:{userId:owner,expiresAt:new Date(Date.now()+60000)}});
   if(owner!=='member')return new Response(null,{status:404});
-  return Response.json({id,version:1,templateId:'naadu',draft:{...emptyInvitation('naadu'),title:'Test ceremony',celebrants:'Asha and Kiran'}});
+  return Response.json({id,version,templateId:'naadu',draft:{...emptyInvitation('naadu'),title:'Test ceremony',celebrants:version===1?'Asha and Kiran':'Updated names'}});
  };
  const mf=new Miniflare(convertV4MiniflareOptions({cf:false,compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat','fetch_redirect_error'],
   modules:[{type:'ESModule',path:'worker.mjs',contents:bundle.outputFiles[0].text}],bindings:{RAZORPAY_TEST_KEY_ID:'rzp_test_Fictional001',RAZORPAY_TEST_KEY_SECRET:secret,RAZORPAY_TEST_MERCHANT_REF:'fictional'},
@@ -42,7 +42,7 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  const sql=execFileSync(process.execPath,['deploy/site-test/schema.mjs'],{encoding:'utf8'});
  await db.batch(sql.trim().split(/;\s*(?=CREATE )/).map(s=>db.prepare(s.trim())));
  const worker=await mf.getWorker();
- const call=(path,input,cookie='member')=>worker.fetch('https://localhost:8788'+path,{method:input?'POST':'GET',headers:{cookie,'Content-Type':'application/json','X-Reviewed-Draft-Version':'1'},body:input?JSON.stringify(input):undefined});
+ const call=(path,input,cookie='member')=>worker.fetch('https://localhost:8788'+path,{method:input?'POST':'GET',headers:{cookie,'Content-Type':'application/json','X-Reviewed-Draft-Version':String(version)},body:input?JSON.stringify(input):undefined});
  const json=async r=>{const res=await r;const value=await res.json();assert.equal(res.status,200,JSON.stringify(value));return value};
  const purchase={hostingOfferKey:annualTest.key,customerPhone:'9999999999'};
  const buy=orderPath+'/orders',status=orderPath+'/publication';
@@ -76,5 +76,23 @@ test('website Test checkout binds the owner, publishes only a verified revision 
  assert.equal(renewed.siteTestPath,live.siteTestPath);
  assert.equal(renewed.hostingExpiresAt,addHostingCalendarMonthsIst(live.hostingExpiresAt,12));
  assert.equal((await call(buy,renewal)).status,409);
+ assert.equal(renewed.receipts.length,2);
+ const qr=orderPath+'/qr';
+ assert.equal((await call(qr,undefined,'other')).status,404);
+ assert.match(await (await call(qr)).text(),/<svg/);
+ version=2;
+ const change={action:'publish',tag:renewed.publicationTag};
+ assert.equal((await call(status,change,'other')).status,404);
+ const edited=await json(call(status,change));
+ assert.equal(edited.hostingExpiresAt,renewed.hostingExpiresAt);
+ assert.match(await (await call(live.siteTestPath,undefined,'')).text(),/Updated names/);
+ assert.equal((await call(status,change)).status,409);
+ const hidden=await json(call(status,{action:'withdraw',tag:edited.publicationTag}));
+ assert.equal(hidden.state,'unpublished');
+ assert.equal((await call(live.siteTestPath,undefined,'')).status,404);
+ assert.equal((await call(qr)).status,404);
+ const restored=await json(call(status,{action:'publish',tag:hidden.publicationTag}));
+ assert.equal(restored.siteTestPath,live.siteTestPath);
+ assert.equal(restored.hostingExpiresAt,renewed.hostingExpiresAt);
  assert.equal(orders.size,2);
 });

@@ -1,5 +1,6 @@
+import {renderSVG} from 'uqr';
 import {siteOrigin,siteSession} from '../../workers/application/site-test-context.mjs';
-import {siteGuest,siteStatus,publishSiteTest} from '../../workers/application/site-test-hosting.mjs';
+import {siteGuest,siteStatus,publishSiteTest,updateGuestCopy} from '../../workers/application/site-test-hosting.mjs';
 import {annualTest} from '../../workers/application/annual-razorpay-test.mjs';
 import {currentTemplatePins} from '../../workers/application/template-version.mjs';
 import {checkedRevisionDraft} from '../../workers/application/pinned-revision.mjs';
@@ -11,7 +12,7 @@ const fail=(status,code)=>{throw Object.assign(Error(code),{status,code})};
 const absent=()=>fail(404,'not_found');
 const uuid='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const guest=new RegExp('^/i/test/('+uuid+')/(?:media/('+uuid+'))?$');
-const invitation=new RegExp('^/api/site-test/invitations/('+uuid+')/(orders|publication)$');
+const invitation=new RegExp('^/api/site-test/invitations/('+uuid+')/(orders|publication|qr)$');
 const orderPath=/^\/api\/site-test\/orders\/(shv_[a-f0-9]{32})(?:\/(verify-razorpay|preview))?$/;
 const empty={state:'not-published',url:null,entitled:false,publicPath:null,pending:null};
 const exact=(x,keys)=>Object.keys(x).sort().join(',')===keys;
@@ -78,8 +79,21 @@ async function handle(req,bindings,fetcher){
   const invitationId=m[1],scope={ownerId,invitationId};
   const row=await env.DB.prepare('SELECT id,public_id FROM invitations WHERE id=? AND owner_id=?').bind(invitationId,ownerId).first();
   if(method==='GET'){
+   if(m[2]==='qr'){
+    const status=row&&await siteStatus(env,row,ownerId);
+    if(!status?.siteTestPath)absent();
+    return new Response(renderSVG(siteOrigin+status.siteTestPath,{border:4,ecc:'M'}),{headers:{
+     'Content-Type':'image/svg+xml','Content-Disposition':'attachment; filename="invitation-qr.svg"'}});
+   }
    if(m[2]==='publication')return json(row&&await siteStatus(env,row,ownerId)||empty);
    return json({order:row?await payments.readInvitationCheckout(env,scope):null});
+  }
+  if(m[2]==='publication'&&row){
+   if(!exact(input,'action,tag')||!['publish','withdraw'].includes(input.action))fail(400,'invalid_publication');
+   const current=await siteStatus(env,row,ownerId);
+   if(!current||current.publicationTag!==input.tag||current.state==='expired')fail(409,'publication_changed');
+   const revision=input.action==='publish'?await freeze(env,req,invitationId,ownerId,req.headers.get('X-Reviewed-Draft-Version')):null;
+   return json(await updateGuestCopy(env,row,ownerId,input.tag,revision));
   }
   if(m[2]!=='orders')absent();
   if(exact(input,'customerPhone,resumeOrderId')){

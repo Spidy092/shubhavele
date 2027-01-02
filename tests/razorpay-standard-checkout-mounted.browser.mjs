@@ -41,7 +41,7 @@ async function fixture(t,mode){
    const path=site?u.pathname.replace('/api/site-test/','/api/'):u.pathname;
    if(site&&path==='/api/offer')return json({hostingOffer:{amountPaisa:199900,currency:'INR',key:'annual',months:12,starts:'first-publication',calendar:'Asia/Kolkata'}});
    if(site&&path==='/api/templates')return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:false});
-   if(site&&path.endsWith('/publication')&&paid)return json({state:'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000,siteTestPath:'/i/test/11111111-1111-1111-1111-111111111111/',renewableOrderId:appId,revisionId:base.revisionId});
+   if(site&&path.endsWith('/publication')&&paid)return json({state:'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000,siteTestPath:'/i/test/11111111-1111-1111-1111-111111111111/',publicationTag:'original',receipts:[{orderId:appId,paidAt:Date.now(),renewal:false}],renewableOrderId:appId,revisionId:base.revisionId});
    if(site&&method==='POST'&&path.endsWith('/orders')){
     calls.push(['order',req.postDataJSON()]);
     existing={...rzOrder,amountPaisa:199900,checkout:{...rzOrder.checkout,amountPaisa:199900}};
@@ -242,6 +242,9 @@ test('site Test checkout discloses public publication and explicitly renews the 
  await start(f);
  await f.page.evaluate(p=>window.rzOptions.handler(p),proof);
  await expect(f.page.getByRole('link',{name:'Open guest invitation'})).toHaveAttribute('href','/i/test/11111111-1111-1111-1111-111111111111/');
+ for(const name of ['Copy guest link','Republish saved changes','Take invitation offline'])await expect(f.page.getByRole('button',{name})).toBeVisible();
+ await expect(f.page.getByRole('link',{name:'Download invitation QR'})).toHaveAttribute('href',/\/qr$/);
+ await expect(f.page.getByText('Test purchase',{exact:true})).toBeVisible();
  await f.page.locator('#hosting-plan').selectOption('annual');
  await f.checkout.locator('[name=customerPhone]').fill('9999999999');
  await f.checkout.getByRole('button',{name:'Renew with Razorpay Test'}).click();

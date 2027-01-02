@@ -1,3 +1,7 @@
+## 2 January 2027 · Customer guest link controls
+
+Razorpay Test and the hosted ledger confirmed a ₹1,999 purchase. Signed-out Chromium opened its guest page at 390 and 1440 pixels. Added owner controls for copying the link, downloading its QR, publishing edits, taking the link offline and restoring it. [Verification steps](../deploy/site-test/README.md). Formal acceptance remains open.
+
 ## 2 January 2027 · Main website Test checkout and early renewal
 
 [Deployment and verification notes](../deploy/site-test/README.md). The website checkout uses native verified accounts, dedicated Test storage, a stable guest URL and a separate Test order for renewal. Local Worker and browser regressions passed. Hosted capture and renewal require separate verification. No formal acceptance change.

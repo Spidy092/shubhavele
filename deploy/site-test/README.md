@@ -14,3 +14,9 @@ The Studio discovers the server offer on the apex site when the main checkout is
 ## Verification
 
 The Worker regression uses an isolated Miniflare database, R2 and provider fixture. The Chromium regression intercepts the checkout SDK. Neither test establishes a hosted payment. Provider confirmation and guest-page readback on the target domain are required separately.
+
+## Guest link management
+
+Only a verified owner can download the QR or change a publication. Republish freezes the reviewed draft and replaces the guest copy under an R2 ETag condition. Taking the link offline blocks guest HTML and media. Restoring publishes the saved version at the original URL. The initial object remains the hosting clock. Test purchase and renewal history comes from the verified order chain. These controls do not grant live entitlements.
+
+Check that a second browser with an older publication tag cannot overwrite a newer publication. Check that the guest URL and hosting expiry stay fixed across edits and restoration. The no-store guest response exposes the hosting end in the Expires header.
