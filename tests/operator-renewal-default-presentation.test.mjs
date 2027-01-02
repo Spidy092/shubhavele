@@ -15,7 +15,7 @@ test('only an eligible existing editable private draft exposes the explicit rene
  const page=await html();assert.match(page,action);
  for(const id of ['premium-invitation','signature-invitation'])assert.match(await html(make({id})),action);
  assert.match(page,/name="renewalPrice" value=""/);assert.match(page,/name="renewalMonths" value=""/);
- assert.match(page,/Nothing is saved, published or charged/);
+ assert.match(page,/Use approved renewal draft default \(₹1,999 incl\. applicable tax \/ 12 months\)/);assert.match(page,/Nothing is saved, published or charged/);
  for(const o of [make({renewalAmountPaisa:0,renewalMonths:1}),make({renewalAmountPaisa:199900,renewalMonths:12}),make({taxTreatment:'exclusive'}),make({initialHostingMonths:null,initialHostingStartBasis:null}),make({id:'printable-invitation',initialHostingMonths:null,initialHostingStartBasis:null}),make({taxTreatment:null,taxRateBasisPoints:null})])assert.doesNotMatch(await html(o),action);
  assert.doesNotMatch(await html(make(),false,true),action);assert.doesNotMatch(await html(make(),true,false),action);
 });
