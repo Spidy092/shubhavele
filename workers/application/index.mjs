@@ -485,13 +485,17 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  const printablePrivate=await handlePrintableLocalAccount(request,env);if(printablePrivate)return printablePrivate;
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
-  env=await commerce.checkoutEnvironment(env);
+  // The isolated atomic create fixture is NOT an ordinary browser checkout
+  // capability. Never advertise the unrelated legacy configured price,
+  // recovery, or hosting quote in this mode, even without a trusted adapter.
+  const atomicOnly=payments.localAtomicCheckoutMode(env);
+  if(!atomicOnly)env=await commerce.checkoutEnvironment(env);
   const selected=env.PAYMENT_TEST_PROVIDER,cashfreeSelected=selected===undefined||selected==='cashfree_sandbox';
-  const cfQuote=payments.sandboxCheckoutQuote(env);
-  const quote=cashfreeSelected?cfQuote:selected==='razorpay'?payments.razorpayTestCheckoutQuote(env,paymentOptions):null;
-  const legacyResume=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
+  const cfQuote=atomicOnly?null:payments.sandboxCheckoutQuote(env);
+  const quote=atomicOnly?null:cashfreeSelected?cfQuote:selected==='razorpay'?payments.razorpayTestCheckoutQuote(env,paymentOptions):null;
+  const legacyResume=!atomicOnly&&!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
   // Existing-order readback is separate from selecting a provider for a new order.
-  const razorpayRecovery=payments.razorpayTestRecoveryConfigured(env,paymentOptions);
+  const razorpayRecovery=!atomicOnly&&payments.razorpayTestRecoveryConfigured(env,paymentOptions);
   const recoverable=!!cfQuote||legacyResume||razorpayRecovery;
   const issues=quote||recoverable?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?{amountPaisa:quote.amountPaisa,currency:quote.currency}:null;
@@ -504,9 +508,9 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    }catch{/* no capability from unavailable native identity */}
   }
   const offerField=await localCatalogueOfferField(request,env,readOffer);
-  return asJSON({...offerField,...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
-   ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
-   ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
+  return asJSON({...offerField,...(!atomicOnly&&commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(!atomicOnly&&validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
+   ...(!atomicOnly&&commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
+   ...(atomicOnly||env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
  const pricingResponse=await handleOperatorPricing(request,env,resolveIdentity);
  if(pricingResponse)return pricingResponse;
