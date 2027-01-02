@@ -52,8 +52,21 @@ test('native guest-note textarea retains exact leading newlines through statione
     await show('card');await check(initial.card);
     await show('invitation');await check(initial.invitation);
     await show('date');await check(initial.date);
-    const edited=initial.date+'\nThird fictional line';
-    await message.fill(edited);await check(edited);
+    // A multiline fill can generate several native input events, each of
+    // which legitimately invokes the existing save handler. Exercise one
+    // deliberate insertion into the exact existing multiline value instead.
+    const suffix=' — Third fictional line',edited=initial.date+suffix;
+    await message.evaluate(el=>{
+     const inputValues=[];
+     window.fixture.inputValues=()=>[...inputValues];
+     el.addEventListener('input',event=>inputValues.push({value:el.value,isTrusted:event.isTrusted}));
+    });
+    await message.focus();await page.keyboard.press('Control+End');
+    assert.deepEqual(await message.evaluate(el=>[el.selectionStart,el.selectionEnd]),[initial.date.length,initial.date.length]);
+    assert.equal((await calls()).length,4);
+    assert.deepEqual(await page.evaluate(()=>window.fixture.inputValues()),[]);
+    await page.keyboard.insertText(suffix);await check(edited);
+    assert.deepEqual(await page.evaluate(()=>window.fixture.inputValues()),[{value:edited,isTrusted:true}]);
     const afterEdit=await calls();
     assert.deepEqual(afterEdit.slice(0,4),[
      ['stationery-mode-v1','date'],['stationery-mode-v1','card'],
