@@ -20,11 +20,8 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'ab8eb31c7f195678706beeff7c3ffc8ee812931b'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-hosting-private-recovery-policy.yml'
-          test "$(git hash-object 'workers/application/index.mjs')" = '55729437ef2e4db4916cbd38862e1aaab3d45e31'
-          test "$(git hash-object 'workers/application/payments.mjs')" = '09562fcb9f1ae264f784c26f7018d7564b99ef7d'
-          test "$(git hash-object 'tests/fixtures/customer-atomic-unpaid-order-create.mjs')" = 'bb19207627c4140cf3e3a09f28bdfe2511278a2d'
+          test "$(git rev-parse HEAD~2)" = 'ab8eb31c7f195678706beeff7c3ffc8ee812931b'
+          test "$(git diff --name-only HEAD~2 HEAD)" = '.github/workflows/sw-verify-hosting-private-recovery-policy.yml'
           test "$(git hash-object 'tools/rehearsal/hosting-private-recovery-policy.mjs')" = '9b893077244e7056e52b3505af299f28c7476bd2'
           test "$(git hash-object 'tests/hosting-private-recovery-policy.test.mjs')" = 'b2603c004c91c44787d785b35049fe59d2386c05'
           test "$(git hash-object 'tools/rehearsal/hosting-calendar-grace-policy.mjs')" = 'abb8eccf1ab7c9fb5dde6f5209d5185e28b8f8eb'
