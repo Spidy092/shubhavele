@@ -1,0 +1,98 @@
+name: Observe actual native paid-pending Customer publication readback
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-atomic-paid-publication-readback-red-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'b6c7efc85ba194c7729cc543a3e958562e34d6fe'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-atomic-paid-publication-readback-red.yml'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'e90b3c8b2ba74f249fcde74b29fabc1653c573c9'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '2f00b6be338d9dddaeb17eec63220f1e9c2c670c'
+          test "$(git hash-object 'tests/fixtures/customer-atomic-unpaid-order-create.mjs')" = '34a07d9ccc42ccdfe24a42dd7eb1047620ac74c4'
+          test "$(git hash-object 'tests/fixtures/customer-atomic-unpaid-order-create.sql')" = 'c5e53c624944b030dd921a44b5bbfd972e67c801'
+          test "$(git hash-object 'tests/customer-atomic-unpaid-order-create.workerd.test.mjs')" = '7b4bec1553f824a410280326ddd140434f5f6434'
+          test "$(git hash-object 'tests/fixtures/checkout-provider.workerd.mjs')" = '7b69269d5a8483c91c90e3d9507b7ef9ab1da3c7'
+          test "$(git hash-object 'workers/application/hosting-offer.mjs')" = '56c276b5caaf5b3b50c0289ead3d754fc8160ef6'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/publication.mjs')" = '30ec32fdd2366c347838b0748fb03fd96b706baf'
+          test "$(git hash-object 'workers/application/pricing/index.mjs')" = 'c0fe74dc7507b10f2d417aad2c5ed5f81baf0cee'
+          test "$(git hash-object 'tools/rehearsal/operator-pricing-publish-intent.mjs')" = 'ac42727ce13855f6c06d2b41d6595e09b785a0d8'
+          test "$(git hash-object 'tools/rehearsal/operator-pricing-atomic-decision.mjs')" = 'e12e9e2782dc4b67aa25975c4054a89b7fd1aaf0'
+          test "$(git hash-object 'tools/rehearsal/operator-pricing-atomic-delivery.mjs')" = '16a0124b66a4750bbc5ecaef5e7bbbff9b4899ba'
+          test "$(git hash-object 'workers/application/public-invitation-offer-response.mjs')" = 'af60692ef452b6925d0b5422cffcd6e08ad8bb0c'
+          test "$(git hash-object 'tests/fixtures/hosting-sold-order-carrier.sql')" = '60de610b0fc852b8b71ccf374b14094f4f9b5653'
+          test "$(git hash-object 'tools/rehearsal/migrations/operator-pricing-publish-intent.local.sql')" = 'b5d02386eda8c178e4be437c3b2e0126ab363423'
+          test "$(git hash-object 'tools/rehearsal/migrations/operator-pricing-atomic-decision.local.sql')" = 'ec4bde45d1e6032b6f8f08eff243e9fece7b0f48'
+          test "$(git hash-object 'tools/rehearsal/migrations/public-invitation-offer-journal.local.sql')" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'tests/publication-local-calendar-first-emitter.workerd.test.mjs')" = '58ad38ad1188a4ea0d7f062c28be984730832b07'
+          test "$(git hash-object 'tests/publication-local-calendar-runner-guard.workerd.test.mjs')" = '82c71710703e7b83105ee691381e274832e11ba1'
+          test "$(git hash-object 'tests/publication-local-calendar-fixed-bridge.workerd.test.mjs')" = '1f91342ed3f4c50d01a4b246074a343a892b2a5c'
+          test "$(git hash-object 'tests/fixtures/hosting-calendar-first-live-rehearsal.mjs')" = '2ae6bd69b1c01eddf266e9797933d680034c841a'
+          test "$(git hash-object 'tests/fixtures/hosting-calendar-first-live-rehearsal.sql')" = 'e55de7d1f402eaa9f35e480eb49055cde917a0cf'
+          test "$(git hash-object 'tests/fixtures/hosting-sold-order-carrier.mjs')" = '064d2ed723e118c9a3dbe447c8ca2e1552c5dcf8'
+          test "$(git hash-object 'workers/application/hosting-calendar-term.mjs')" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object 'workers/delivery/index.mjs')" = 'f8192fd16c110d18cf263947f0180929c5d9302d'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tools/rehearsal/public-invitation-offer-d1-journal.mjs')" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object 'tools/rehearsal/hosting-calendar-grace-policy.mjs')" = 'abb8eccf1ab7c9fb5dde6f5209d5185e28b8f8eb'
+          test "$(git hash-object 'workers/application/hosting-lifecycle.mjs')" = '12bf12b1d2a14cc9e8aee9b62894c8c679fa542d'
+          test "$(git hash-object 'tests/customer-atomic-ordinary-order-route.workerd.test.mjs')" = '8d5f30138c6fd8c38969bb88c23f1f3c9d94bdfa'
+          test "$(git hash-object 'tests/payment-sandbox.test.mjs')" = '8ab153e7cb7db4c7ea8bd8f1498d7909bf0cf954'
+          test "$(git hash-object 'tests/payment-cron-diagnostics.workerd.test.mjs')" = '1410197b794ad8150266b5e1b8be96ab46a05039'
+          test "$(git hash-object 'tests/customer-journey.workerd.mjs')" = '1f56fabc4e6af6122f82c50b7b383923abc73ecf'
+          test "$(git hash-object 'tests/paid-revision-pin.workerd.mjs')" = 'eb39bb0d34b6cb33847d4459e403a535f425d839'
+          test "$(git hash-object 'workers/application/media.mjs')" = '4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf'
+          test "$(git hash-object 'workers/application/hosting-reminders.mjs')" = 'e8dc33f1c26d46b0d3301403d7c87f9c36597dfd'
+          test "$(git hash-object 'workers/application/optional-migrations/hosting-reminders/0001.sql')" = '3fd3b11e0988f4f6348ba02cdb09438de1774726'
+          test "$(git hash-object 'tests/hosting-reminders.workerd.test.mjs')" = '19511c65f48f3316fead851c78747e1c8070b3c7'
+          test "$(git hash-object 'tests/fixtures/hosting-calendar-reminder-intents.mjs')" = 'c48e5a1065793d23921ef3fb99637c67f8114258'
+          test "$(git hash-object 'tests/fixtures/hosting-calendar-reminder-intents.sql')" = 'c5a21294e465df96d0391ca672643dcd6c2229d3'
+          test "$(git hash-object 'tools/rehearsal/hosting-private-recovery-policy.mjs')" = '9b893077244e7056e52b3505af299f28c7476bd2'
+          test "$(git hash-object 'workers/application/retention.mjs')" = '537572aa29272a57f6da6e699ed8a43875848797'
+          test "$(git hash-object 'workers/application/privacy-lifecycle.mjs')" = '23266aa9e937f69cce90ed99ed3c0c54a5256056'
+          test "$(git hash-object 'tests/customer-atomic-local-settlement.workerd.test.mjs')" = '324bab7d458b046a0a4be3c8dda54b27363e16c3'
+          test "$(git hash-object 'tests/customer-atomic-paid-publication-readback.browser.mjs')" = '4bb476d4a0ad38a2437334e82414e26bf4dbbab1'
+          test "$(git hash-object 'public/app/studio.js')" = '63b15e5ef50059daa9f375a5827cb8c5dcdeba2c'
+          test "$(git hash-object 'public/app/customer-hosting-presentation.js')" = 'aa2183e26dfc1ff8b884b89b0b9cfe9923040208'
+          test "$(git hash-object 'public/app/customer-payment-presentation.js')" = 'e0da54a939d81dd9769a8fd12ef7f7bc4b6d9736'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '0d23b11c310b8b9b1c48fecb5aa82f713186dcbf'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Normal compiled Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Actual same-order pending and published Customer browser
+        run: node --test --test-concurrency=1 tests/customer-atomic-paid-publication-readback.browser.mjs
