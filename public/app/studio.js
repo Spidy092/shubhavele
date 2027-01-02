@@ -3360,7 +3360,12 @@ function showPaymentState(order, scoped = true) {
   if (!order) { show(notice, false); return; }
   const status = checkoutStatus(order);
   const projection = scoped && order === state.order ? ordinaryPaymentPresentation(order, state.inv, orderId(order)) : null;
+  const sitePaid = state.features.siteTest && scoped && order===state.order && state.orderChecked &&
+    verifiedOwner() && exactRazorpayTestOrder(order,state.inv) && status==='paid';
+  const receipt = sitePaid && !state.publicationUncertain && state.publication?.receipts?.find(r=>r.orderId===orderId(order));
   const text = !state.features.catalogueConfirmed ? 'Checkout status is unavailable until availability can be checked. Do not start another order.'
+    : sitePaid ? (receipt ? (receipt.renewal ? 'Test renewal confirmed. No real charge.' : 'Test purchase confirmed. No real charge.')
+      : 'Test payment recorded. Check publishing status for the updated hosting date. Do not pay again.')
     : state.features.teamTestCheckoutOnly && serverPaid(order)
     ? (exactTeamTestCapture(order) ? 'TEST capture verified. No real charge. Public invitation is unavailable.' : 'TEST payment status is not confirmed. Check the same order before trying again.')
     : projection?.message ? projection.message
@@ -3599,7 +3604,10 @@ function renderPublication() {
   } else if (hostingView.link && hostingView.hostingExpiresAt !== null) {
     status.textContent += ' Hosting ends ' + formatTime(hostingView.hostingExpiresAt) + '.';
   }
-  if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&
+  const awaitingTerm=state.features.siteTest&&paid&&matches&&state.order.status==='paid'&&
+    !p?.receipts?.some(r=>r.orderId===orderId(state.order));
+  if(awaitingTerm)status.textContent='Waiting for the updated hosting date. Check publishing status.';
+  if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&!awaitingTerm&&
       p?.state==='live'&&p.hostingExpiresAt>Date.now()&&/^\/i\/test\/[a-f0-9-]{36}\/$/.test(p.siteTestPath)){
     status.textContent='Test invitation published until '+formatTime(p.hostingExpiresAt)+'. Anyone with this link can open it.';
     const link=element('a','Open guest invitation');
@@ -3618,7 +3626,7 @@ function renderPublication() {
     qr.download='invitation-qr.svg';
     item.append(link,copy,qr);list.append(item);
   }
-  if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&p?.publicationTag){
+  if(state.features.siteTest&&confirmed&&inv&&verifiedOwner()&&!state.publicationUncertain&&!awaitingTerm&&p?.publicationTag){
     if(p.hostingExpiresAt>Date.now()){
       const item=element('li');
       const update=element('button',p.state==='live'?'Republish saved changes':'Restore guest link','studio-button');
@@ -3643,7 +3651,7 @@ function renderPublication() {
   const support = $('publication-support');
   if (support) show(support, Boolean(publicActionsAllowed && inv && verifiedOwner() && !formalCandidate(inv)
     && p?.entitled === true && retry && !state.publicationUncertain && p.state !== 'expired'));
-  show($('refresh-publication'), publicActionsAllowed && Boolean(inv) && (paid || pending || !p || state.publicationUncertain || linkUnconfirmed));
+  show($('refresh-publication'), (publicActionsAllowed || (confirmed && state.features.siteTest && verifiedOwner())) && Boolean(inv) && (paid || pending || !p || state.publicationUncertain || linkUnconfirmed));
   if (hostingView.link) {
     const label = hostingView.state === 'last-known' ? 'Open last known guest link'
       : hostingView.state === 'withdrawal-pending' ? 'Open current guest link (view only)' : 'Open permanent invitation';
@@ -3713,6 +3721,10 @@ async function refreshPublication(reportError = true) {
   } catch (error) {
     if (!current()) return obsoletePublicationRead;
     if ([401, 403, 404].includes(error?.status)) {clearGuestbookOwner();rsvpAggregateUI?.clear();}
+    if (state.features.siteTest && before?.publicationTag && state.publication===before) {
+      state.publicationUncertain=true;
+      renderPublication();
+    }
     if (!reportError || state.publication !== before) return;
     // A failed read cannot certify a previously confirmed guest link or paid
     // retryable failure as current. Recheck status before another action.
