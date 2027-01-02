@@ -1,0 +1,59 @@
+name: Verify corrected public sample venue marker parity
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-corrected-public-sample-venue-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'ab86917dad04c5feab1878c2e5227b0a679eaccd'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-corrected-public-sample-venue.yml'
+          git diff --exit-code '19ca734b85c6827008e58fbbf253ea504c96e4f5' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object 'src/pages/index.astro')" = '676aee6a2a838b30cc0a5c587ecc425269ebed55'
+          test "$(git hash-object 'src/templates/rajdwar/Invitation.astro')" = 'e12391abbfbef7bc5b35676c1cc2787fb6e5fa36'
+          test "$(git hash-object 'src/templates/rajdwar/demo.json')" = '383be02e6fcba5e14464654eee03dfce11c09937'
+          test "$(git hash-object 'src/templates/temple-doors/Invitation.astro')" = '0b70f741eaf16b3c42266d38953e5b59f6700ce9'
+          test "$(git hash-object 'src/templates/temple-doors/demo.json')" = 'cb37713265c1031069f27b0654a38d65745e5860'
+          test "$(git hash-object 'src/templates/shared/invitation-client.ts')" = '19c15fc9c4ddcdd3685f6b488974705a9db95deb'
+          test "$(git hash-object 'src/templates/shared/catalogue.ts')" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'src/templates/naadu/Invitation.astro')" = 'aee517d56380a8284e4356be5c6b4856209fb9a1'
+          test "$(git hash-object 'src/templates/naadu/demo.json')" = '188fa4837f66bf55aba4d88bb7e54f6f6dba7f18'
+          test "$(git hash-object 'tests/dot-public-scriptless-wish-controls.test.mjs')" = '4286186fd903ae2af524333f51e9f45db3f7039f'
+          test "$(git hash-object 'tests/customer-native-public-sample-venue-markers.browser.mjs')" = 'b6c149d52f6342a35b067298eacff9ff077ee98a'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Existing public scriptless source controls
+        run: node --test --test-concurrency=1 tests/dot-public-scriptless-wish-controls.test.mjs
+      - name: Normal application check
+        run: npm run check
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Actual native venue edit and Restore in three public samples
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-native-public-sample-venue-markers.browser.mjs
