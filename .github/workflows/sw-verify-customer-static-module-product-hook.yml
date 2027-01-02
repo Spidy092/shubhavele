@@ -20,7 +20,8 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'fd217ad07e79cad24c0694c0ad33346db439c49a'
+          test "$(git rev-parse HEAD^)" = 'bd7546303aeaf1eec516a1b8e32c42121baac795'
+          test "$(git rev-parse HEAD^^)" = 'fd217ad07e79cad24c0694c0ad33346db439c49a'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-static-module-product-hook.yml'
           test "$(git hash-object 'docs/phase0/evidence/customer-static-module-artifact-contract.md')" = 'e55192641cc09396437f8144d61a124138b76be6'
           test "$(git hash-object 'workers/application/payments.mjs')" = '8e1f9258db47e63b1ed90142fadbfbda98a5850e'
@@ -39,6 +40,7 @@ jobs:
           printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
       - name: Exact product hook and current Customer native source pins
         run: |
+          set -x
           test "$(git hash-object astro.config.mjs)" = e33e072ca64f0c39361072478c0d5dcc92792814
           test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 51f0545658b0637d37bd89e65b1096e2da4a05ba
           test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = b453d0e3fb20f4c2bf74a7ab5dec4d42dff45bff
