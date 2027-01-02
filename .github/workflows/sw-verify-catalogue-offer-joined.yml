@@ -1,0 +1,86 @@
+name: Verify joined Customer catalogue and local pricing lifecycle
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-catalogue-offer-joined-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD^)" = 'b29447801c20c6eaf340562762eb97968a566b30'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-catalogue-offer-joined.yml'
+          test "$(git hash-object public/app/customer-public-offer.js)" = 'b2ceb530c885453b76fa1eb060e0bb5496b0e604'
+          test "$(git hash-object tests/customer-public-offer-presentation.test.mjs)" = '8fefbf95aa30f4a98d8d45c29cef727bc872ab72'
+          test "$(git hash-object public/app/studio.js)" = '3d5f69f2fdd2461fd8792dd70a5a6bb2993ed01c'
+          test "$(git hash-object src/pages/app/index.astro)" = '6b9f49ea32ca2f5c9c83cf7433a972076fe56fa0'
+          test "$(git hash-object tests/customer-public-offer-app.browser.mjs)" = '688b736e1237b2054cd714bda8f9989ebdef9b5f'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-minor-units.mjs)" = '239f2c7dd7256ec24d59fda60b29f516f49aab56'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-app-entry.mjs)" = 'b5209a14fdaafde54c35cbf226c6b972bb428dc8'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-current-read.mjs)" = '826b7f6e8d11163ef7996568b6f6d9b7f2ef8f0d'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-d1-journal.mjs)" = '6129f6040cff2f70598d80e52a6e502d58c950b9'
+          test "$(git hash-object tools/rehearsal/migrations/public-invitation-offer-journal.local.sql)" = '7af0687505a183b2a6aef9095b4bb0e91cdaf449'
+          test "$(git hash-object workers/application/index.mjs)" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object workers/application/auth.mjs)" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object workers/application/auth-email.mjs)" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object workers/application/migrations/0001_auth.sql)" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object workers/application/migrations/0002_invitations.sql)" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object workers/application/migrations/0003_payments.sql)" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object workers/application/migrations/0004_publication.sql)" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object package-lock.json)" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object tests/public-invitation-offer-minor-units.test.mjs)" = 'ddbce7e61b02dd7eaadda57d751fd4e7c3ccef7b'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-projection.mjs)" = '3dd16e3ee072f5f64049b4b73971fe794f55e2e7'
+          test "$(git hash-object tools/rehearsal/public-invitation-offer-journal.mjs)" = 'b0a7f998fc218326eacbf1405822f6c1e9f6b512'
+          test "$(git hash-object workers/application/public-invitation-offer-response.mjs)" = 'af60692ef452b6925d0b5422cffcd6e08ad8bb0c'
+          test "$(git hash-object package.json)" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object astro.config.mjs)" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object src/lib/public-site-target.mjs)" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object tests/customer-current-offer-ordinary.browser.mjs)" = '0ee31b6ddcd134beafe4791bbc7ebcd8e14b54dd'
+          test "$(git hash-object tests/customer-current-offer-joined.browser.mjs)" = '568d297a8f70980b1f9dd57bf9b4df52eb72d4c1'
+          test "$(git hash-object tests/operator-pricing-public-dispatch.workerd.test.mjs)" = '8a05be81a348f7e32a09bd65b57189a0bffa651d'
+          test "$(git hash-object tests/public-invitation-offer-app-entry.workerd.test.mjs)" = 'b90348a15a5b910c9aa0c278f10c804a7379226b'
+          test "$(git hash-object tests/public-invitation-offer-current-read.workerd.test.mjs)" = '06ba47079fedcb3174a1d852b8163cde1127b718'
+          test "$(git hash-object tests/public-invitation-offer-response.workerd.test.mjs)" = 'cb4117ccdbec125f5ce77a54a6f23496222a7647'
+          test "$(git hash-object tools/rehearsal/operator-pricing-publish-intent.mjs)" = 'ac42727ce13855f6c06d2b41d6595e09b785a0d8'
+          test "$(git hash-object tools/rehearsal/operator-pricing-public-dispatch.mjs)" = '4c1d8fc38b9ad524be3cce5aea20bfc64d7b21d9'
+          test "$(git hash-object tools/rehearsal/migrations/operator-pricing-publish-intent.local.sql)" = 'b5d02386eda8c178e4be437c3b2e0126ab363423'
+          test "$(git hash-object tools/rehearsal/migrations/operator-pricing-public-dispatch.local.sql)" = '0cb84b418b3fad9924878b1f3f5852d7481d9069'
+          test "$(git hash-object workers/application/pricing/index.mjs)" = 'c0fe74dc7507b10f2d417aad2c5ed5f81baf0cee'
+          test "$(git hash-object workers/application/optional-migrations/operator-native-totp/0001.sql)" = '647da95d4ec96af369a95466b837a08bc3efabda'
+          test "$(git hash-object workers/application/optional-migrations/native-pricing/0001.sql)" = 'ae5919df653778875cba8ae51156852c3bf0408a'
+          test "$(git hash-object workers/application/optional-migrations/native-pricing/0002_private_draft_terms.sql)" = 'a6512c4005bdedee86deafeb6fa5ca5d0881d88b'
+          test "$(git hash-object workers/application/optional-migrations/native-pricing/0003_private_draft_advertised_price.sql)" = '18d994073fcc9ef624fbfe0a9221fcc9890d7022'
+      - name: Install locked dependencies and native Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Current native carrier and adjacent public offer regression
+        run: node --test --test-concurrency=1 tests/public-invitation-offer-response.workerd.test.mjs tests/public-invitation-offer-current-read.workerd.test.mjs tests/public-invitation-offer-app-entry.workerd.test.mjs tests/operator-pricing-public-dispatch.workerd.test.mjs
+      - name: Ordinary primary build contains only passive ordinary offer panel
+        run: |
+          SHUBHAVELE_PAGES_SITE_TARGET=apex-primary npm run build
+          test -f dist/app/index.html
+          ! grep -q 'id="customer-public-offer"' dist/app/index.html
+          grep -q 'id="customer-current-offer"' dist/app/index.html
+      - name: Compiled ordinary Customer catalogue with fictional local offer response
+        run: node --test --test-concurrency=1 tests/customer-current-offer-joined.browser.mjs tests/customer-current-offer-ordinary.browser.mjs
+      - name: Local-only build with exact loopback origin
+        run: |
+          APP_ENV=development AUTH_LOCAL_DEV=true TEST_PUBLIC_OFFER_APP_READ=enabled APP_ORIGIN=https://localhost:8788 npm run check
+          APP_ENV=development AUTH_LOCAL_DEV=true TEST_PUBLIC_OFFER_APP_READ=enabled APP_ORIGIN=https://localhost:8788 npm run build
+          grep -q 'id="customer-public-offer"' dist/app/index.html
+          ! grep -q 'id="customer-current-offer"' dist/app/index.html
+      - name: Actual compiled native Customer catalogue browser
+        run: node --test --test-concurrency=1 tests/customer-public-offer-app.browser.mjs
