@@ -231,7 +231,7 @@ function client(eventFields,rateFields){
     refreshEvents();if(focus){formDirty=true;invalidate();block.querySelector("input").focus();}
   }
   function resetDraft(){
-    form.reset();events.replaceChildren();applyMode("micros");addEvent();formDirty=false;invalidate("Enter events and a currently valid rate sheet. The server calculates the total and peak gateway demand.");
+    form.reset();for(const input of rateInputs.values())input.removeAttribute("aria-invalid");events.replaceChildren();applyMode("micros");addEvent();formDirty=false;invalidate("Enter events and a currently valid rate sheet. The server calculates the total and peak gateway demand.");
   }
   function read(block){
     const result={};for(const input of block.querySelectorAll("input"))result[input.name]=input.type==="number"?input.valueAsNumber:input.type==="datetime-local"?Date.parse(input.value+"Z"):input.value.trim();
