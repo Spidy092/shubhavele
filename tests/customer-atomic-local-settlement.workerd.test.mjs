@@ -358,7 +358,8 @@ test('exact native atomic unpaid order settles only matching fictional proof and
   const attempt=settle(B,b,'hold');
   let observed;
   try{
-   await Promise.race([h.ready.promise,attempt.then(async r=>{throw Error('fixture did not reach held final active receipt: '+r.status+' '+await r.text());})]);
+   const reached=await Promise.race([h.ready.promise.then(()=>({kind:'held'})),attempt.then(response=>({kind:'early-response',response}))]);
+   if(reached.kind==='early-response')throw Error('fixture did not reach held final active receipt: '+reached.response.status+' '+await reached.response.text());
    await change();observed=await state();assert.deepEqual(await financial(),before);
   }finally{h.release.resolve();fence=null;}
   assert.deepEqual(await json(await attempt,409),{error:'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE'});
