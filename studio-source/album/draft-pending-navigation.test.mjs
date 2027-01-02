@@ -29,7 +29,8 @@ function fixture(){
  };
  const guard=new Function('deps',`
  const {remember,clone,state,saveCurrent,conflictCode,window,mayLeaveReview,reviewInput}=deps;
- let {busy,reviewPending,layoutReading}=deps,gone=false,msg='';
+ let {busy,reviewPending,layoutReading}=deps,gone=false,msg='',expected=JSON.stringify(null),conflicted=false;
+ const identity=JSON.stringify;
  const note=message=>{msg=message;deps.note(message)};
  `+take(' let pendingSave=Promise.resolve()',' async function saveCurrent')+
  take(' function persist()',' async function discardUnrecordedProof')+
