@@ -1,3 +1,4 @@
+import { googlePolicy, googleOwnerValidator, isOwnerSession, googleOwnerAccountId } from './google-owner.mjs';
 import { betterAuth } from 'better-auth';
 import { nativeEnabled, nativePlugin, nativeBefore, nativeAfter, hasNativeOperatorProof, readNativeOperatorProof } from './operator-native-assurance.mjs';
 import { AUTH_LIMITS, clientIp, consumeAuthLimit, pruneAuthLimits, readAuthJson, routeFor } from './auth-security.mjs';
@@ -24,11 +25,12 @@ function settings(env) {
   if (!['development', 'staging', 'production'].includes(env.APP_ENV)) return null;
   if (env.APP_ENV === 'production' && (origin.local || env.AUTH_PRODUCTION_APPROVED !== 'true')) return null;
   const capture = origin.local && env.APP_ENV === 'development' && env.AUTH_EMAIL_MODE === 'capture';
+  const google=googlePolicy(env,origin.origin);
   return {
     ...origin,
     password: (capture || (Boolean(env.RESEND_API_KEY) && Boolean(env.AUTH_FROM))) &&
       typeof env.AUTH_EMAIL_OUTBOX_KEY === 'string' && env.AUTH_EMAIL_OUTBOX_KEY.length >= 32,
-    google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    google: google.enabled, googleOwnerPilot: google.pilot,
   };
 }
 
@@ -91,6 +93,7 @@ function createAuth(env, cfg, workerContext) {
       autoSignInAfterVerification: false,
       sendVerificationEmail: cfg.password ? queue('verify') : undefined,
     },
+    user: cfg.googleOwnerPilot ? {validateUserInfo:googleOwnerValidator(env)} : undefined,
     socialProviders: cfg.google ? {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
@@ -99,7 +102,8 @@ function createAuth(env, cfg, workerContext) {
         disableDefaultScope: true,
         scope: ['openid', 'email', 'profile'],
         includeGrantedScopes: false,
-        disableImplicitSignUp: false,
+        disableImplicitSignUp: cfg.googleOwnerPilot,
+        disableSignUp: cfg.googleOwnerPilot,
         mapProfileToUser: profile => ({ emailVerified: isAuthoritativeGoogleEmail(profile), image: null }),
       },
     } : {},
@@ -114,7 +118,10 @@ function createAuth(env, cfg, workerContext) {
       },
       storeAccountCookie: false,
     },
-    databaseHooks: { account: { create: { before: noProviderTokens }, update: { before: noProviderTokens } } },
+    databaseHooks: { account: { create: { before: async data => {
+      const account=cfg.googleOwnerPilot ? await googleOwnerAccountId(data,env) : data;
+      return account ? noProviderTokens(account) : false;
+    } }, update: { before: noProviderTokens } } },
   });
 }
 
@@ -279,6 +286,7 @@ export async function handleAuth(request, env, workerContext) {
       if (route === 'link-social' || route === 'change-password') {
         const session = await sessionFor(auth, request);
         if (!session?.user?.emailVerified) return json(401, { error:'Sign in with a verified email first.' });
+        if(route==='link-social' && cfg.googleOwnerPilot && !isOwnerSession(session,env))return json(403,{error:'Google connection unavailable.'});
         input.email = session.user.email;
       }
       const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
