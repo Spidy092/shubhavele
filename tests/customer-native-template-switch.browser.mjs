@@ -217,7 +217,7 @@ test('actual compiled local review, cancel, same-intent recovery and unchanged r
  if(await savedCard.getAttribute('aria-current')!=='true')await savedCard.click();
  await expect(heading).toBeVisible({timeout:15000});
  await expect(retry).toBeVisible();assert.equal(writes.length,1);assert.deepEqual(await snapshot(),afterFirst);
- await retry.click();await expect(review).toHaveText('Review restoring the original design');
+ await retry.click();await expect.poll(()=>writes.length,{timeout:15000,message:'explicit same-intent native replay POST must arrive'}).toBe(2);await expect(review).toBeVisible({timeout:15000});await expect(review).toHaveText('Review restoring the original design');
  await expect(retry).toBeHidden();assert.equal(writes.length,2);
  assert.deepEqual(writes[1].body,writes[0].body);assert.deepEqual(writes[1].receipt,{...expectedApplied,replayed:true});assert.equal(writes[1].status,200);
  assert.deepEqual(await snapshot(),afterFirst);
@@ -231,7 +231,7 @@ test('actual compiled local review, cancel, same-intent recovery and unchanged r
  assert.equal(actualReads(restorePath).length,priorRestore+1);
  const restorePlan=actualReads(restorePath).at(-1).value;assert.equal(restorePlan.restoresOriginal,true);assert.equal(restorePlan.switchIntentId,writes[0].body.intentId);
  assert.equal(writes.length,2);assert.deepEqual(await snapshot(),afterFirst);await expect(page.locator('#design-switch-compare')).toBeHidden();
- await apply.click();await expect(review).toHaveText('Review changing this unpaid draft to Classic Ivory');
+ await apply.click();await expect.poll(()=>writes.length,{timeout:15000}).toBe(3);await expect(review).toBeVisible({timeout:15000});await expect(review).toHaveText('Review changing this unpaid draft to Classic Ivory');
  assert.equal(writes.length,3);assert.equal(writes[2].path,restorePath);assert.equal(writes[2].status,201);assert.equal(writes[2].body.reviewed,true);
  assert.equal(writes[2].body.switchIntentId,writes[0].body.intentId);assert.equal(writes[2].body.planRef,restorePlan.planRef);
  assert.deepEqual(writes[2].receipt,{invitationId:source.id,version:saved.version+2,templateId:'naadu',replayed:false});
@@ -240,7 +240,7 @@ test('actual compiled local review, cancel, same-intent recovery and unchanged r
  await expect(copy).toBeVisible();
  // Repeat only the necessary second switch to demonstrate a different scope:
  // edited target must not be overwritten by pristine historical restoration.
- await reviewSwitch();await apply.click();await expect(review).toHaveText('Review restoring the original design');
+ await reviewSwitch();await apply.click();await expect.poll(()=>writes.length,{timeout:15000}).toBe(4);await expect(review).toBeVisible({timeout:15000});await expect(review).toHaveText('Review restoring the original design');
  assert.equal(writes.length,4);assert.equal(writes[3].status,201);assert.notEqual(writes[3].body.intentId,writes[0].body.intentId);
  const target=await detail();assert.equal(target.version,saved.version+3);
  const beforeEdit=await snapshot();
