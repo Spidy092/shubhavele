@@ -487,6 +487,16 @@ async function localCatalogueOfferField(request,env,readOffer,reviewOffer){
   return field;
  }catch{return publicInvitationOfferField(undefined,undefined);}
 }
+function localCalendarReviewEntry(request,env){
+ try{
+  const url=new URL(request.url),origin=new URL(env.APP_ORIGIN);
+  return env.APP_ENV==='development'&&env.AUTH_LOCAL_DEV==='true'&&
+   env.TEST_CUSTOMER_FROZEN_CEREMONY_REVIEW==='local-v1'&&env.TEAM_TEST_ONLY!=='true'&&
+   origin.origin===env.APP_ORIGIN&&origin.protocol==='https:'&&['localhost','127.0.0.1'].includes(origin.hostname)&&
+   url.origin===origin.origin&&request.headers.get('sec-fetch-site')!=='cross-site'&&
+   (!request.headers.has('origin')||request.headers.get('origin')===env.APP_ORIGIN);
+ }catch{return false;}
+}
 async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOptions={},planningOptions={},registrationOptions={},readOffer,reviewOffer){
  const fence=primaryHostFence(request,env);if(fence)return fence;
  const url=new URL(request.url), path=url.pathname, method=request.method, read=method==='GET'||method==='HEAD';
@@ -768,6 +778,26 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     await applyLocalTemplateDraftSwitch(env,{...args,targetTemplateId:input.targetTemplateId});
   return asJSON(receipt,receipt.replayed?200:201);
  }
+ const calendarReviewPath=path.match(new RegExp('^/api/invitations/('+ID+')/ceremony-calendar(?:/(review|confirm))?$'));
+ if(calendarReviewPath){
+  const part=calendarReviewPath[2]??'plan';
+  if(!localCalendarReviewEntry(request,env)||resolveIdentity!==getIdentity||
+     (part==='plan'?method!=='GET':method!=='POST'))return missing();
+  if(identity.emailVerified!==true)fail(403,'verified_email_required');
+  if(request.headers.get('x-invitation-context')!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
+  const module=await import('./local-customer-calendar-review.mjs');
+  if(part==='plan'){
+   const versions=url.searchParams.getAll('draftVersion');
+   if(url.searchParams.size!==1||versions.length!==1||!(/^[1-9][0-9]{0,15}$/).test(versions[0]))fail(400,'invalid_calendar_review');
+   const draftVersion=Number(versions[0]);
+   if(!Number.isSafeInteger(draftVersion))fail(400,'invalid_calendar_review');
+   return asJSON(await module.readLocalFrozenCeremonyCalendarReviewPlan(request,env,ctx,{invitationId:calendarReviewPath[1],draftVersion}));
+  }
+  if(url.search)fail(400,'invalid_calendar_review');
+  const input=await json(request);
+  if(input.expectedOwnerId!==owner||input.command?.invitationId!==calendarReviewPath[1])fail(409,'invitation_account_changed');
+  return asJSON(await (part==='review'?module.previewLocalFrozenCeremonyCalendarReview:module.confirmLocalFrozenCeremonyCalendarReview)(request,env,ctx,input));
+ }
  // Independent optional private manual planning; no browser-supplied
  // policy, guest data, spending, formal release or invitation mutation.
  const planningPath=path.match(new RegExp('^/api/invitations/('+ID+')/planning/(tasks|seating|accommodation|budgets)$'));
@@ -962,6 +992,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
       sourceTemplateId:plan.sourceTemplateId,targetTemplateId:plan.targetTemplateId,
       ...(plan.switchIntentId?{switchIntentId:plan.switchIntentId}:{})};
    }catch{/* no currently confirmed capability; ordinary owned detail unchanged */}
+  }
+  if(method==='GET'&&resolveIdentity===getIdentity&&identity.emailVerified===true&&row.template_id==='naadu'&&
+     request.headers.get('x-invitation-context')===encodeURIComponent(owner)&&localCalendarReviewEntry(request,env)&&!isFormalV8DraftReference(dto.draft)){
+   try{
+    const module=await import('./local-customer-calendar-review.mjs');
+    const result=await module.readLocalFrozenCeremonyCalendarReviewPlan(request,env,ctx,{invitationId:row.id,draftVersion:row.draft_version});
+    const p=result?.plan;
+    if(['reviewable','recorded'].includes(result?.state)&&p?.contract==='local-frozen-ceremony-calendar-review/v1'&&
+       p.invitationId===row.id&&p.draftVersion===row.draft_version&&p.ceremonies.some(f=>f.enabled&&f.title)){
+     dto.calendarReview={contract:p.contract,invitationId:p.invitationId,revisionId:p.revisionId,draftVersion:p.draftVersion,snapshotDigest:p.snapshotDigest};
+    }
+   }catch{/* No currently available exact local calendar review capability. */}
   }
   // Actual configured modules for this verified own invitation only; no
   // items, provider data or implicit opt-in. Old/default-off detail unchanged.
