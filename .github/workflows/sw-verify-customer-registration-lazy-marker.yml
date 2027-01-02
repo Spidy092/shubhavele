@@ -1,0 +1,90 @@
+name: Verify native optional registration lazy marker and owner continuity
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-registration-lazy-marker-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 60
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '9507b799e4d1f7692a683140074f247e3a2ba2ab'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-registration-lazy-marker.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '78e1a09bca36014b40ec31452b670de48b88fdaf'
+          test "$(git hash-object 'src/components/CustomerProof.astro')" = '2d953da86624df20d89a407da7140cfc5e800531'
+          test "$(git hash-object 'src/studio/customer-collection.ts')" = '9248ebb05ce0d6c17a763f0888a9968e1fbaeda0'
+          test "$(git hash-object 'public/app/studio.js')" = '6a2434b33beee87c69f483e83b3a8be325bc680c'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'public/app/invitation-list-cards.js')" = '7ea8f3260405c9f6217c3d0da6115e67a2a8aae8'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'tests/customer-native-signout-committed-ack-loss.browser.mjs')" = 'cfb1a6ebe135a5c47cd83ddef28c0f608cbe592f'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object workers/application/auth.mjs)" = f67b22e64775b347aa7fc4fb5554cc4b5be92787
+          test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 789c5ada1f3c19cb478cd751de6df7549af52fec
+          test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = 98bb50da5f88728d18a6bdf125f3ab0f46e5f0d2
+          test "$(git hash-object tests/owner-account-switch.workerd.test.mjs)" = 67ce10cd6575bf49f57df690254ed0c3c54b6c14
+          test "$(git hash-object tests/customer-native-cold-deeplink-reveal.browser.mjs)" = 2d225ab4f6763b32b5ecc77061d1c28a9c41e435
+          test "$(git hash-object tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs)" = 264f00a6dc8079c2bb87e3160b5f342cfb83de30
+          git show '31b0f3a3b677f65b27b6bdd32236abb98f2e025a:workers/application/index.mjs' > prior-native-index.mjs
+          test "$(git hash-object prior-native-index.mjs)" = 76ad168d12e9c15a1b20621ce60e25c0dcf7dab0
+          test "$(git hash-object 'public/app/customer-registration-presentation.js')" = 'e00d18a316843ad9915ea8e6a47c396ce1605ff1'
+          test "$(git hash-object 'public/app/customer-registration-drafts.js')" = 'a9d086cdfc6d2b74d4587f574689055e61bddce7'
+          test "$(git hash-object 'tests/customer-registration-lazy-capability.test.mjs')" = '76c37ac7cdd833249f35bc6c59fef6c5f3bc780a'
+          test "$(git hash-object 'tests/customer-registration-lazy-native.browser.mjs')" = '85c1e7d8c802b7b88871b1ac10390200f077652e'
+          test "$(git hash-object 'workers/application/event-registration-drafts.mjs')" = '4c77d2430d33bbb97a757d40447019bf36826fa8'
+          test "$(git hash-object 'workers/application/event-registration-names.mjs')" = '4987eff88ec9e1722c18131d95f9c6b88c6f872e'
+          test "$(git hash-object 'tests/customer-registration-presentation.test.mjs')" = '80aab9feafff3c8958204bf27a7c6f953ca6ec1f'
+          test "$(git hash-object 'workers/application/optional-migrations/event-registration/0001.sql')" = 'd5be9d7325e3145676f71f3cb20db6fc41d64641'
+          test "$(git hash-object 'workers/application/optional-migrations/event-registration/0002_offer_drafts.sql')" = '2f2436ebe69d44f888f169471e692192983dbd68'
+          test "$(git hash-object 'workers/application/optional-migrations/event-registration/0003_named_drafts.sql')" = '92c88d5243c26705bcaa30b86e00dfa12803fb95'
+          git show '64d5e2eaa6c891c254e8cf68c73159971f55ca33:public/app/customer-registration-presentation.js' > prior-registration-presentation.js
+          test "$(git hash-object prior-registration-presentation.js)" = f764bdf8b1ad696fb5da7dcc8508c3def75ff9b6
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Strict current and legacy marker parity, packaged build and ordinary source checks
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          node --test --test-concurrency=1 tests/customer-registration-lazy-capability.test.mjs tests/customer-registration-presentation.test.mjs tests/customer-workspace-static-build.test.mjs
+          npm run check
+          npm run build
+          node --input-type=module -e 'import {verifyCustomerWorkspaceArtifact} from "./src/lib/customer-workspace-static-build.mjs";import {pathToFileURL} from "node:url";import {resolve} from "node:path";console.log("REGISTRATION_LAZY_ARTIFACT "+JSON.stringify(await verifyCustomerWorkspaceArtifact(pathToFileURL(resolve("dist")))))'
+      - name: Actual native configured and default registration scope, recovery, legacy cache
+        env:
+          CUSTOMER_NATIVE_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_NATIVE_REGISTRATION_PRIOR_PRESENTATION: ${{ github.workspace }}/prior-registration-presentation.js
+        run: node --test --test-concurrency=1 tests/customer-registration-lazy-native.browser.mjs
+      - name: Actual adjacent cold owner, sign-out and saved-card continuity
+        env:
+          CUSTOMER_INVITATION_CARDS_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_INVITATION_CARDS_PRIOR_APP: ${{ github.workspace }}/prior-native-index.mjs
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist
+          CUSTOMER_NATIVE_DIST: ${{ github.workspace }}/dist
+        run: node --test --test-concurrency=1 tests/customer-native-signout-committed-ack-loss.browser.mjs tests/customer-native-cold-deeplink-reveal.browser.mjs tests/customer-invitation-cards-v1-native-lifecycle.browser.mjs
