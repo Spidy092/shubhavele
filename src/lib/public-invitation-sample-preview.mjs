@@ -130,19 +130,29 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime, 
   // After a rejected Update, keep field feedback current while the visitor
   // corrects inputs. Never apply the temporary card until an explicit Update.
   let validationAttempted = false;
+  let applied = initial.value;
+  let appliedStatus = status.textContent ?? '';
   const correctionStatus = message => {
     if (status.textContent !== message) status.textContent = message;
   };
-  form.addEventListener('input', () => {
+  const handleEdit = () => {
     updateReadiness();
-    if (!validationAttempted) return;
     const candidate = validatePublicSample(read());
+    if (!validationAttempted) {
+      // Status describes the card's last explicit Update/Restore, not edits
+      // that have not been applied. Use the same normalized field values.
+      const matchesApplied = candidate.ok && candidate.value.title === applied.title &&
+        candidate.value.localDateTime === applied.localDateTime && candidate.value.venue === applied.venue;
+      correctionStatus(matchesApplied ? appliedStatus : 'Changes not applied. Update preview to apply them.');
+      return;
+    }
     clearOrShowErrors(candidate.errors);
     correctionStatus(candidate.ok
       ? 'Fields corrected. Update preview to apply changes.'
       : 'Correct the highlighted fields. The preview has not changed.');
-  });
-  form.addEventListener('change', updateReadiness);
+  };
+  form.addEventListener('input', handleEdit);
+  form.addEventListener('change', handleEdit);
   form.addEventListener('submit', event => {
     event.preventDefault();
     updateReadiness();
@@ -157,7 +167,9 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime, 
     }
     validationAttempted = false;
     render(candidate.value);
-    status.textContent = 'Preview updated · not saved';
+    applied = candidate.value;
+    appliedStatus = 'Preview updated · not saved';
+    correctionStatus(appliedStatus);
   });
   reset.addEventListener('click', () => {
     validationAttempted = false;
@@ -165,7 +177,9 @@ export function wirePublicInvitationSamplePreview(root, formatDate, formatTime, 
     clearOrShowErrors(initial.errors);
     render(initial.value);
     updateReadiness();
-    status.textContent = 'Original sample restored · not saved';
+    applied = initial.value;
+    appliedStatus = 'Original sample restored · not saved';
+    correctionStatus(appliedStatus);
   });
   render(initial.value);
   updateReadiness();
