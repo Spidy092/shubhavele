@@ -372,7 +372,29 @@ export async function settleLocalAtomicCheckout(env,input,options={}){
     // use existing ordinary sanitized order GET to observe a committed result.
     throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
   }
-  return readPaymentOrder(env,{orderId,ownerId});
+  // A committed settlement is durable even if its initiating native session
+  // is no longer current. Only a fresh exact scoped native receipt can be
+  // returned by this local helper. Recovery remains the ordinary owner GET
+  // on a fresh session; do not reconcile, charge, revoke or retry anything.
+  let paid;
+  try{
+    paid=await first(DB,`SELECT o.*,e.order_id AS entitlement_order_id FROM payment_orders o
+      JOIN invitations i ON i.id=o.invitation_id
+      JOIN revisions v ON v.id=o.revision_id AND v.invitation_id=i.id
+      JOIN user u ON u.id=i.owner_id JOIN session s ON s.userId=u.id
+      JOIN entitlements e ON e.invitation_id=i.id AND e.order_id=o.id
+      JOIN payment_captures c ON c.order_id=o.id AND c.amount_paisa=o.amount_paisa AND c.currency=o.currency
+      WHERE o.id=? AND i.id=? AND i.owner_id=? AND v.id=? AND v.draft_version=? AND i.draft_version=v.draft_version
+        AND u.emailVerified=1 AND s.id=?
+        AND (CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt
+          ELSE CAST(unixepoch(s.expiresAt,'subsec')*1000 AS INTEGER) END)>CAST(unixepoch('subsec')*1000 AS INTEGER)
+        AND o.provider='cashfree_sandbox' AND o.state='paid' AND o.paid_at IS NOT NULL AND o.paid_at>=o.created_at
+        AND o.payment_session_id IS NULL AND o.provider_order_id=? AND o.amount_paisa=? AND o.currency='INR'
+        AND c.provider_payment_id=? AND c.verified_at>=o.created_at AND e.granted_at>=o.paid_at`,
+      orderId,invitationId,ownerId,revisionId,draftVersion,sessionId,String(remote.cf_order_id),r.amountPaisa,String(captures[0].cf_payment_id));
+  }catch{throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');}
+  if(!paid||!localAtomicSettlementEnabled(env,options))throw problem(409,'LOCAL_ATOMIC_SETTLEMENT_UNAVAILABLE');
+  return orderResult(paid,{order_id:paid.entitlement_order_id});
 }
 async function provisionLocalAtomicCheckout(env,input,options){
   if(!localAtomicCheckoutEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
