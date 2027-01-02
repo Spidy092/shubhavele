@@ -44,7 +44,7 @@ const fixtureScope=`i.owner_id=? AND i.id=? AND r.id=? AND i.draft_version=? AND
  AND json_extract(r.snapshot,'$._versions.renderer')=1 AND u.emailVerified=1
  AND NOT EXISTS(SELECT 1 FROM media m WHERE m.invitation_id=i.id)`;
 const scopeArgs=c=>[c.ownerId,c.invitationId,c.revisionId,c.draftVersion];
-async function observe(db,c,offer){
+async function observe(db,c,offer,active=false){
  try{
   // Both observations share the same D1 batch. An existing operation whose
   // tuple or authority changed can never be interpreted as absent.
@@ -61,8 +61,10 @@ async function observe(db,c,offer){
    AND q.amount_paisa=d.selling_amount_paisa AND q.currency=d.currency AND q.reference_amount_paisa IS d.reference_amount_paisa
    AND q.months=d.hosting_calendar_months AND q.start_basis=d.hosting_start_basis AND q.advertised_tax_inclusive=d.advertised_total_tax_inclusive
    AND o.invitation_id=q.invitation_id AND o.revision_id=q.revision_id AND o.amount_paisa=q.amount_paisa AND o.currency=q.currency
-   AND o.idempotency_key=q.operation_id AND o.provider='cashfree_sandbox' AND o.state='creating' AND o.paid_at IS NULL
-   AND o.provider_order_id IS NULL AND o.payment_session_id IS NULL AND o.hosting_days IS NULL AND o.hosting_offer IS NULL
+   AND o.idempotency_key=q.operation_id AND o.provider='cashfree_sandbox' AND o.paid_at IS NULL
+   ${active?`AND o.state='active' AND o.provider_order_id IS NOT NULL AND o.payment_session_id='local_'||o.id
+      AND o.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER)`:`AND o.state='creating' AND o.provider_order_id IS NULL AND o.payment_session_id IS NULL`}
+   AND o.hosting_days IS NULL AND o.hosting_offer IS NULL
    AND o.created_at=q.created_at AND o.expires_at=q.expires_at
    AND p.invitation_id=q.invitation_id AND p.paid_revision_id=q.revision_id AND p.offer_id=q.offer_id AND p.offer_version=q.offer_version
    AND p.amount_paisa=q.amount_paisa AND p.currency=q.currency AND p.months=q.months AND p.calendar='Asia/Kolkata'
@@ -79,7 +81,7 @@ async function observe(db,c,offer){
     !positive(q.created_at)||q.expires_at!==q.created_at+LEGACY_FIXTURE_ORDER_DURATION_MS)return unavailable();
   // This receipt is local durable allocation evidence, NOT a payable session,
   // paid entitlement, provider order or authorization to proceed with checkout.
-  return {status:'allocation-recorded',receipt:{orderId:q.order_id,offerRevision:q.offer_id+':v'+q.offer_version,
+  return {status:active?'active-recorded':'allocation-recorded',receipt:{orderId:q.order_id,offerRevision:q.offer_id+':v'+q.offer_version,
    amountPaisa:q.amount_paisa,currency:q.currency,months:q.months,hostingStartBasis:q.start_basis}};
  }catch{return unavailable();}
 }
@@ -122,5 +124,35 @@ export async function allocateLocalAtomicUnpaidOrder(env,offerEnv,input){
   if(!gate(env,offerEnv,db))return unavailable();
   const after=await observe(db,c,offer);
   return after.status==='allocation-recorded'?after:unavailable();
+ }catch{return unavailable();}
+}
+
+// Explicit recovery of an already-known active order is read-only. Reverse the
+// existing deterministic local order identity, never accept an operation from
+// request JSON and never call allocation if the persisted order is absent.
+export async function readLocalAtomicActiveOrder(env,offerEnv,input){
+ const db=env?.DB;
+ if(env?.TEST_CUSTOMER_ATOMIC_ACTIVE_RESUME!=='local-v1'||!gate(env,offerEnv,db))return unavailable();
+ if(!input||typeof input!=='object'||types.isProxy(input)||Array.isArray(input))return unavailable();
+ const keys=['orderId','ownerId','invitationId','revisionId','draftVersion','offerVersion'];
+ const proto=Object.getPrototypeOf(input);
+ if((proto!==Object.prototype&&proto!==null)||Reflect.ownKeys(input).length!==keys.length)return unavailable();
+ const values=Object.create(null);
+ for(const k of keys){const d=Object.getOwnPropertyDescriptor(input,k);if(!d||!Object.hasOwn(d,'value')||!d.enumerable)return unavailable();values[k]=d.value;}
+ if(typeof values.orderId!=='string'||!/^shv_[a-f0-9]{32}$/.test(values.orderId))return unavailable();
+ const {orderId:known,...scope}=values,h=known.slice(4);
+ const operationId=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+ const c=command({...scope,operationId});
+ if(!c||orderId(c)!==known)return unavailable();
+ try{
+  const readPair=createLocalAtomicOfferPairReader(offerEnv,FIXTURE_OFFER);
+  if(!readPair)return unavailable();
+  const pair=await readPair();
+  const {publicInvitationOffer:offer}=publicInvitationOfferField(pair?.snapshotJSON,pair?.currentPointerJSON);
+  if(env.TEST_CUSTOMER_ATOMIC_ACTIVE_RESUME!=='local-v1'||!gate(env,offerEnv,db)||
+    offer.state!=='available'||offer.offerId!==FIXTURE_OFFER||offer.version!==c.offerVersion||
+    offer.sellingAmountPaisa<100||offer.sellingAmountPaisa>100000000)return unavailable();
+  const result=await observe(db,c,offer,true);
+  return result.status==='active-recorded'&&result.receipt.orderId===known?result:unavailable();
  }catch{return unavailable();}
 }
