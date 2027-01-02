@@ -1,0 +1,61 @@
+name: Verify canonical lost save acknowledgment and adjacent native save cases
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-canonical-save-lost-ack-fix-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'efc0339479c3b01d6ace6c3f517c26142e4fbce3'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-canonical-save-lost-ack-fix.yml'
+          test "$(git hash-object 'tests/customer-canonical-save-lost-ack.browser.mjs')" = '97b4f1973befac58b91bb6bf91e56c524c9cc0de'
+          test "$(git hash-object 'public/app/studio.js')" = '63b15e5ef50059daa9f375a5827cb8c5dcdeba2c'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '0d23b11c310b8b9b1c48fecb5aa82f713186dcbf'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'e90b3c8b2ba74f249fcde74b29fabc1653c573c9'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/template-version.mjs')" = '8b2ed276fa12655716c51bc10c8b090ab9a15e8f'
+          test "$(git hash-object 'workers/application/pinned-revision.mjs')" = '934f1ebe5f4d8dff795d891957549b039f9199cb'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tests/customer-native-save-receipt-integrity.browser.mjs')" = '3029f13341e25c36931f3692d68018cb5ff98ad3'
+          test "$(git hash-object 'tests/customer-at-b01-active-precommit-reload.browser.mjs')" = '0fdd12661f923c9c891ef69f8f554bbc6739b3fb'
+          test "$(git hash-object 'public/app/customer-public-offer.js')" = '14bbc08d0f6c5c8ef070dcd266332650bed38194'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Normal compiled Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Actual native ordinary canonical save and adjacent cases
+        run: node --test --test-concurrency=1 tests/customer-canonical-save-lost-ack.browser.mjs tests/customer-native-save-receipt-integrity.browser.mjs tests/customer-at-b01-active-precommit-reload.browser.mjs
