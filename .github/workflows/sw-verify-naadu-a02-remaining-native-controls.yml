@@ -1,0 +1,58 @@
+name: Verify remaining declared Naadu V1 native editor controls
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-naadu-a02-remaining-native-controls-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'aa360fdf1482f3d10b1f182e856351176fac8c63'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-naadu-a02-remaining-native-controls.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '6367bac101cf5fd4abfe631d19f8d84137540bdb'
+          test "$(git hash-object 'src/components/CustomerProof.astro')" = '2d953da86624df20d89a407da7140cfc5e800531'
+          test "$(git hash-object 'src/studio/customer-collection.ts')" = '9248ebb05ce0d6c17a763f0888a9968e1fbaeda0'
+          test "$(git hash-object 'public/app/studio.js')" = '1978abad765ffc920c27e018c5168fcaabd09c7f'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'public/app/invitation-list-cards.js')" = '7ea8f3260405c9f6217c3d0da6115e67a2a8aae8'
+          test "$(git hash-object 'workers/application/index.mjs')" = '83678b6840f688248468c1f996198c45d0831630'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'tests/customer-naadu-a02-remaining-controls-native.browser.mjs')" = '21d1c734e807738d38ed388d258a052df6ff8454'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object workers/application/auth.mjs)" = f67b22e64775b347aa7fc4fb5554cc4b5be92787
+          test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 789c5ada1f3c19cb478cd751de6df7549af52fec
+          test "$(git hash-object workers/application/media.mjs)" = 4afb9a4d3bc2f34ceda2283dd3a8f0d561435eaf
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Build exact current ordinary Customer workspace
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - run: node --test --test-concurrency=1 tests/customer-naadu-a02-remaining-controls-native.browser.mjs
