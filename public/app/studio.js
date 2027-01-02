@@ -4323,6 +4323,9 @@ $('share-preview').addEventListener('submit', sharePreview);
 $('checkout').addEventListener('submit', checkout);
 $('checkout').elements.namedItem('customerPhone').addEventListener('input', () => setCheckoutPhoneError());
 $('private-preview').addEventListener('click', openPrivatePreview);
+// A clean ordinary link keeps the browser's native middle-click behavior.
+// Pending edits use the same save-before-preview contract as a normal click.
+$('private-preview').addEventListener('auxclick',event=>{if(event.button===1&&ordinaryVerifiedDashboard()&&!formalCandidate())void openPrivatePreview(event)});
 $('chapter-study')?.addEventListener('click', openPrivatePreview);
 $('returned-publishing-link').addEventListener('click', (event) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !hasPublishingReturn()) return;
