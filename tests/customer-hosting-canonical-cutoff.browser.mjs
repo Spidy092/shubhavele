@@ -155,3 +155,22 @@ for(const mode of ['last-known','withdrawal-pending'])test('canonical hosting cu
  await expect(link).toHaveCount(0);assert.equal(await p.locator('#publication-link a').count(),0);
  await expect(f.check).toBeVisible();assert.deepEqual(f.requests,requests);assert.deepEqual(f.writes,[]);assert.deepEqual(f.blocked,[]);assert.deepEqual(f.outside,[]);assert.deepEqual(f.pageErrors,[]);
 });
+
+// Existing busy() defers the Copy job. An already-marked previous row that
+// has been removed before that job runs must not become an unrelated link.
+test('detached permanent Copy control never writes the clipboard from deferred job',{timeout:90000},async t=>{
+ const f=await fixture(t),p=f.page;
+ const copy=p.locator('#publication-link').getByRole('button',{name:'Copy link',exact:true});
+ await expect(copy).toBeVisible();await p.evaluate(()=>navigator.clipboard.writeText('fixture detached sentinel'));
+ const beforeRequests=f.requests.slice();
+ await p.evaluate(()=>{
+  const button=document.querySelector('#publication-link li[data-permanent-publication] button[data-action="copy"]');
+  if(!button)throw Error('expected marked permanent copy');
+  queueMicrotask(()=>button.closest('li[data-permanent-publication]').remove());
+  button.click();
+ });
+ await expect(copy).toBeVisible();
+ assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),'fixture detached sentinel');
+ assert.deepEqual(await p.evaluate(()=>window.fixtureClipboardWrites.slice()),['fixture detached sentinel']);
+ assert.deepEqual(f.requests,beforeRequests);assert.deepEqual(f.writes,[]);assert.deepEqual(f.blocked,[]);assert.deepEqual(f.outside,[]);assert.deepEqual(f.pageErrors,[]);
+});
