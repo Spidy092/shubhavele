@@ -476,19 +476,26 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
+ // The disposable atomic-order composition is create/provision only.
+ if(payments.localAtomicCheckoutMode(env)&&method==='POST'&&
+    (path===payments.CASHFREE_WEBHOOK_PATH||/^\/api\/orders(?:\/|$)/.test(path)))return missing();
  // Dedicated, independently gated private Save-the-Date lifecycle; no shared renderer or checkout changes.
  const saveDatePrivate=await handleSaveDatePrivate(request,env);if(saveDatePrivate)return saveDatePrivate;
  // Explicit local owner-evaluation lease only; never part of generic checkout/hosting.
  const printablePrivate=await handlePrintableLocalAccount(request,env);if(printablePrivate)return printablePrivate;
  if(path===payments.CASHFREE_WEBHOOK_PATH&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await payments.receivePaymentWebhook(env,request));
  if(path==='/api/templates'&&read){
-  env=await commerce.checkoutEnvironment(env);
+  // The isolated atomic create fixture is NOT an ordinary browser checkout
+  // capability. Never advertise the unrelated legacy configured price,
+  // recovery, or hosting quote in this mode, even without a trusted adapter.
+  const atomicOnly=payments.localAtomicCheckoutMode(env);
+  if(!atomicOnly)env=await commerce.checkoutEnvironment(env);
   const selected=env.PAYMENT_TEST_PROVIDER,cashfreeSelected=selected===undefined||selected==='cashfree_sandbox';
-  const cfQuote=payments.sandboxCheckoutQuote(env);
-  const quote=cashfreeSelected?cfQuote:selected==='razorpay'?payments.razorpayTestCheckoutQuote(env,paymentOptions):null;
-  const legacyResume=!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
+  const cfQuote=atomicOnly?null:payments.sandboxCheckoutQuote(env);
+  const quote=atomicOnly?null:cashfreeSelected?cfQuote:selected==='razorpay'?payments.razorpayTestCheckoutQuote(env,paymentOptions):null;
+  const legacyResume=!atomicOnly&&!!env.retiredPrice && !!payments.sandboxCheckoutQuote({...env,PAYMENT_PRICE_PAISA:env.retiredPrice});
   // Existing-order readback is separate from selecting a provider for a new order.
-  const razorpayRecovery=payments.razorpayTestRecoveryConfigured(env,paymentOptions);
+  const razorpayRecovery=!atomicOnly&&payments.razorpayTestRecoveryConfigured(env,paymentOptions);
   const recoverable=!!cfQuote||legacyResume||razorpayRecovery;
   const issues=quote||recoverable?checkoutStorageIssues(env):[];
   const sandboxPrice=quote&&!issues.length?{amountPaisa:quote.amountPaisa,currency:quote.currency}:null;
@@ -501,9 +508,9 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    }catch{/* no capability from unavailable native identity */}
   }
   const offerField=await localCatalogueOfferField(request,env,readOffer);
-  return asJSON({...offerField,...(commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
-   ...(commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
-   ...(env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
+  return asJSON({...offerField,...(!atomicOnly&&commerce.enabled(env)?{testSubscriptionsEnabled:true}:{}),...(!atomicOnly&&validTeamTestPaymentContext(env,paymentOptions.teamTest)?{teamTestCheckoutOnly:true}:{}),templates:templateList(),invitationCreateIntentVersion:1,sectionTypes:SECTION_TYPES,...(woodlandStudyAvailable(url,env)?{privateWoodlandChapterStudy:true}:{}),sharedPreviewsEnabled:shareEnabled,
+   ...(!atomicOnly&&commerce.enabled(env)&&env.saleEndsAt?{saleEndsAt:env.saleEndsAt}:{}),
+   ...(atomicOnly||env.TEST_HOSTING_OFFER===undefined||(!quote&&(!cashfreeSelected||razorpayRecovery))?{}:{hostingOffer:hostingOffer(env,quote,paymentOptions.teamTest)}),checkoutEnabled:sandboxPrice!==null,sandboxPrice,...(resumeOnly?{resumeOnly:true}:{}),paymentCheckEnabled:recoverable&&!issues.includes('DB')});
  }
  const pricingResponse=await handleOperatorPricing(request,env,resolveIdentity);
  if(pricingResponse)return pricingResponse;
@@ -964,9 +971,24 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
   const input=await json(request);
+  if(payments.localAtomicCheckoutMode(env)&&(!input||typeof input!=='object'||Array.isArray(input)))fail(400,'invalid_checkout_request');
   const {customerPhone,resumeOrderId,hostingOfferKey}=input;
   const validTestBody=input&&typeof input==='object'&&!Array.isArray(input)&&
    Object.keys(input).every(k=>['customerPhone','resumeOrderId','hostingOfferKey'].includes(k));
+  if(payments.localAtomicCheckoutMode(env)){
+   if(resolveIdentity!==getIdentity||identity.emailVerified!==true)fail(403,'verification_required');
+   if(commerce.enabled(env)||!payments.localAtomicCheckoutEnabled(env,paymentOptions))
+    fail(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+   // Fixture-selected quote/operation comes solely from the trusted server
+   // composition, never from request JSON or a client-selected price/version.
+   if(!validTestBody||Object.keys(input).length!==1||!Object.hasOwn(input,'customerPhone'))
+    fail(400,'invalid_checkout_request');
+   payments.assertSandboxCheckoutConfigured(env);
+   const issues=checkoutStorageIssues(env);
+   if(issues.length)blockUnconfiguredCheckout(issues);
+   const revision=await freeze(env,row,{checkout:true});
+   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,draftVersion:row.draft_version,customerPhone},paymentOptions),paymentMode:'sandbox'});
+  }
   if(resumeOrderId!==undefined){
    const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
    if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
@@ -1078,14 +1100,14 @@ export const createApp=(adapter={})=>({
         if(!teamTest&&!(path==='/api/templates'&&(req.method==='GET'||req.method==='HEAD')))return missing();
       }
     }
-    return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest},
+    return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest,localAtomicCheckout:adapter.localAtomicCheckout},
       {readPolicy:adapter.customerPlanningReadPolicy ?? bound?.customerPlanningReadPolicy},
       {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy},adapter.readPublicInvitationOffer);
   }
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){
-  if(env.TEAM_TEST_ONLY==='true')return;
+  if(env.TEAM_TEST_ONLY==='true'||payments.localAtomicCheckoutMode(env))return;
   const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
   ctx.waitUntil(Promise.allSettled(tasks).then(results=>{
    const payment=results[0];

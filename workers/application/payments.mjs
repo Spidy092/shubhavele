@@ -232,6 +232,80 @@ async function updateProviderOrder(DB, order, providerOrder) {
   }
 }
 
+// Nonshipping composition seam: the default app does not construct this
+// capability. An environment flag alone cannot authorize checkout allocation.
+export function localAtomicCheckoutMode(env) {
+  return env.TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT!==undefined;
+}
+export function localAtomicCheckoutEnabled(env, options={}) {
+  const cap=options.localAtomicCheckout;
+  return env.TEST_CUSTOMER_ATOMIC_ORDINARY_CHECKOUT==='local-v1'&&
+    env.TEST_CUSTOMER_ATOMIC_UNPAID_ORDER_CREATE==='enabled'&&
+    env.APP_ENV==='development'&&env.AUTH_LOCAL_DEV==='true'&&env.TEAM_TEST_ONLY!=='true'&&
+    /^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_ORIGIN||'')&&
+    (env.PAYMENT_TEST_PROVIDER===undefined||env.PAYMENT_TEST_PROVIDER===PROVIDER)&&
+    env.CASHFREE_MODE==='sandbox'&&env.CASHFREE_CLIENT_ID==='local-checkout-fixture'&&
+    env.CASHFREE_CLIENT_SECRET==='local-checkout-fixture-secret'&&
+    env.TEST_GATEWAY_ORIGIN==='https://gateway.fixture.invalid'&&
+    env.CASHFREE_WEBHOOK_URL===undefined&&env.TEST_HOSTING_OFFER===undefined&&env.commerceSequence===undefined&&
+    typeof cap?.allocate==='function'&&typeof cap?.fetcher==='function';
+}
+async function provisionLocalAtomicCheckout(env,input,options){
+  if(!localAtomicCheckoutEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  const DB=store(env),{ownerId,invitationId,revisionId,draftVersion}=input;
+  if(!Number.isSafeInteger(draftVersion)||draftVersion<1)throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
+  const config=createConfig(env),phone=normalizePhone(input.customerPhone);
+  const cap=options.localAtomicCheckout;
+  const allocated=await cap.allocate(env,{ownerId,invitationId,revisionId,draftVersion});
+  const r=allocated?.receipt;
+  if(allocated?.status!=='allocation-recorded'||!validOrderId(r?.orderId)||
+     !Number.isSafeInteger(r.amountPaisa)||r.amountPaisa<100||r.amountPaisa>100000000||
+     r.currency!==INR||r.months!==12||r.hostingStartBasis!=='first-successful-publication')
+    throw problem(409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  // Last native exact current-scope read before the explicitly injected
+  // synthetic transport. #1042 is the atomic order/pin allocation point;
+  // this is not a transaction with any remote payment provider.
+  const exactOrderSql=`SELECT o.* FROM payment_orders o
+    JOIN invitations i ON i.id=o.invitation_id JOIN revisions v ON v.id=o.revision_id AND v.invitation_id=i.id
+    JOIN user u ON u.id=i.owner_id
+    JOIN local_atomic_unpaid_order_intents q ON q.order_id=o.id
+    JOIN local_hosting_calendar_order_pin p ON p.order_id=o.id
+    JOIN local_pricing_atomic_decisions d ON d.offer_id=q.offer_id AND d.version=q.offer_version
+    WHERE o.id=? AND i.id=? AND i.owner_id=? AND v.id=? AND i.draft_version=? AND v.draft_version=i.draft_version
+      AND u.emailVerified=1 AND i.template_id='naadu' AND json_extract(v.snapshot,'$.templateId')='naadu'
+      AND json_extract(v.snapshot,'$._versions.schema')=1 AND json_extract(v.snapshot,'$._versions.template')=1
+      AND json_extract(v.snapshot,'$._versions.renderer')=1
+      AND q.owner_id=i.owner_id AND q.invitation_id=i.id AND q.revision_id=v.id AND q.draft_version=i.draft_version
+      AND q.operation_id=o.idempotency_key AND q.offer_id='standard-invitation' AND q.offer_id||':v'||q.offer_version=?
+      AND q.amount_paisa=? AND q.currency='INR' AND q.months=12 AND q.start_basis='first-successful-publication' AND q.advertised_tax_inclusive=1
+      AND d.action='publish' AND d.version=(SELECT MAX(x.version) FROM local_pricing_atomic_decisions x WHERE x.offer_id=d.offer_id)
+      AND d.selling_amount_paisa=q.amount_paisa AND d.currency=q.currency AND d.reference_amount_paisa IS q.reference_amount_paisa
+      AND d.hosting_calendar_months=q.months AND d.hosting_start_basis=q.start_basis AND d.advertised_total_tax_inclusive=q.advertised_tax_inclusive
+      AND o.amount_paisa=q.amount_paisa AND o.currency=q.currency AND o.provider='cashfree_sandbox' AND o.state=?
+      AND o.created_at=q.created_at AND o.expires_at=q.expires_at AND o.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER)
+      AND o.paid_at IS NULL AND o.hosting_offer IS NULL AND o.hosting_days IS NULL
+      AND ((?='creating' AND o.provider_order_id IS NULL AND o.payment_session_id IS NULL)
+        OR (?='active' AND o.provider_order_id IS NOT NULL AND o.payment_session_id='local_'||o.id))
+      AND p.invitation_id=i.id AND p.paid_revision_id=v.id AND p.offer_id=q.offer_id AND p.offer_version=q.offer_version
+      AND p.amount_paisa=q.amount_paisa AND p.currency=q.currency AND p.months=q.months AND p.calendar='Asia/Kolkata'
+      AND p.order_created_at=q.created_at
+      AND NOT EXISTS(SELECT 1 FROM media m WHERE m.invitation_id=i.id)
+      AND NOT EXISTS(SELECT 1 FROM payment_captures c WHERE c.order_id=o.id)
+      AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)`;
+  const readExact=state=>first(DB,exactOrderSql,r.orderId,invitationId,ownerId,revisionId,draftVersion,r.offerRevision,r.amountPaisa,state,state,state);
+  const order=await readExact('creating');
+  if(!order||!localAtomicCheckoutEnabled(env,options))throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
+  // No legacy quote-driven allocation, reconciliation, capture, or fallback.
+  // The private existing provision uses the stored amount, not config.price.
+  const result=await provisionPaymentOrder(env,order,config,phone,{fetcher:cap.fetcher});
+  if(result.status!=='active'||result.entitled||result.orderId!==order.id||
+     result.amountPaisa!==order.amount_paisa||result.currency!==INR||
+     result.paymentSessionId!=='local_'+order.id)throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  // Do not hand even a synthetic session to a stale scope after transport.
+  if(!await readExact('active'))throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
+  return result;
+}
+
 export async function createPaymentOrder(env, input, options = {}) {
   const { invitationId, ownerId, revisionId } = input ?? {};
   if (![invitationId, ownerId, revisionId].every(validKey)) throw problem(404, "INVITATION_REVISION_NOT_FOUND");
@@ -239,6 +313,7 @@ export async function createPaymentOrder(env, input, options = {}) {
   const allowed = await first(DB, `SELECT i.id FROM invitations i JOIN revisions r ON r.invitation_id=i.id
                                   WHERE i.id=? AND i.owner_id=? AND r.id=?`, invitationId, ownerId, revisionId);
   if (!allowed) throw problem(404, "INVITATION_REVISION_NOT_FOUND");
+  if(localAtomicCheckoutMode(env))return provisionLocalAtomicCheckout(env,input,options);
   if (env.PAYMENT_TEST_PROVIDER === RAZORPAY) return createRazorpayOrder(env, input, options);
   if (env.PAYMENT_TEST_PROVIDER !== undefined && env.PAYMENT_TEST_PROVIDER !== PROVIDER)
     throw problem(503, "PAYMENT_PROVIDER_NOT_CONFIGURED");
