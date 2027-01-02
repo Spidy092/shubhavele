@@ -85,8 +85,14 @@ function clientForm(c){
   else if(route==='projects'){if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();}
  })}
 function deleteRecord(kind,item){const isP=kind==='project';getDialog('Delete '+kind+'?', '<p><strong>'+e(item.title||item.name)+'</strong></p><p>'+(isP?'This permanently removes this project’s local proofs, album versions, saved cards and settings from this browser. Client contacts are kept.':'This removes this client contact from this browser. A client linked to a project must be unlinked first.')+'</p>', 'Delete '+kind,async (_,currentView)=>{if(isP)await removeProject(item.id);else await removeClient(item.id);
-  if(isP||currentView()){draw();announce('Deleted '+kind+'.')}
-  else if(route==='clients'){if(dialog.open)clientQueuePending=true;else draw();}
+  if(currentView()){draw();announce('Deleted '+kind+'.');return;}
+  if(isP){
+   const ps=projects(),p=tabProject===null?null:ps.find(row=>row.id===tabProject)||null;
+   if(item.id===tabProject&&!p&&route!=='projects'&&route!=='clients'){draw();announce('Deleted '+kind+'.');return;}
+   syncProjectPicker(ps,p);
+  }
+  if(route==='clients'){if(dialog.open)clientQueuePending=true;else draw();}
+  else if(isP&&route==='projects'){if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();}
  },true)}
 function briefDesk(p){
  const actual=projects().find(row=>row.id===p.id);if(!actual){announce('This project is no longer available.');return;}
@@ -197,14 +203,17 @@ function records(kind){
  applyFilters();
 }
 const loaders={gallery:()=>import('../gallery/index.mjs').then(x=>x.mountGallery),album:()=>import('../album/index.js').then(x=>x.mountAlbum),invites:()=>import('../invites/index.js').then(x=>x.mountInvites)};
-async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;clientQueuePending=false;briefRefreshProject=null;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
- const ps=projects(),p=project(ps);
+function syncProjectPicker(ps,p){
  pick.replaceChildren(...ps.map(p=>new Option(p.title,p.id)));
  pick.disabled=!ps.length;
  if(!p){
   const option=new Option(ps.length?'Choose a project':'No project','');option.disabled=!!ps.length;
   pick.prepend(option);pick.value='';
  }else pick.value=p.id;
+}
+async function draw(){const ticket=++sequence;refreshProjectQueue=null;projectQueuePending=false;clientQueuePending=false;briefRefreshProject=null;if(typeof cleanup==='function'){try{cleanup()}finally{cleanup=null}}route=location.hash.slice(1)||'overview';if(!Object.hasOwn(labels,route))route='overview';
+ const ps=projects(),p=project(ps);
+ syncProjectPicker(ps,p);
  document.querySelectorAll('[data-nav]').forEach(a=>a.dataset.nav===route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  document.title=(p&&!['projects','clients'].includes(route)?p.title+' · ':'')+labels[route]+' · Photo Studio';main.replaceChildren();if(route==='projects'||route==='clients'){records(route);return}
  if(!p&&tabProject!==null){
