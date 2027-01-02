@@ -1,0 +1,54 @@
+name: Verify actual local native paid-source copy route
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-native-paid-source-copy-route-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '40b80f06755369cc0b45a703ffd0cd4a0d7e5798'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-native-paid-source-copy-route.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'workers/application/index.mjs')" = '6f275b0d4899ab7c7ef871fb19ab37742fbca85e'
+          test "$(git hash-object 'workers/application/template-draft-copy.mjs')" = '9679d2e82ed4da3bf989003caa9711bb741191d7'
+          test "$(git hash-object 'workers/application/template-draft-switch.mjs')" = 'a16edd5db29d8d5e2bb4759f7c2c391422101ea1'
+          test "$(git hash-object 'workers/application/optional-migrations/template-draft-copy/0001.sql')" = '2c4ccf523db90172d8b66b84d6cf5842fa0cab70'
+          test "$(git hash-object 'workers/application/payments.mjs')" = '2f00b6be338d9dddaeb17eec63220f1e9c2c670c'
+          test "$(git hash-object 'workers/application/hosting-calendar-term.mjs')" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object 'workers/delivery/index.mjs')" = 'f8192fd16c110d18cf263947f0180929c5d9302d'
+          test "$(git hash-object 'workers/application/pricing/index.mjs')" = 'c0fe74dc7507b10f2d417aad2c5ed5f81baf0cee'
+          test "$(git hash-object 'tools/rehearsal/operator-pricing-publish-intent.mjs')" = 'ac42727ce13855f6c06d2b41d6595e09b785a0d8'
+          test "$(git hash-object 'tools/rehearsal/operator-pricing-atomic-decision.mjs')" = 'e12e9e2782dc4b67aa25975c4054a89b7fd1aaf0'
+          test "$(git hash-object 'tools/rehearsal/operator-pricing-atomic-delivery.mjs')" = '16a0124b66a4750bbc5ecaef5e7bbbff9b4899ba'
+          test "$(git hash-object 'tests/customer-atomic-local-settlement.workerd.test.mjs')" = '324bab7d458b046a0a4be3c8dda54b27363e16c3'
+          test "$(git hash-object 'tests/customer-paid-source-copy.workerd.test.mjs')" = 'f83c177698702ee13fdc0d75238be80ca306d836'
+          test "$(git hash-object 'tests/customer-template-draft-switch.workerd.test.mjs')" = 'fd1a019ff11cd6839cfc1427ef46393ec80fb3be'
+          test "$(git hash-object 'tests/customer-design-switch-native-route.workerd.test.mjs')" = '7d50d02b71d0cc8a3fca9cfa9cf7bfd778bf7884'
+          test "$(git hash-object 'tests/fixtures/template-draft-switch.local.sql')" = 'bfa65c573cc2df67ea7a35a50091ca427827851c'
+          test "$(git hash-object 'tests/fixtures/customer-atomic-unpaid-order-create.sql')" = 'c5e53c624944b030dd921a44b5bbfd972e67c801'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tests/customer-paid-source-copy-native-route.workerd.test.mjs')" = '334c46e709018701b8d7d73ed1b0651b21d4389f'
+          test "$(git hash-object 'workers/application/optional-migrations/razorpay-test/0001.sql')" = 'fb055467b4d8815c99686dace65a164626469806'
+          test "$(git hash-object 'workers/application/optional-migrations/formal-invitation-review/0001.sql')" = 'd6f32334bb80212b0976e7805add3a54a68582f1'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test --test-concurrency=1 tests/customer-paid-source-copy-native-route.workerd.test.mjs tests/customer-design-switch-native-route.workerd.test.mjs
