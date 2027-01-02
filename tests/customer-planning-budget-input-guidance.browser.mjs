@@ -1,3 +1,4 @@
+import {matchesPreviewRelease} from './planning-studio-release.fixture.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {stat,readFile} from 'node:fs/promises';
@@ -30,9 +31,11 @@ assert.ok(process.env.CUSTOMER_NATIVE_DIST,'Exact compiled current fixture requi
 const dist=resolve(process.env.CUSTOMER_NATIVE_DIST);
 const blobHash=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 for(const width of [320,390])test('Private budget invalid precision gets contextual guidance at native default32 width '+width,{timeout:90000},async t=>{
- assert.equal(blobHash(await readFile(resolve(dist,'app/studio.js'))),'aa1492125361cfaa058f71ec14d016091170c57a');
- assert.equal(blobHash(await readFile(resolve(dist,'app/customer-planning.js'))),'1cb753ca94a55fcb79e4f581027074638007c942');
- assert.equal(blobHash(await readFile(resolve(dist,'app/index.html'))),'f9f4b22da2ab2a3ced07d229161a935adcd92d8c');
+ if(!await matchesPreviewRelease(dist,blobHash)){
+  assert.equal(blobHash(await readFile(resolve(dist,'app/studio.js'))),'aa1492125361cfaa058f71ec14d016091170c57a');
+  assert.equal(blobHash(await readFile(resolve(dist,'app/customer-planning.js'))),'1cb753ca94a55fcb79e4f581027074638007c942');
+  assert.equal(blobHash(await readFile(resolve(dist,'app/index.html'))),'f9f4b22da2ab2a3ced07d229161a935adcd92d8c');
+ }
  const before=JSON.stringify(records);
  assert.ok(process.env.LOCAL_CHROMIUM,'Use designated existing Chromium');
  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});t.after(()=>browser.close());

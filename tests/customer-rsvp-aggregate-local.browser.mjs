@@ -151,7 +151,7 @@ test('compiled ordinary Customer RSVP totals: exact native one-event aggregate, 
    }
    try{return await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:bytes});}catch(e){if(!isAggregate)throw e;return;}
   }
-  if(p!=='/app/'&&!/^\/app\/(?:studio\.(?:js|css)|formal-invitation-editor\.js|design-copy\.js|customer-(?:planning|registration-drafts|registration-presentation|hosting-presentation|payment-presentation|public-offer|rsvp-aggregate)\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
+  if(p!=='/app/'&&!/^\/app\/(?:invitation-list-cards\.js|studio\.(?:js|css)|formal-invitation-editor\.js|design-copy\.js|customer-(?:planning|registration-drafts|registration-presentation|hosting-presentation|payment-presentation|public-offer|rsvp-aggregate)\.js)$/.test(p)&&!/^\/_astro\/[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(p))return route.abort();
   const file=resolve(dist,'.'+(p==='/app/'?'/app/index.html':p));assert.ok(file.startsWith(dist+sep));
   try{return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html',body:await fs.readFile(file)});}catch{return route.abort();}
  });

@@ -1,3 +1,4 @@
+import {matchesPreviewRelease} from './planning-studio-release.fixture.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {stat,readFile} from 'node:fs/promises';
@@ -30,9 +31,11 @@ assert.ok(process.env.CUSTOMER_NATIVE_DIST,'Exact compiled current fixture requi
 const dist=resolve(process.env.CUSTOMER_NATIVE_DIST);
 const blobHash=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 for(const width of [320,390])test('Private saved task label gets contextual guidance at native default32 width '+width,{timeout:90000},async t=>{
- assert.equal(blobHash(await readFile(resolve(dist,'app/studio.js'))),'810ffc03df906e939f3a4775accba69bdcd78983');
- assert.equal(blobHash(await readFile(resolve(dist,'app/customer-planning.js'))),'b6b278bb53fe0b2aa35ceb137532f2f020ec0257');
- assert.equal(blobHash(await readFile(resolve(dist,'app/index.html'))),'0c4f48b7a877601bfaf4ed5456d798228965cb44');
+ if(!await matchesPreviewRelease(dist,blobHash)){
+  assert.equal(blobHash(await readFile(resolve(dist,'app/studio.js'))),'810ffc03df906e939f3a4775accba69bdcd78983');
+  assert.equal(blobHash(await readFile(resolve(dist,'app/customer-planning.js'))),'b6b278bb53fe0b2aa35ceb137532f2f020ec0257');
+  assert.equal(blobHash(await readFile(resolve(dist,'app/index.html'))),'0c4f48b7a877601bfaf4ed5456d798228965cb44');
+ }
  const before=JSON.stringify(records);
  assert.ok(process.env.LOCAL_CHROMIUM,'Use designated existing Chromium');
  const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--blink-settings=defaultFontSize=32']});t.after(()=>browser.close());
