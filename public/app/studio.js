@@ -811,7 +811,7 @@ function localGuestbookOwnerPanel(){
 function guestbookOwnerContext(){
   const inv=state.inv,owner=verifiedOwner();
   if(!localGuestbookOwnerPanel()||!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||
-    state.features.teamTestCheckoutOnly||knownTeamContext||formalCandidate(inv)||inv.ordinaryCapabilityOwner!==owner||
+    !state.features.catalogueConfirmed||catalogueStatus!=='ready'||state.features.teamTestCheckoutOnly||knownTeamContext||formalCandidate(inv)||inv.ordinaryCapabilityOwner!==owner||
     inv.ordinaryCapabilitySelection!==state.choosing||typeof inv.id!=='string'||!/^[-\w]+$/.test(inv.id))return null;
   // The saved detail's existing exact owner and selection provenance is not a
   // guestbook permission. The existing endpoint checks readiness, direct
@@ -1028,6 +1028,7 @@ function clearCatalogueCapabilities() {
   state.features.privateWoodlandChapterStudy = false;
   updateCheckoutTerms(null);
   delete state.features.publicInvitationOffer;
+  clearGuestbookOwner();
   renderPublicOffer();
 }
 async function loadCatalogue() {
@@ -1074,6 +1075,7 @@ async function loadCatalogue() {
   if (!current()) return false;
   renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
   renderPublicOffer();
+  renderGuestbookOwner();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
   if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
@@ -3191,7 +3193,9 @@ function acceptPublicationStatus(data) {
   const latest = unwrap(data, 'publication');
   if (!['live', 'unpublished', 'expired', 'not-published'].includes(latest?.state)) throw new ApiError(502, {});
   publicationReadRequest++;
-  if(customerGuestbookOwnerMount)clearGuestbookOwner();
+  // The owner guestbook service independently checks the active publication and policy.
+  // An unchanged or initial publication observation must not discard an explicit open.
+  if(customerGuestbookOwnerMount&&state.publication&&(state.publication.state!==latest.state||state.publication.publicId!==latest.publicId||state.publication.liveGeneration!==latest.liveGeneration||state.publication.hostingExpiresAt!==latest.hostingExpiresAt||state.publication.pending?.kind!==latest.pending?.kind||state.publication.pending?.generation!==latest.pending?.generation))clearGuestbookOwner();
   state.publication = latest;
   state.publicationUncertain = false;
   renderPublication();
@@ -3219,6 +3223,7 @@ async function refreshPublication(reportError = true) {
     return acceptPublicationStatus(data);
   } catch (error) {
     if (!current()) return obsoletePublicationRead;
+    if ([401, 403, 404].includes(error?.status)) clearGuestbookOwner();
     if (!reportError || state.publication !== before) return;
     // A failed read cannot certify a previously confirmed guest link or paid
     // retryable failure as current. Recheck status before another action.
