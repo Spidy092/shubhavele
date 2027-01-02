@@ -125,6 +125,58 @@ async function verifyCalendarFirstObject(object, publicId) {
   return digest === meta.sha256 && Number.isSafeInteger(now) && now >= uploaded && now < cutoff ? html : null;
 }
 
+// Explicit separate grace marker versions. These are isolated local carriers,
+// never a global reinterpretation of historical live or calendar-first markers.
+const CALENDAR_FIRST_GRACE_KIND = 'calendar-first-grace-live-v1';
+const CALENDAR_FIXED_GRACE_KIND = 'calendar-grace-live-v1';
+const CALENDAR_GRACE_POLICY = 'owner-8299948189';
+const CALENDAR_GRACE_DAYS = 15;
+const CALENDAR_GRACE_SPAN = CALENDAR_GRACE_DAYS * 86400000;
+function calendarGuestGraceLocalEnabled(request, env) {
+  return env.DELIVERY_ENV === 'local-test' &&
+    env.CALENDAR_GUEST_GRACE_VERSION === CALENDAR_FIXED_GRACE_KIND &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname);
+}
+function graceEpoch(value) {
+  return Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000;
+}
+function decimal(value) {
+  if (typeof value !== 'string' || !/^[1-9][0-9]*$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && String(n) === value ? n : null;
+}
+async function verifyCalendarGraceObject(object, publicId) {
+  const meta = object?.customMetadata;
+  const first = meta?.kind === CALENDAR_FIRST_GRACE_KIND;
+  if (!first && meta?.kind !== CALENDAR_FIXED_GRACE_KIND) return null;
+  const keys = (first
+    ? ['calendar','generation','graceDays','kind','months','policyRevision','publicId','revisionId','sha256']
+    : ['expiresAt','generation','graceDays','guestAccessEndsAt','kind','policyRevision','publicId','revisionId','sha256']).sort();
+  if (!object?.body || !meta || Object.keys(meta).sort().join(',') !== keys.join(',') ||
+      meta.publicId !== publicId || meta.graceDays !== String(CALENDAR_GRACE_DAYS) || meta.policyRevision !== CALENDAR_GRACE_POLICY ||
+      typeof meta.revisionId !== 'string' || meta.revisionId.length<1 || meta.revisionId.length>128 || /[^A-Za-z0-9_.:-]/.test(meta.revisionId) ||
+      typeof meta.sha256 !== 'string' || meta.sha256.length!==64 || /[^a-f0-9]/.test(meta.sha256) ||
+      typeof object.version !== 'string' || !object.version || typeof object.httpEtag !== 'string' || !object.httpEtag ||
+      !Number.isSafeInteger(object.size) || object.size < 1 || object.size > 512 * 1024) return null;
+  const generation=decimal(meta.generation),uploaded=object.uploaded?.getTime();
+  if (!graceEpoch(uploaded) || generation===null || (first ? generation!==1 || meta.months!=='12' || meta.calendar!=='Asia/Kolkata' : generation<2)) return null;
+  const paid=first ? calendarFirstCutoff(uploaded) : decimal(meta.expiresAt);
+  if (!graceEpoch(paid) || paid<=uploaded) return null;
+  const cutoff=paid+CALENDAR_GRACE_SPAN;
+  if (!graceEpoch(cutoff) || cutoff<=paid || (!first && decimal(meta.guestAccessEndsAt)!==cutoff)) return null;
+  const escape=v=>encodeURIComponent(v).replaceAll('-', '%2D');
+  const identity=first
+    ? `sv:calendar-first-grace:v1:${escape(publicId)}:1:${escape(meta.revisionId)}:12:Asia/Kolkata:15:${CALENDAR_GRACE_POLICY}`
+    : `sv:calendar-grace:v1:${escape(publicId)}:${generation}:${escape(meta.revisionId)}:${paid}:${cutoff}:15:${CALENDAR_GRACE_POLICY}`;
+  const marker=`<!doctype html>\n<!-- ${identity} -->\n`;
+  const html=await object.text(),bytes=new TextEncoder().encode(html);
+  if(bytes.byteLength!==object.size || !html.startsWith(marker) || !/^<html\b[\s\S]*<\/html>$/i.test(html.slice(marker.length)))return null;
+  const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  const now=Date.now();
+  // Authoritative marker cutoff precedes conditional response handling.
+  return digest===meta.sha256 && graceEpoch(now) && now>=uploaded && now<cutoff ? html : null;
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -145,7 +197,17 @@ export default {
     const generation = Number(meta?.generation);
     const expiresAt = meta?.expiresAt == null ? null : Number(meta.expiresAt);
     let calendarHtml = null;
-    if (meta?.kind === CALENDAR_FIRST_KIND && calendarFirstLocalEnabled(request, env)) {
+    if ((meta?.kind === CALENDAR_FIRST_GRACE_KIND || meta?.kind === CALENDAR_FIXED_GRACE_KIND) && calendarGuestGraceLocalEnabled(request, env)) {
+      try {
+        calendarHtml = await verifyCalendarGraceObject(object, id);
+      } catch {
+        // Exact opt-in fixture markers fail closed on any malformed observation.
+      }
+      if (calendarHtml === null) {
+        await discardBody(object);
+        return notFound(request);
+      }
+    } else if (meta?.kind === CALENDAR_FIRST_KIND && calendarFirstLocalEnabled(request, env)) {
       try {
         calendarHtml = await verifyCalendarFirstObject(object, id);
       } catch {
