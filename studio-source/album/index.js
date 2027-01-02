@@ -402,7 +402,13 @@ export function mountAlbum(root,ctx={}) {
   }finally{host.inert=false}
  }
  else if(act==='reopen-album'){await reopenSavedAlbum();}
- else if(act==='edit'){if(tab==='proofs'&&!mayLeaveReview('the layout desk'))return;tab='edit';draw();}
+ else if(act==='edit'){
+  if(tab==='proofs'){
+   if(!mayLeaveReview('the layout desk'))return;
+   ++gen;release();
+  }
+  tab='edit';draw();
+ }
  else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
  else if(act==='prev'||act==='next'){
   const focused=document.activeElement===el;
