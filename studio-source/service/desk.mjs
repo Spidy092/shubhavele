@@ -1031,6 +1031,7 @@ function studioOffice() {
     async function historyFor(id,force=false) {
       if(!force&&!mayLeaveBooking())return "Unsaved booking kept.";
       const history = await api(base + "bookings/" + id);
+      if(!Array.isArray(history)||!history[0]||typeof history[0]!=="object"||Array.isArray(history[0]))throw Error("Booking history could not be confirmed. Refresh the calendar and try again.");
       edit(history[0]);
       const list = node("section", "");list.className="office-history";
       editor.append(list);
