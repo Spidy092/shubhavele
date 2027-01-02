@@ -20,9 +20,9 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = '199285436374a230e7ab721f5b938f051fac4190'
+          test "$(git rev-parse HEAD^)" = 'f3b733324ac3e15b106da638869e7a8146d813cb'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-support-subject-bounds-red.yml'
-          test "$(git hash-object 'tests/customer-support-subject-bounds.browser.mjs')" = 'c21918cb066ca3859cb350cd80bdbb2aea10fd8e'
+          test "$(git hash-object 'tests/customer-support-subject-bounds.browser.mjs')" = '20a5b7f55c5a669c05339fb4c71b715af4915ea5'
           test "$(git hash-object 'AGENTS.md')" = '028ef75da639988da2caf78c6e17d43463209c28'
           test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
