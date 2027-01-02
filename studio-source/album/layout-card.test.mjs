@@ -21,3 +21,17 @@ test('wrong version, private fields, unknown geometry, malformed or oversized ar
  for(const o of [[],null,{...base,extra:'x'},{...base,left:'unknown'},{...base,left:'toString'},{...base,left:{}},{...base,kind:'2'},{...base,mode:'panorama'},{...base,panorama:'mat'}])assert.throws(()=>newSpreadFromLayout(JSON.stringify(o)),/layout-only/);
  for(const s of ['x','x'.repeat(1025),JSON.stringify({...base}).replace('"mat"','"constructor"')])assert.throws(()=>newSpreadFromLayout(s),/layout-only/);
 });
+
+test('ambiguous duplicate members do not become a valid layout-only card',()=>{
+ const cards=[
+  '{"kind":"shubhavele.album.layout.1","mode":"pages","left":"contact","left":"mat","right":"hero"}',
+  '{"kind":"shubhavele.album.layout.1","mode":"pages","left":{"fictional":"hidden"},"left":"mat","right":"hero"}',
+  '{"kind":"shubhavele.album.layout.1","mode":"pages","left":42,"left":"mat","right":"hero"}',
+  String.raw`{"kind":"shubhavele.album.layout.1","mode":"pages","l\u0065ft":"contact","left":"mat","right":"hero"}`,
+ ];
+ for(const card of cards)assert.throws(()=>newSpreadFromLayout(card),/layout-only/);
+});
+test('ordinary JSON escaped keys and values keep the existing geometry',()=>{
+ const card=String.raw`{"kind":"shubhavele.album.layout.1","mode":"pages","l\u0065ft":"m\u0061t","right":"hero"}`;
+ const fresh=newSpreadFromLayout(card);assert.equal(fresh.left.layout,'mat');assert.equal(fresh.right.layout,'hero');
+});
