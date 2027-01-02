@@ -21,6 +21,8 @@ const publicOfferLocal=process.env.TEST_PUBLIC_OFFER_APP_READ==='enabled' && pro
 const publicOfferOrdinary=!publicOfferLocal&&publicBuild.target==='apex-primary';
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
+const guestbookOrigin=process.env.APP_ORIGIN;
+const guestbookOwnerLocal=process.env.TEST_CUSTOMER_GUESTBOOK_OWNER==='local-v1' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof guestbookOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(guestbookOrigin);
 ---
 <!doctype html>
 <html lang="en">
@@ -59,6 +61,14 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
       if(panel?.dataset.localOrigin===location.origin||document.getElementById('customer-current-offer')){
         Object.defineProperty(globalThis, 'shubhavelePublicOfferFormatter', { value: formatPublicOfferAmountPaisa, configurable: false, writable: false });
         window.dispatchEvent(new Event('shubhavele-public-offer-formatter-ready'));
+      }
+    </script>
+    <script>
+      import { mountInvitationGuestbook } from '../../lib/guestbook/mount.mjs';
+      import '../../styles/guestbook/panel.css';
+      const panel=document.getElementById('customer-guestbook-owner');
+      if(panel?.dataset.localOrigin===location.origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)){
+        Object.defineProperty(globalThis,'shubhaveleLocalOwnerGuestbookMount',{value:mountInvitationGuestbook,configurable:false,writable:false});
       }
     </script>
     <script>import "../../studio/guest-naadu.js";</script>
@@ -416,6 +426,11 @@ const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && proce
             </div>
             <div class="studio-actions"><button id="design-copy-cancel" type="button" class="studio-button" hidden>Cancel review</button></div>
           </section>
+          {guestbookOwnerLocal && <section id="customer-guestbook-owner" class="studio-card" data-local-origin={guestbookOrigin} aria-label="Guestbook moderation" hidden>
+            <button id="customer-guestbook-open" type="button" class="studio-button" aria-controls="customer-guestbook-content" aria-expanded="false">Show guestbook</button>
+            <p id="customer-guestbook-status" class="studio-small" role="status"></p>
+            <div id="customer-guestbook-content" hidden></div>
+          </section>}
           <section class="studio-card" id="customer-planning-panel" aria-labelledby="customer-planning-heading" hidden>
             <h2 id="customer-planning-heading">Private planning</h2>
             <p class="studio-small">Choose tools for this invitation. Planning stays private and separate from guest lists, RSVP and payments.</p>
