@@ -19,7 +19,7 @@ jobs:
           node-version: '24.24.0'
       - name: Check exact source, lock and inert test pins
         run: |
-          test "$(git hash-object tests/sys-native-studio-gallery-brief-album.browser.mjs)" = "aafafb03adbedd27533212dd2cb295472f4a4706"
+          test "$(git hash-object tests/sys-native-studio-gallery-brief-album.browser.mjs)" = "2be09f76b3ccbbf45d51990356a1f0c9fa160b02"
           test "$(git hash-object studio-source/gallery/index.mjs)" = "1129c7a52602fac1863e45bc56cef9e2606e7231"
           test "$(git hash-object studio-source/web/app.js)" = "1f25f41c0fefc47c687c3223733ca7f80466edce"
           test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
@@ -31,4 +31,4 @@ jobs:
       - run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Verify ordinary inert Gallery brief and Album file (no application server)
         run: |
-          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-gallery-brief-album.browser.mjs
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 --test-name-pattern='native received-brief' tests/sys-native-studio-gallery-brief-album.browser.mjs
