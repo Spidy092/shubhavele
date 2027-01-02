@@ -10,6 +10,8 @@ import {readAuthEmail} from '../workers/application/auth-email.mjs';
 import {createLocalPublicOfferJournalStore as publicStore} from '../tools/rehearsal/public-invitation-offer-d1-journal.mjs';
 import {pinLocalCalendarOrder as pin,readLocalPaidHostingSoldTerm as readSold} from './fixtures/hosting-sold-order-carrier.mjs';
 import {addHostingCalendarMonthsIst,FIRST_HOSTING_SUCCESS_CONTRACT} from '../workers/application/hosting-calendar-term.mjs';
+import {classifyLocalPrivateRecovery,LOCAL_PRIVATE_RECOVERY_POLICY} from '../tools/rehearsal/hosting-private-recovery-policy.mjs';
+import {LOCAL_CALENDAR_GRACE_POLICY} from '../tools/rehearsal/hosting-calendar-grace-policy.mjs';
 
 // Actual local native owner and independent R2-only guest. Existing synthetic
 // checkout fixture, selected initial live-object PUT fault only. No provider,
@@ -412,6 +414,9 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
   assert.equal((await reminderRows()).length,4);
   assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(),repub);assert.deepEqual(await financial(),financialBefore);
  }
+ // Test-runner-only native carrier reader, assigned inside the grace branch.
+ // Fictional retention observations are not native Customer consent or authority.
+ let readNativeRecoveryCarrier;
  if(grace){
   await guestCheck(guest,404);await guestCheck(localGuest,404);
   await assertGrace(repub,activation.expiresAtMs);assert.match(repub.html,/Fictional C07 updated invitation/);
@@ -434,6 +439,69 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
    assert.deepEqual(await snapshot(),beforeStatus.live);assert.deepEqual(await jobs(),beforeStatus.jobs);
    assert.deepEqual(await observed(),beforeStatus.observed);assert.deepEqual(await receipts(),beforeStatus.receipt);
   }
+  // Existing real verified session, current saved draft and native paid grace
+  // status are the observed facts. Synthetic D10 inputs remain test-only and
+  // explicitly separate; this closure creates no real access or support request.
+  readNativeRecoveryCarrier=async clock=>{
+   const session=await json(await app.fetch(origin+'/api/auth/get-session',{headers:{cookie}}),200);
+   assert.equal(session.user.id,identity.id);assert.equal(session.user.emailVerified,true);
+   const detail=await json(await app.fetch(origin+api,{headers:{cookie}}),200);
+   const inv=await db.prepare('SELECT id,owner_id,public_id,draft_version,draft FROM invitations WHERE id=? AND owner_id=?').bind(detail.id,session.user.id).first();
+   assert.ok(inv);assert.equal(detail.id,created.id);assert.equal(detail.version,inv.draft_version);
+   assert.deepEqual(detail.draft,JSON.parse(inv.draft));assert.equal(detail.version,edited.version);
+   const nativeFirst=await receipts(),nativeLive=await observed(),nativeObject=await snapshot();
+   const dto=await json(await ownerStatusAt(clock),200);
+   // A completed guest withdrawal has no live grace carrier. It is not a
+   // D10 deletion record or proof that private data exists or is erased.
+   if(dto.state==='unpublished'){
+    assert.equal(nativeLive.kind,'tombstone');assert.equal(nativeObject.metadata.kind,'tombstone');
+    assert.equal(dto.liveGeneration,nativeLive.generation);
+    assert.equal(nativeObject.metadata.generation,String(nativeLive.generation));
+    assert.ok(!Object.hasOwn(dto,'hostingGuestAccess'));
+    return null;
+   }
+   if(!dto.hostingGuestAccess||nativeLive?.kind!=='live'||nativeObject?.metadata?.kind!==fixedGraceKind||dto.pending!==null)return null;
+   const soldTerm=JSON.parse(nativeFirst.sold_json),existingActivation=JSON.parse(nativeFirst.activation_json);
+   assert.equal(nativeFirst.order_id,soldTerm.orderId);assert.equal(nativeFirst.public_id,inv.public_id);
+   assert.equal(soldTerm.invitationId,inv.id);assert.deepEqual(existingActivation.soldTerm,soldTerm);
+   assert.equal(nativeLive.public_id,inv.public_id);assert.equal(nativeObject.metadata.publicId,inv.public_id);
+   assert.equal(nativeObject.metadata.generation,String(nativeLive.generation));assert.equal(nativeLive.generation,dto.liveGeneration);
+   assert.equal(nativeObject.metadata.revisionId,nativeLive.revision_id);
+   assert.equal(nativeObject.metadata.expiresAt,String(nativeLive.expires_at));assert.equal(nativeLive.expires_at,dto.hostingExpiresAt);
+   assert.equal(nativeObject.metadata.guestAccessEndsAt,String(dto.hostingGuestAccess.guestAccessEndsAtMs));
+   assert.equal(dto.hostingGuestAccess.observedAtMs,clock);
+   assert.deepEqual(await receipts(),nativeFirst);assert.deepEqual(await observed(),nativeLive);assert.deepEqual(await snapshot(),nativeObject);
+   // Same row at both local observations, not a cross-store atomicity claim.
+   assert.deepEqual(await db.prepare('SELECT id,owner_id,public_id,draft_version,draft FROM invitations WHERE id=? AND owner_id=?').bind(detail.id,session.user.id).first(),inv);
+   const publication={kind:'live',publicId:inv.public_id,generation:nativeLive.generation,revisionId:nativeLive.revision_id,paidEndsAtMs:dto.hostingExpiresAt,
+    invitationId:inv.id,orderId:soldTerm.orderId,offerRevision:soldTerm.offerRevision,paidRevisionId:soldTerm.paidRevisionId};
+   return {ownerId:session.user.id,draftVersion:inv.draft_version,graceInput:{soldTerm,existingActivation,publication,policy:LOCAL_CALENDAR_GRACE_POLICY,nowMs:clock}};
+  };
+  const offRecovery={state:'unavailable',privateReviewCandidate:false,supportReviewRequestCandidate:false};
+  const carrier=await readNativeRecoveryCarrier(guestEnds);
+  assert.ok(carrier);assert.equal(carrier.draftVersion,edited.version);
+  // A test-authored synthetic tenant is distinct from the actual owner ID.
+  const syntheticTenant='fixture-explicit-private-retention-tenant';
+  assert.notEqual(syntheticTenant,carrier.ownerId);
+  const p=carrier.graceInput.publication;
+  const recoveryScope={tenantId:syntheticTenant,currentOwnerId:carrier.ownerId,invitationId:p.invitationId,orderId:p.orderId,offerRevision:p.offerRevision,paidRevisionId:p.paidRevisionId,
+   publicationGeneration:p.generation,publishedRevisionId:p.revisionId,publicId:p.publicId};
+  const recoveryPolicy={...LOCAL_PRIVATE_RECOVERY_POLICY,recoveryDays:30};
+  const scriptedConsent={version:'fictional-private-retention-consent-v1',granted:true,withdrawnAtMs:null,expiresAtMs:null};
+  const syntheticObservation={scope:{...recoveryScope},verifiedOwnerId:carrier.ownerId,observedAtMs:guestEnds,
+   requiredConsentVersion:scriptedConsent.version,consentRecord:scriptedConsent,retentionState:'unknown',tombstones:[],tombstoneInventoryComplete:true,withdrawn:false};
+  const input={graceInput:carrier.graceInput,policy:recoveryPolicy,scope:recoveryScope,observation:syntheticObservation};
+  const deadline={recoveryStartsAtMs:guestEnds,recoveryEndsAtMs:guestEnds+30*dayMs};
+  // Ordinary product has no such observation authority. Fail closed absent it.
+  assert.deepEqual(classifyLocalPrivateRecovery({...input,observation:null}),offRecovery);
+  assert.deepEqual(classifyLocalPrivateRecovery(input),{...offRecovery,state:'retention-unconfirmed',supportReviewRequestCandidate:true,...deadline});
+  // Explicit test-only observation, NOT inferred from the native draft read.
+  const confirmed={...syntheticObservation,retentionState:'confirmed-available'};
+  assert.deepEqual(classifyLocalPrivateRecovery({...input,observation:confirmed}),{...offRecovery,state:'review-window',privateReviewCandidate:true,supportReviewRequestCandidate:true,...deadline});
+  assert.deepEqual(classifyLocalPrivateRecovery({...input,observation:{...confirmed,tombstones:[{tenantId:syntheticTenant,service:'invitation',recordId:p.invitationId}]}}),offRecovery);
+  assert.deepEqual(await snapshot(),beforeStatus.live);assert.deepEqual(await observed(),beforeStatus.observed);assert.deepEqual(await receipts(),beforeStatus.receipt);
+  assert.deepEqual(await jobs(),beforeStatus.jobs);assert.deepEqual(await financial(),beforeStatus.financial);assert.deepEqual(await evidence(),beforeStatus.gateway);
+  t.diagnostic('Existing native saved-current-owner detail and paid guest-grace carrier joined with explicitly scripted local-only D10 observation. Missing observation unavailable, unknown retention support-review candidate only, fictional confirmed inventory both candidate flags, synthetic D10 tombstone neither. No actual consent/custody/inventory, access, recovery, support submission or lifecycle activation.');
   assert.deepEqual(await json(await ownerStatusAt(paidEnds,created.id,''),401),{error:'not-authorized'});
   assert.deepEqual(await json(await ownerStatusAt(paidEnds,crypto.randomUUID()),404),{error:'invitation-not-found'});
   assert.deepEqual(await snapshot(),beforeStatus.live);assert.deepEqual(await jobs(),beforeStatus.jobs);
@@ -473,6 +541,13 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
    await denial(await clockRequest(graceGuest,guestUrl,clock,{method:'HEAD'}));
    await denial(await clockRequest(graceGuest,guestUrl,clock,{etag:repub.etag}));
   }
+  // Existing completed native guest withdrawal invalidates the recovery
+  // carrier. No new write or actual D10 private deletion is performed.
+  assert.equal(typeof readNativeRecoveryCarrier,'function');
+  assert.equal(await readNativeRecoveryCarrier(activation.expiresAtMs+graceDays*dayMs),null);
+  assert.deepEqual(await snapshot(),tombstone);assert.deepEqual(await observed(),afterWithdraw);
+  assert.deepEqual(await jobs(),withdrawJobs);assert.deepEqual(await receipts(),settled);
+  assert.deepEqual(await financial(),financialBefore);assert.deepEqual(await evidence(),gatewayAfter);
   await assertPaidQueueDenied('after-withdrawal');
   const deniedConfig=reminderConfig(activation.expiresAtMs+15*dayMs,{boundaryNotices:['grace-entered','grace-expired']});
   assert.deepEqual(await reminders('queue',deniedConfig),reminderUnconfirmed);
