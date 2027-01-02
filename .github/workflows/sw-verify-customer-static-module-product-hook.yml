@@ -20,8 +20,8 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'bd7546303aeaf1eec516a1b8e32c42121baac795'
-          test "$(git rev-parse HEAD^^)" = 'fd217ad07e79cad24c0694c0ad33346db439c49a'
+          test "$(git rev-parse HEAD^)" = '6c0b183c147ea043eb512740e2f08f77f57407a7'
+          test "$(git rev-parse HEAD^^^)" = 'fd217ad07e79cad24c0694c0ad33346db439c49a'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-static-module-product-hook.yml'
           test "$(git hash-object 'docs/phase0/evidence/customer-static-module-artifact-contract.md')" = 'e55192641cc09396437f8144d61a124138b76be6'
           test "$(git hash-object 'workers/application/payments.mjs')" = '8e1f9258db47e63b1ed90142fadbfbda98a5850e'
@@ -45,7 +45,7 @@ jobs:
           test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 51f0545658b0637d37bd89e65b1096e2da4a05ba
           test "$(git hash-object tests/customer-workspace-static-build.test.mjs)" = b453d0e3fb20f4c2bf74a7ab5dec4d42dff45bff
           test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
-          test "$(git hash-object package-lock.json)" = 7d0ea766868447205898ca2dcd6b8c37f4f70
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
           test "$(git hash-object public/app/studio.js)" = 17c5d6a92eadff31db48bc54239494b619e5387b
           test "$(git hash-object workers/application/index.mjs)" = 83678b6840f688248468c1f996198c45d0831630
           test "$(git hash-object src/pages/app/index.astro)" = 6367bac101cf5fd4abfe631d19f8d84137540bdb
