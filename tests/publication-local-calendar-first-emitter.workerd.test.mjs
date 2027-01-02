@@ -18,11 +18,29 @@ const root=fileURLToPath(new URL('../',import.meta.url)),origin='https://localho
 const digest=html=>createHash('sha256').update(html).digest('hex');
 const wrapper=`
 import app from './workers/application/index.mjs';
+import {getIdentity} from './workers/application/auth.mjs';
+import {queuePublication,PublicationError} from './workers/application/publication.mjs';
 import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';
 const fixture=checkoutFixture(app);
 let mode='off',firstAttempts=0,firstWrites=0,firstConditions=[];
 export default {async fetch(req,env,ctx){
  const path=new URL(req.url).pathname;
+ if(path==='/__fixture/grace-clock-queue'&&req.method==='POST'){
+  // Disposable harness-only seam: verify the actual native session using
+  // the actual clock, then call the existing queue with a controlled clock.
+  if(env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.TEST_HOSTING_CALENDAR_GUEST_GRACE!=='local-v1'||new URL(req.url).origin!==env.APP_ORIGIN)return new Response(null,{status:404});
+  const identity=await getIdentity(req,env);
+  if(!identity?.emailVerified)return Response.json({error:'not-authorized'},{status:401});
+  const {clock,invitationId,revisionId,idempotencyKey}=await req.json();
+  if(!Number.isSafeInteger(clock)||clock<=0)return new Response(null,{status:400});
+  const previous=Date.now;Date.now=()=>clock;
+  try{
+   return Response.json(await queuePublication({env,ownerId:identity.id,invitationId,revisionId,idempotencyKey,protectInitialPurchase:true}),{status:202});
+  }catch(e){
+   if(e instanceof PublicationError)return Response.json({error:e.code},{status:e.status});
+   throw e;
+  }finally{Date.now=previous;}
+ }
  if(path==='/__fixture/calendar-fault'&&req.method==='POST'){const next=(await req.json()).mode;if(!['fail','lost','off'].includes(next))return new Response(null,{status:400});mode=next;return Response.json({mode,firstAttempts,firstWrites,firstConditions});}
  if(path==='/__fixture/calendar-fault'&&req.method==='GET')return Response.json({mode,firstAttempts,firstWrites,firstConditions});
  if(path==='/__fixture/pay-owned-local-order'&&req.method==='POST'){
@@ -43,6 +61,23 @@ export default {async fetch(req,env,ctx){
     return bucket.put(key,value,options);
    }
   }};
+ }
+ if(path==='/__fixture/run-publication'&&req.method==='POST'&&req.headers.get('x-fixture-hide-grace-receipt')==='1'){
+  // Hide ONLY the runner's exact registration lookup, keeping native D1
+  // registration untouched and all other SQL on the original binding.
+  if(env.APP_ENV!=='development'||env.AUTH_LOCAL_DEV!=='true'||env.TEST_HOSTING_CALENDAR_GUEST_GRACE!=='local-v1')return new Response(null,{status:404});
+  let hidden=0;const db=env.DB;
+  const DB={batch:db.batch.bind(db),withSession:db.withSession.bind(db),prepare(sql){
+   const native=db.prepare(sql);
+   if(!sql.includes('SELECT * FROM calendar_first_live_rehearsal WHERE invitation_id=?'))return native;
+   return {bind(...args){const statement=native.bind(...args);return {async first(...columns){
+    const actual=await statement.first(...columns);if(!actual)throw Error('expected existing local registration');
+    hidden++;return null;
+   }}}};
+  }};
+  const result=await fixture.fetch(req,{...env,DB},ctx),headers=new Headers(result.headers);
+  headers.set('x-fixture-hidden-grace-receipt-reads',String(hidden));
+  return new Response(result.body,{status:result.status,headers});
  }
  return fixture.fetch(req,env,ctx);
 }};`;
@@ -255,6 +290,20 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
  assert.ok(edited.version>saved.version);
  const republished=await json(await post(api+'/publish',{idempotencyKey:'fixture-c07-republish'},cookie),202);
  assert.equal(republished.generation,3);assert.equal((await jobs())[2].expires_at,activation.expiresAtMs);
+ if(grace){
+  const beforeHidden=await snapshot(),beforeObserved=await observed(),beforeReceipt=await receipts(),beforeJobs=await jobs();
+  assert.deepEqual(beforeHidden,fixed);assert.equal(beforeJobs[2].work_state,'queued');
+  assert.equal(await snapshot('history/'+before.public_id+'/3/index.html'),null);
+  const result=await app.fetch(origin+'/__fixture/run-publication',{method:'POST',headers:{origin,'content-type':'application/json','x-fixture-hide-grace-receipt':'1'},body:'{}'});
+  assert.ok(Number(result.headers.get('x-fixture-hidden-grace-receipt-reads'))>=1,'runner actually hit hidden registration read');
+  await json(result,200);
+  const failed=(await jobs())[2];assert.equal(failed.generation,3);assert.equal(failed.work_state,'retry');assert.equal(failed.expires_at,activation.expiresAtMs);
+  assert.deepEqual(await snapshot(),beforeHidden);assert.equal(await snapshot('history/'+before.public_id+'/3/index.html'),null);
+  assert.deepEqual(await observed(),beforeObserved);assert.deepEqual(await receipts(),beforeReceipt);
+  assert.deepEqual(await financial(),financialBefore);
+  // Now restore only ordinary read visibility and make that same retry due.
+  await db.prepare("UPDATE publication_jobs SET next_attempt_at=0 WHERE invitation_id=? AND generation=3 AND work_state='retry'").bind(created.id).run();
+ }
  await run();
  const newer=await publication();assert.equal(newer.liveGeneration,3);assert.equal(newer.hostingExpiresAt,activation.expiresAtMs);
  if(grace)expectGuestStatus(newer);
@@ -270,6 +319,17 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
  assert.deepEqual(await financial(),financialBefore);const lastGateway=await evidence();assert.deepEqual(lastGateway,gatewayAfter);
  assert.deepEqual(await faultState(),{mode:'off',firstAttempts:2,firstWrites:1,firstConditions:['*','*']});
  if(grace){
+  const assertPaidQueueDenied=async(label)=>{
+   const priorJobs=await jobs(),priorReceipt=await receipts(),priorLive=await snapshot(),priorObserved=await observed();
+   const selected=priorJobs.find(j=>j.generation===3);assert.ok(selected?.revision_id);
+   for(const [index,clock] of [activation.expiresAtMs,activation.expiresAtMs+graceDays*dayMs-1].entries()){
+    const response=await post('/__fixture/grace-clock-queue',{clock,invitationId:created.id,revisionId:selected.revision_id,idempotencyKey:'fixture-grace-expired-'+label+'-'+index},cookie);
+    assert.deepEqual(await json(response,409),{error:'hosting-term-expired'});
+    assert.deepEqual(await jobs(),priorJobs);assert.deepEqual(await snapshot(),priorLive);
+    assert.deepEqual(await observed(),priorObserved);assert.deepEqual(await receipts(),priorReceipt);
+   }
+  };
+  await assertPaidQueueDenied('before-withdrawal');
   // Explicit actual owner withdrawal in the existing fictional local fixture
   // (application clock unchanged). Guest clock can be in the later grace
   // interval and still must reject the completed authoritative tombstone.
@@ -287,6 +347,7 @@ for(const grace of [false,true])test(grace?'C07 local approved guest grace prese
    await denial(await clockRequest(graceGuest,guestUrl,clock,{method:'HEAD'}));
    await denial(await clockRequest(graceGuest,guestUrl,clock,{etag:repub.etag}));
   }
+  await assertPaidQueueDenied('after-withdrawal');
   assert.deepEqual(await json(await post(api+'/unpublish',{idempotencyKey:withdrawKey},cookie),202),withdrawal);
   await run();
   assert.deepEqual(await snapshot(),tombstone);assert.deepEqual(await receipts(),settled);
