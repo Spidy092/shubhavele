@@ -94,7 +94,7 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and f
   await cover.locator('[data-bm-cover-open]').focus();
   const closedShot = await page.screenshot();
 
-  // t ~ 4.2s: cover still visible as SVG bloom unfurls
+  // t ~ 4.2s: cover still visible as the bloom unfurls
   await page.waitForTimeout(4200);
   await expect(cover).toBeVisible();
   await expect(scene).not.toHaveClass(/opened/);
@@ -144,7 +144,7 @@ test('auto-opens within 15s (sampled at 0/5/10/15s) as blush bloom unfurls and f
   expect(errors).toEqual([]);
 });
 
-test('390px cover monogram + visible bloom + countdown, drag petals drift & regather, scroll stem-line, single petal >1%', async ({ page }) => {
+test('390px cover monogram + visible bloom + countdown, drag petals drift & regather, scroll stem-line, drifting petals >1%', async ({ page }) => {
   test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
@@ -216,7 +216,7 @@ test('390px cover monogram + visible bloom + countdown, drag petals drift & rega
   await page.waitForTimeout(850);
   expect(Number(await stage.getAttribute('data-bloom-drift'))).toBeLessThan(3);
 
-  // Canvas behind #main, single petal moves, and ambient motion changes >1% pixels over 2s
+  // Canvas behind #main, petals move, and ambient motion changes >1% pixels over 2s
   const canvasLocator = page.locator('[data-bm-petal-canvas]');
   const zOrder = await page.evaluate(() => {
     const canvas = Number(getComputedStyle(document.querySelector('[data-bm-petal-canvas]')!).zIndex);
@@ -498,4 +498,70 @@ test('editing and restoring the invitation keeps both names, monogram and direct
   await expect(page.locator('[data-preview-venue]')).toHaveText('The Ivory Lawn, Mumbai');
   await expect(page.locator('[data-bm-cover-monogram]')).toHaveText('Z & D');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('scroll opens and closes the garden rose and takes the sea link from day to night', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(URL);
+  await page.locator('[data-bm-cover-open]').click();
+  const place = async (selector: string, fraction: number) => {
+    await page.locator(selector).evaluate((element, offset) => {
+      const top = scrollY + element.getBoundingClientRect().top - innerHeight * offset;
+      window.scrollTo({ top, behavior: 'instant' });
+    }, fraction);
+  };
+  const garden = page.locator('.bm-garden');
+  const opening = () => garden.evaluate(el => Number(getComputedStyle(el).getPropertyValue('--open')));
+  const webgl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+  const dusk = page.locator('.bm-dusk');
+  await place('.bm-intro', .72);
+  await expect.poll(opening).toBeLessThan(.05);
+  if (webgl) await expect(garden.locator('canvas')).toBeVisible();
+  await place('.bm-occasion', .18);
+  await expect.poll(opening).toBeGreaterThan(.9);
+  await place('.bm-sea', .96);
+  await expect.poll(() => dusk.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(.02);
+  await place('.bm-sea', .1);
+  await expect(dusk).toHaveCSS('opacity', '1');
+  await place('.bm-intro', .72);
+  await expect.poll(opening).toBeLessThan(.05);
+  await expect(dusk).toHaveCSS('opacity', '0');
+
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await expect(garden.locator('canvas')).toBeHidden();
+  await expect(garden.locator('img')).toBeVisible();
+  await expect(page.locator('[data-bm-petal-canvas]')).toBeHidden();
+  await place('.bm-sea', .1);
+  await expect(dusk).toHaveCSS('opacity', '0.48');
+  await page.getByRole('button', { name: 'Resume motion' }).press('Enter');
+  await expect(dusk).toHaveCSS('opacity', '1');
+  await expect(page.locator('[data-bm-petal-canvas]')).toBeVisible();
+});
+
+test('the engraved rose and still bloom work without WebGL and follow motion preference changes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value(kind: string, ...args: unknown[]) {
+        return kind === 'webgl2' ? null : Reflect.apply(getContext, this, [kind, ...args]);
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(URL);
+  await expect(page.locator('.bm-bloom-stage > svg').first()).toBeVisible();
+  await page.locator('[data-cover-skip]').click();
+  const poster = page.locator('.bm-garden img');
+  await poster.scrollIntoViewIfNeeded();
+  await expect(poster).toBeVisible();
+  await expect(poster).toHaveJSProperty('naturalWidth', 640);
+  await expect(page.locator('.bm-model.is-ready')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.bm-motion')).toBeHidden();
+  await expect(page.locator('[data-bm-petal-canvas]')).toBeHidden();
+  await expect(page.locator('[data-event-date]').first()).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.bm-motion')).toBeVisible();
+  await expect(poster).toBeVisible();
 });

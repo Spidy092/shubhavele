@@ -2,6 +2,18 @@
 
 Local design review, 2 January 2027. The request was to retain the rose, choose a direction and implement the full invitation with natural-looking images. The design choice here is the implementer's. Owner approval and production release remain separate.
 
+## Scroll and 3D motion · 2 January 2027
+
+[Phone walkthrough](motion-phone.mp4) · [Desktop walkthrough](motion.mp4). Both silent recordings use local Chromium with a scripted scroll and a stepped animation clock, sampled at 20 fps. The opening is clicked after about 3.4 seconds. The videos show the sequence and framing. Frame rates on physical devices remain unmeasured.
+
+The invitation moves away as the guest scrolls. A rose opens in the space between the family letter and date on phones. On a wide screen, the bloom stays beside them. The illustrated Bandra seafront changes from day to night as the programme comes into view. The venue arch opens, light sweeps across the couple’s photograph and the line joining their milestones grows down the page. Scrolling back reverses these changes. The page uses native scrolling throughout.
+
+The 3D rose uses 42 curved petals with different widths and folded edges. Pausing motion or requesting reduced motion switches to an engraved mark and a still image of the open flower. The same artwork replaces WebGL on unsupported devices. The native controls, date, programme and travel details stay available.
+
+Reviewed at 320, 360, 390, 768, 1024 and 1440 CSS pixels. An independent desktop and phone review found the bloom clear of the letter and the sunset readable. It flagged the regular petals and the mobile pause button’s proximity to the calendar link. Varied the curl, color and silhouette, moved the phone controls to opposite corners, and adjusted the moon to clear the 320 px crop. The sculpture remains a stylized counterpart to the photographic roses.
+
+Impeccable found no issues in the source scan. Rendered scans at 1440 and 390 px repeated the typography findings below and flagged the inline SVG scene. Keeping it as layered vector artwork lets the sun, moon, birds, water and lights respond independently to scroll. The captures below document the earlier stationery pass.
+
 ## Design comparison
 
 The [1440px](concepts-1440.webp) and [390px](concepts-390.webp) boards show the baseline, the chosen rose stationery and the portrait alternative from left to right. At desktop width the old text column split the second name. On mobile the pale petal mark sat below the text, with neither a date nor a venue in the first screen. The portrait composition gives most of the screen to the couple. The stationery composition makes the flowers immediately recognizable while leaving the center for complete names. The portrait introduces the story later on.
