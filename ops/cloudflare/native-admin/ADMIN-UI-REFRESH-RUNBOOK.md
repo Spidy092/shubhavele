@@ -28,3 +28,32 @@ References, official Cloudflare docs verified 2026-12-25:
 - https://developers.cloudflare.com/workers/wrangler/configuration/
 
 Source-only runbook and local synthetic test: `node --test ops/cloudflare/native-admin/generate-admin-refresh.test.mjs`. No private metadata or generated manifests belong in repository.
+
+## Simplified release preparation (source only; not automatic activation)
+
+Main application changes initiate the credential-free release preflight automatically.
+They do not authorize an upload, alter production, or enable a new feature. The
+staging-only contract `stageApplicationRelease` isolates one existing application
+Worker, verifies the exact trusted-main dispatch, independent reviewed artifact,
+previous 100% version and unchanged configuration inventory before and after an
+inactive upload. It intentionally has no activation or rollback-write path.
+Synthetic tests exercise changed predecessor, split traffic, mismatching candidate
+and ambiguous upload. The existing atomic-CAS promotion contract is unchanged.
+
+Before connecting a production adapter, review the exact protected environment,
+app-only credential scope and ownership, actual private current inventory receipt
+(including the unchanged routes, previews, workers.dev, bindings and runtime),
+exact artifact/evidence pin, and rollback candidate. Use the existing private
+configuration generator and pinned Wrangler. Official `versions upload` creates
+an inactive version; a success is not deployment. Do not run triggers deploy,
+D1/R2 changes, configuration/flag changes or ordinary `wrangler deploy`.
+No credential or private manifest belongs in Git, logs or public CI artifacts.
+A failed/unknown upload requires provider readback, not an automatic retry.
+
+After staging and independent readback, the existing independently authorized
+manual promotion and signed-out smoke checks above remain available. At the
+actual promotion/rollback boundary verify the exact current version and
+inventory again; normal provider deployment is not atomic conditional CAS.
+Do not wire automatic promotion (including a push trigger) until the reviewed
+atomic release contract or a separately approved safe operational contract can
+be satisfied. A release must stop rather than overwrite an unexpected version.
