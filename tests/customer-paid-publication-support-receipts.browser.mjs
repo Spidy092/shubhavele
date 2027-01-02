@@ -164,7 +164,7 @@ test('local paid publication retry links to generic support and keeps sanitized 
  // A failed fresh status read must suppress the link until the known paid
  // failure is confirmed again. No automatic request or write to support.
  failStatusRead=true;await page.getByRole('button',{name:'Check publishing status'}).click();
- await expect(support).toBeHidden();await expect(status).toContainText('not confirmed');
+ await expect(support).toBeHidden();await expect(retry).toBeHidden();await expect(status).toContainText('not confirmed');assert.deepEqual(writes,[]);
  await page.getByRole('button',{name:'Check publishing status'}).click();await failedPanel();
  // Explicit user navigation only; existing support page is a generic path with
  // no invitation/order/case identifiers. Do not submit or prefill anything.
