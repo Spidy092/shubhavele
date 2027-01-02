@@ -12,5 +12,9 @@ test('existing policy reference remains noninteractive and not an activation or 
   assert.ok(section.includes('<strong>Read-only policy reference, not current feature availability.</strong>'));
   assert.ok(section.includes('Saving the settings below does not enable sharing, checkout or public publication.'));
   assert.doesNotMatch(section,/<(?:a|button|input|select|textarea|form)\b/i);
-  assert.equal([...section.matchAll(/<dt>/g)].length,3);
+  assert.equal([...section.matchAll(/<dt>/g)].length,4);
+});
+
+test('RSVP reference distinguishes approved retention default from current configuration and availability',()=>{
+  assert.ok(section.includes('<dt>RSVP retention</dt><dd>RSVP is off by default. The invitation owner must explicitly opt in. The approved RSVP response retention default is during active hosting plus up to 30 days of recovery, editable by Super Admin, with earlier removal on request. This reference does not confirm current configuration, availability or recovery.</dd>'));
 });
