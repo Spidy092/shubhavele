@@ -476,6 +476,9 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  const woodland=path.match(new RegExp('^/preview/('+ID+')/woodland-storybook(?:/frozen/([1-9][0-9]{0,15})|/(chapters(?:/settings)?))?/?$'));
  if(woodland&&(!woodlandStudyAvailable(url,env)||(!read&&!(method==='POST'&&!woodland[2]&&(!woodland[3]||woodland[3]==='chapters/settings')))))return missing();
  if(path.startsWith('/api/auth/'))return handleAuth(request,env,ctx);
+ // The disposable atomic-order composition is create/provision only.
+ if(payments.localAtomicCheckoutMode(env)&&method==='POST'&&
+    (path===payments.CASHFREE_WEBHOOK_PATH||/^\/api\/orders(?:\/|$)/.test(path)))return missing();
  // Dedicated, independently gated private Save-the-Date lifecycle; no shared renderer or checkout changes.
  const saveDatePrivate=await handleSaveDatePrivate(request,env);if(saveDatePrivate)return saveDatePrivate;
  // Explicit local owner-evaluation lease only; never part of generic checkout/hosting.
@@ -964,9 +967,24 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  if(action==='orders'&&!child&&method==='POST'){
   if(env.APP_ENV==='production')fail(503,'live_checkout_not_approved');
   const input=await json(request);
+  if(payments.localAtomicCheckoutMode(env)&&(!input||typeof input!=='object'||Array.isArray(input)))fail(400,'invalid_checkout_request');
   const {customerPhone,resumeOrderId,hostingOfferKey}=input;
   const validTestBody=input&&typeof input==='object'&&!Array.isArray(input)&&
    Object.keys(input).every(k=>['customerPhone','resumeOrderId','hostingOfferKey'].includes(k));
+  if(payments.localAtomicCheckoutMode(env)){
+   if(resolveIdentity!==getIdentity||identity.emailVerified!==true)fail(403,'verification_required');
+   if(commerce.enabled(env)||!payments.localAtomicCheckoutEnabled(env,paymentOptions))
+    fail(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+   // Fixture-selected quote/operation comes solely from the trusted server
+   // composition, never from request JSON or a client-selected price/version.
+   if(!validTestBody||Object.keys(input).length!==1||!Object.hasOwn(input,'customerPhone'))
+    fail(400,'invalid_checkout_request');
+   payments.assertSandboxCheckoutConfigured(env);
+   const issues=checkoutStorageIssues(env);
+   if(issues.length)blockUnconfiguredCheckout(issues);
+   const revision=await freeze(env,row,{checkout:true});
+   return asJSON({...await payments.createPaymentOrder(env,{invitationId:row.id,ownerId:owner,revisionId:revision.id,draftVersion:row.draft_version,customerPhone},paymentOptions),paymentMode:'sandbox'});
+  }
   if(resumeOrderId!==undefined){
    const order=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
    if(order.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
@@ -1078,14 +1096,14 @@ export const createApp=(adapter={})=>({
         if(!teamTest&&!(path==='/api/templates'&&(req.method==='GET'||req.method==='HEAD')))return missing();
       }
     }
-    return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest},
+    return await handler(req,env,teamOnly?getIdentity:adapter.getIdentity,ctx,{fetcher:adapter.razorpayTestFetcher,teamTest,localAtomicCheckout:adapter.localAtomicCheckout},
       {readPolicy:adapter.customerPlanningReadPolicy ?? bound?.customerPlanningReadPolicy},
       {readPolicy:adapter.eventRegistrationDraftReadPolicy ?? bound?.eventRegistrationDraftReadPolicy},adapter.readPublicInvitationOffer);
   }
   catch(e){const status=Number(e?.status);if(Number.isInteger(status)&&status>=400&&status<=599)return asJSON({error:e.code||'request_failed'},status);console.error('application_error',{type:e?.name});return asJSON({error:'temporary_failure'},503);}
  },
  async scheduled(_event,env,ctx){
-  if(env.TEAM_TEST_ONLY==='true')return;
+  if(env.TEAM_TEST_ONLY==='true'||payments.localAtomicCheckoutMode(env))return;
   const tasks=[env.APP_ENV==='production'?undefined:payments.reconcilePendingPayments?.(env,{limit:3}),runPublicationJobs(env,{limit:3,render:args=>publishedRender(env,args)}),auth.runAuthMaintenance?.(env)];
   ctx.waitUntil(Promise.allSettled(tasks).then(results=>{
    const payment=results[0];
