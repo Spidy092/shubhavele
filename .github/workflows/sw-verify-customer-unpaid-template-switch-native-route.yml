@@ -1,0 +1,50 @@
+name: Verify local native unpaid same-draft switch route
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-unpaid-template-switch-native-route-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = 'cb5e0d2da2dc9468a7429782f57ac102e4ac2b1e'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-unpaid-template-switch-native-route.yml'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'workers/application/index.mjs')" = '62fe1a10dddacb29d1302baa9eba6de183e9a823'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/application/template-draft-copy.mjs')" = '851c097409fde4d300a58dce6d87f97f140f305a'
+          test "$(git hash-object 'workers/application/template-draft-switch.mjs')" = 'a16edd5db29d8d5e2bb4759f7c2c391422101ea1'
+          test "$(git hash-object 'workers/application/template-version.mjs')" = '8b2ed276fa12655716c51bc10c8b090ab9a15e8f'
+          test "$(git hash-object 'workers/application/pinned-revision.mjs')" = '934f1ebe5f4d8dff795d891957549b039f9199cb'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'tests/fixtures/template-draft-switch.local.sql')" = 'bfa65c573cc2df67ea7a35a50091ca427827851c'
+          test "$(git hash-object 'tests/customer-template-draft-switch.workerd.test.mjs')" = 'fd1a019ff11cd6839cfc1427ef46393ec80fb3be'
+          test "$(git hash-object 'tests/customer-design-copy-atomic-adversarial.workerd.test.mjs')" = '5f57bba23cb6d360a9c114805bee811d2377b691'
+          test "$(git hash-object 'workers/application/optional-migrations/formal-invitation-review/0001.sql')" = 'd6f32334bb80212b0976e7805add3a54a68582f1'
+          test "$(git hash-object 'workers/application/optional-migrations/razorpay-test/0001.sql')" = 'fb055467b4d8815c99686dace65a164626469806'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'workers/application/migrations/0005_hosting.sql')" = '80af4d63da8fd79bae6e3883033904bc572ac1b7'
+          test "$(git hash-object 'workers/application/migrations/0006_commerce.sql')" = '1f4575f2e275943ea0faa5d29a8ca42b2ac20847'
+          test "$(git hash-object 'tests/customer-design-switch-native-route.workerd.test.mjs')" = '4e83d2e6695925278bd1585552fa823855264166'
+      - name: Install locked native dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual native owner switch route and prior switch copy cases
+        run: node --test --test-concurrency=1 tests/customer-design-switch-native-route.workerd.test.mjs tests/customer-template-draft-switch.workerd.test.mjs tests/customer-design-copy-atomic-adversarial.workerd.test.mjs
