@@ -1666,7 +1666,7 @@ async function readOrdinaryDashboardInvitation(id,owner){
     throw error;
   }finally{clearTimeout(deadline);}
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null,beforeEditorFocus=null,selectionGuard=null}={}){
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null,beforeEditorFocus=null,selectionGuard=null,finishConfirmedOrdinaryCreate=false}={}){
   const switchLock=designSwitchLock;
   if(switchLock&&(!designSwitchReceipt||designSwitchReceipt.token!==switchLock.token||designSwitchReceipt.result?.invitationId!==id||!force||!reload||focusEditor||state.inv!==switchLock.context.inv))return false;
   if(designSwitchReceipt&&!switchLock)return false;
@@ -1690,7 +1690,8 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
     const suggestionEpoch=scopeEpoch, suggestionRevision=suggestionStatusRevision;
-    let item;try{item=unwrap(boundedDashboardRead&&canBoundOrdinaryDashboardDetail(id,owner)
+    const boundedOrdinaryDetail=boundedDashboardRead&&canBoundOrdinaryDashboardDetail(id,owner);
+    let item;try{item=unwrap(boundedOrdinaryDetail
       ?await readOrdinaryDashboardInvitation(id,owner)
       :await api(invitePath(id),{headers:owner?{'x-invitation-context':encodeURIComponent(owner)}:{}}),'invitation');}catch(error){if(!current())return false;throw error;}
     if(!current())return false;
@@ -1741,7 +1742,16 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     }else renderEditor({focus:shouldFocus,beforeFocus:beforeEditorFocus});
     // Existing preview, publication and checkout interfaces remain read-only here.
     if(formalCandidate()) void refreshFormalReview();
-    else await Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
+    else {
+      const ancillary=Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
+      // Only the exact known ordinary create path has already received its
+      // creation receipt and mounted its verified own detail. Ancillary
+      // status may remain unavailable without holding that draft attempt.
+      const confirmedMountedCreate=finishConfirmedOrdinaryCreate&&boundedOrdinaryDetail&&!order&&!force&&!reload&&
+        current()&&ordinaryVerifiedDashboard()&&state.inv?.id===id&&state.inv.formalOwnerId===owner&&!$('editor').hidden&&!scopeMask&&!document.hidden;
+      if(confirmedMountedCreate)void ancillary.catch(()=>{});
+      else await ancillary;
+    }
     return current();
   }finally{document.removeEventListener('focusin',watchFocus);}
 }
@@ -1781,7 +1791,7 @@ async function createInvite(event) {
     if(state.choosing!==selectionAtStart){createNotice='This draft is confirmed. Check and open it when you are ready.';return;}
     const knownCreated=fresh&&inviteListOwner===owner?state.invites.find(item=>valueId(item)===id):null;
     const boundedDashboardRead=Boolean(savedListTemplate(knownCreated)===pending.templateId&&canBoundOrdinaryDashboardDetail(id,owner));
-    await selectInvitation(id,{registrationLeave,boundedDashboardRead});
+    await selectInvitation(id,{registrationLeave,boundedDashboardRead,finishConfirmedOrdinaryCreate:boundedDashboardRead});
     if(!sameOwner()||state.inv?.id!==id)return;
     clearCreate(owner);createNotice='';
     if(!fresh)tell('status','Your draft is open. Retry the invitation list to refresh the other saved drafts.');
