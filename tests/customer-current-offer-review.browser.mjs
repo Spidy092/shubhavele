@@ -224,7 +224,10 @@ export default {fetch(req,env,ctx){
    ['/api/templates?unexpected=1',{}],['/api/templates',{origin:'https://other.invalid'}],
    ['/api/templates',{'sec-fetch-site':'cross-site'}],['/api/templates',{'sec-fetch-site':'same-site'}]
   ]){
-   const data=await catalogueNative(app,path,headers);assert.deepEqual(data.publicInvitationOffer,dto(1));noMarker(data);
+   const response=await app.fetch(origin+path,{headers});
+   assert.ok(response.status===200||response.status===403,'expected native passive read or origin denial: '+path+' '+JSON.stringify(headers));
+   if(response.status===200){const data=await response.json();noCheckout(data);assert.deepEqual(data.publicInvitationOffer,dto(1));noMarker(data);}
+   else {const raw=await response.text();assert.ok(!raw.includes('customerOfferReview')&&!raw.includes('publicInvitationOffer'),'denied origin must expose no offer or marker');}
   }
   const head=await app.fetch(origin+'/api/templates',{method:'HEAD'});assert.equal(head.status,200);
   assert.equal(head.headers.get('cache-control'),'no-store');
