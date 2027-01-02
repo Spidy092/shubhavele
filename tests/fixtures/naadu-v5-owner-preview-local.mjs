@@ -4,7 +4,7 @@ import {getIdentity} from '../../workers/application/auth.mjs';
 import {freezeNaaduSceneV5,renderNaaduSceneV5,manifest,exactNaaduAsset,naaduSceneCsp} from '../../workers/shared/naadu-scene-v5.mjs';
 import {currentTemplatePins} from '../../workers/application/template-version.mjs';
 import {isFormalV8DraftReference} from '../../workers/application/pinned-revision.mjs';
-import {getInvitationAssetIds} from '../../workers/shared/invitations.mjs';
+import {getInvitationAssetIds,ORDINARY_NAADU_V1_CAPABILITY} from '../../workers/shared/invitations.mjs';
 
 const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const previewPattern=new RegExp('^/preview/('+uuid+')/$');
@@ -31,7 +31,7 @@ function nativeGet(req,path){
 async function selected(req,env,app,ctx,id,requestedVersion=null){
  const identity=await getIdentity(req,env);
  if(!identity?.id||identity.emailVerified!==true)return null;
- const row=await env.DB.prepare('SELECT s.owner_id,s.invitation_id,s.draft_version AS selected_version,i.draft_version AS current_version,i.template_id,i.draft FROM local_naadu_v5_preview_fixture_scope s JOIN invitations i ON i.id=s.invitation_id AND i.owner_id=s.owner_id WHERE s.slot=1 AND s.invitation_id=? AND s.owner_id=?').bind(id,identity.id).first();
+ const row=await env.DB.prepare('SELECT s.owner_id,s.invitation_id,s.draft_version AS selected_version,i.draft_version AS current_version,i.template_id,i.draft FROM local_naadu_v5_preview_fixture_scope s JOIN invitations i ON i.id=s.invitation_id AND i.owner_id=s.owner_id WHERE s.slot=1 AND s.invitation_id=? AND s.owner_id=? AND NOT EXISTS(SELECT 1 FROM revisions r WHERE r.invitation_id=i.id)').bind(id,identity.id).first();
  if(!row||row.invitation_id!==id||row.owner_id!==identity.id||!safeInteger(row.selected_version)||row.current_version!==row.selected_version||
     (requestedVersion!==null&&requestedVersion!==row.selected_version)||row.template_id!=='naadu')return null;
  const draft=JSON.parse(row.draft);
@@ -39,14 +39,17 @@ async function selected(req,env,app,ctx,id,requestedVersion=null){
     getInvitationAssetIds(draft).length!==0)return null; // fixture has no uploaded user media
  // Independent actual app route checks ownership/verification and returns
  // real saved detail plus normal private preview. No alternate auth path.
- const detail=await app.fetch(nativeGet(req,'/api/invitations/'+id),env,ctx);
+ const detailReq=nativeGet(req,'/api/invitations/'+id);
+ detailReq.headers.set('x-invitation-context',encodeURIComponent(identity.id)); // descriptor only, never permission
+ const detail=await app.fetch(detailReq,env,ctx);
  if(detail.status!==200){await detail.body?.cancel();return null;}
  const value=await detail.json();
- if(value.id!==id||value.version!==row.selected_version||JSON.stringify(value.draft)!==row.draft)return null;
+ if(value.id!==id||value.version!==row.selected_version||JSON.stringify(value.draft)!==row.draft||
+    JSON.stringify(value.ordinaryCapability)!==JSON.stringify(ORDINARY_NAADU_V1_CAPABILITY))return null;
  const own=await app.fetch(nativeGet(req,'/preview/'+id+'/'),env,ctx);
  const permitted=own.status===200&&/text\/html/i.test(own.headers.get('Content-Type')||'')&&/private.*no-store/i.test(own.headers.get('Cache-Control')||'');
  await own.body?.cancel();if(!permitted)return null;
- const latest=await env.DB.prepare('SELECT i.draft_version,i.draft FROM invitations i JOIN local_naadu_v5_preview_fixture_scope s ON s.slot=1 AND s.invitation_id=i.id AND s.owner_id=i.owner_id AND s.draft_version=i.draft_version WHERE i.id=? AND i.owner_id=?').bind(id,identity.id).first();
+ const latest=await env.DB.prepare('SELECT i.draft_version,i.draft FROM invitations i JOIN local_naadu_v5_preview_fixture_scope s ON s.slot=1 AND s.invitation_id=i.id AND s.owner_id=i.owner_id AND s.draft_version=i.draft_version WHERE i.id=? AND i.owner_id=? AND NOT EXISTS(SELECT 1 FROM revisions r WHERE r.invitation_id=i.id)').bind(id,identity.id).first();
  if(!latest||latest.draft_version!==row.selected_version||latest.draft!==row.draft)return null;
  return {row,snapshot:freezeNaaduSceneV5(draft,sceneChoices)};
 }
