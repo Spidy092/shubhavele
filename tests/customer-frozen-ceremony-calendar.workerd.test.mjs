@@ -70,16 +70,16 @@ test('native owner frozen ceremony calendar receipt generates same-generation un
   const held=fence;held.taken=true;held.ready.resolve();await held.release.promise;return new Response(null,{status:204});
  };
  const native=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[
- {name:'calendar-app',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
- bindings,d1Databases:{DB:'fictional-calendar-app'},r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'ordinary',PUBLIC_ASSETS:'assets'},serviceBindings:{CALENDAR_FENCE:fenceService},outboundService:'deny'},
  {name:'calendar-protected',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'entry.mjs',contents:await readFile(resolve(root,'workers/delivery/optional/private-invitation/entry.mjs'),'utf8')}],
  bindings:privacy,d1Databases:{INVITATION_ACCESS_DB:'fictional-calendar-access'},
  r2Buckets:{PUBLISHED_HTML:'controlled-html',CONTROLLED_INVITATION_MEDIA:'controlled-media'},outboundService:'deny'},
+ {name:'calendar-app',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],
+ bindings,d1Databases:{DB:'fictional-calendar-app'},r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'ordinary',PUBLIC_ASSETS:'assets'},serviceBindings:{CALENDAR_FENCE:fenceService},outboundService:'deny'},
  {name:'deny',compatibilityDate:'2026-12-10',modules:true,
  script:'export default {fetch(r,e){return e.RECORD.fetch(r)}}',
  serviceBindings:{RECORD(r){outgoing.push(new URL(r.url).hostname);return new Response(null,{status:502})}}}
  ]}));t.after(async()=>{fence?.release.resolve();await native.dispose();assert.deepEqual(outgoing,[]);});
- const app=await native.getWorker('calendar-app'),guest=await native.getWorker('calendar-protected'),
+ const app=await native.getWorker('calendar-app'),
  db=await native.getD1Database('DB','calendar-app'),access=await native.getD1Database('INVITATION_ACCESS_DB','calendar-protected'),
  drafts=await native.getR2Bucket('DRAFTS','calendar-app'),html=await native.getR2Bucket('PUBLISHED_HTML','calendar-protected'),
  media=await native.getR2Bucket('CONTROLLED_INVITATION_MEDIA','calendar-protected');
@@ -166,7 +166,7 @@ test('native owner frozen ceremony calendar receipt generates same-generation un
  assert.equal(asset.when,'2030-01-02 09:30 (Asia/Kolkata)');
  await html.put('live/'+id+'/index.html','<html><p>'+asset.when+'</p><a href="'+path+'">Add to calendar</a></html>',
  {customMetadata:{kind:'live',publicId:id,generation:String(generation),expiresAt:String(expiry)}});
- const visit=(p,opts={})=>guest.fetch(guestOrigin+p,opts);
+ const visit=(p,opts={})=>native.dispatchFetch(guestOrigin+p,opts);
  const deny=async(cookie,method='GET')=>{
   const response=await visit(path,{method,headers:cookie?{cookie}:{}});
   assert.equal(response.status,404);assert.equal(response.headers.get('content-disposition'),null);
@@ -177,14 +177,14 @@ test('native owner frozen ceremony calendar receipt generates same-generation un
  const unlock=()=>visit('/i/'+id+'/access',{method:'POST',redirect:'manual',
  headers:{origin:guestOrigin,'content-type':'application/x-www-form-urlencoded','cf-connecting-ip':'192.0.2.10'},
  body:new URLSearchParams({password:pass})});
- const unlocked=await unlock();assert.equal(unlocked.status,303);const cookie=unlocked.headers.get('set-cookie').split(';')[0];
+ const unlocked=await unlock();assert.equal(unlocked.status,303,await unlocked.clone().text());const cookie=unlocked.headers.get('set-cookie').split(';')[0];
  const page=await visit('/i/'+id+'/',{headers:{cookie}});assert.match(await page.text(),/2030-01-02 09:30/);
  const got=await visit(path,{headers:{cookie}});assert.equal(got.status,200);assert.equal(got.headers.get('content-type'),'text/calendar');
  assert.equal(got.headers.get('content-disposition'),'attachment; filename="invitation.ics"');
  assert.match(got.headers.get('cache-control'),/private, no-store/);assert.equal(await got.text(),asset.ics);
  const head=await visit(path,{method:'HEAD',headers:{cookie}});assert.equal(head.status,200);assert.equal(await head.text(),'');
  await access.prepare('UPDATE controlled_invitation_access SET access_revision=2,publication_generation=2 WHERE public_id=?').bind(id).run();
- await deny(cookie);const next=await unlock();assert.equal(next.status,303);await deny(next.headers.get('set-cookie').split(';')[0]);
+ await deny(cookie);const next=await unlock();assert.equal(next.status,303,await next.clone().text());await deny(next.headers.get('set-cookie').split(';')[0]);
  // Deterministic lost-authority interleaving: the actual current native
  // stored receipt has been read inside fixture; expire only its fictional
  // disposable session before the final current owner/revision/DB clock fence.
