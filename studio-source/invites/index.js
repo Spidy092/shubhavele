@@ -11,7 +11,7 @@ async function localImage(src){
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*ratio));c.height=Math.max(1,Math.round(im.naturalHeight*ratio));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const result=c.toDataURL('image/jpeg',.8);if(!safePhoto(result))throw Error('Please choose a smaller portrait.');return result;
 }
 export function mountInvites(root,ctx){
- const sessionDrafts=new Map(),portraitIntents=new Map(),saveReceipts=new Map(),editHistories=new Map();const initial=ctx.load(MODE_KEY,'invitation');let mode=Object.hasOwn(modes,initial)?initial:'invitation',d=sanitize(ctx.load(key(mode),{}),ctx.project,mode),busy=false,alive=true,change=0;
+ const sessionDrafts=new Map(),portraitIntents=new Map(),saveReceipts=new Map(),editHistories=new Map();const initial=ctx.load(MODE_KEY,'invitation');let mode=Object.hasOwn(modes,initial)?initial:'invitation',d=sanitize(ctx.load(key(mode),{}),ctx.project,mode),busy=false,alive=true,change=0,approvedListIntent=0;
  const $=s=>root.querySelector(s);const note=m=>{if(!alive)return;const el=$('.inv-status');if(el)el.textContent=m;ctx.announce?.(m)};
  // A decode can finish after a later upload, approved choice or removal.
  // Only the latest explicit request in the currently open edition may write.
@@ -79,7 +79,7 @@ export function mountInvites(root,ctx){
  async function click(e){
  let b=e.target.closest('button');if(!b||!root.contains(b))return;
  if(b.dataset.mode){
- mode=b.dataset.mode;d=sanitize(sessionDrafts.get(mode)??ctx.load(key(mode),{}),ctx.project,mode);try{ctx.save(MODE_KEY,mode)}catch{}layout();$('[data-mode="'+mode+'"]').focus();return;
+ approvedListIntent++;mode=b.dataset.mode;d=sanitize(sessionDrafts.get(mode)??ctx.load(key(mode),{}),ctx.project,mode);try{ctx.save(MODE_KEY,mode)}catch{}layout();$('[data-mode="'+mode+'"]').focus();return;
  }
  const act=b.dataset.act,i=Number(b.dataset.i);
  if(act==='undoEdit'||act==='redoEdit'){restoreEdit(act);return}
@@ -89,7 +89,7 @@ export function mountInvites(root,ctx){
  if(act==='removePhoto'){portraitIntent();d.photo='';save();preview();note('Portrait removed.')}
  if(act==='replay'){preview(true);if(matchMedia('(prefers-reduced-motion: reduce)').matches)note('Your device requests reduced motion. The final artwork is shown.');}
  if(act==='approved'){
-  const hold=mode;try{const pics=await ctx.getApprovedPhotos?.()||[];if(!alive||hold!==mode)return;
+  const hold=mode,ticket=++approvedListIntent;const current=()=>alive&&hold===mode&&ticket===approvedListIntent;try{const pics=await ctx.getApprovedPhotos?.()||[];if(!current())return;
   const area=$('.inv-approved');area.replaceChildren();if(!pics.length){note('No couple-approved photos in this project yet. You can upload a portrait instead.');return}
   const safe=pics.filter(p=>{try{if(!p?.src)return false;const u=new URL(p.src,location.href);return /^data:image\/(jpeg|png|webp);base64,/i.test(p.src)||((u.protocol==='blob:'||/^https?:$/.test(u.protocol))&&u.origin===location.origin)}catch{return false}});
   if(!safe.length){note('Approved files have no images available in this workspace.');return}
@@ -99,7 +99,7 @@ export function mountInvites(root,ctx){
    try{const val=await localImage(p.src);if(isCurrent()){d.photo=val;save();preview();area.replaceChildren();note('Approved portrait added.')}}
    catch{if(isCurrent())note('Could not open that photo. Upload it from your device instead.')}
   });area.append(pick)}
-  }catch{note('The approved list could not be opened.')}
+  }catch{if(current())note('The approved list could not be opened.')}
  }
  if(b.dataset.out&&!busy){const issue=missing(d);if(issue){note(issue);$(d.one.trim()?'[data-field=date]':'[data-field=one]').focus();return}
  const captured=structuredClone(d),type=b.dataset.out;busy=true;b.disabled=true;
