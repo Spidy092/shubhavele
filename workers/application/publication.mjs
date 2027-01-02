@@ -1015,6 +1015,7 @@ export async function runPublicationJobs(env, { render, limit = 1, onlyRetry } =
       const outcome = await processJob(env, row, leaseId, render);
       counts[outcome] = (counts[outcome] || 0) + 1;
     } catch (error) {
+      if(env.APP_ENV==='development'&&env.AUTH_LOCAL_DEV==='true'&&env.TEST_HOSTING_CALENDAR_FIRST_EMITTER==='local-v1')console.log('FICTIONAL_CALENDAR_DIAGNOSTIC',error?.name,String(error?.message));
       const code = error instanceof PublicationError ? error.code : 'publication-infrastructure-error';
       const nextAttempt = date() + Math.min(900_000, 1_000 * 2 ** Math.min(row.attempts, 10));
       const retry = operation(env, `
