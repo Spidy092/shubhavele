@@ -1,0 +1,131 @@
+name: Measure paired packaged Customer registration startup performance
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-registration-lazy-d23-paired-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 32
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '7601ea48e79ad3c269ee7b733a1cdcd3a60237fd'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-registration-lazy-d23-paired.yml'
+          test "$(git hash-object 'tests/customer-native-editor-save-performance-attribution.browser.mjs')" = '308e8f23fe8daa64400d299920712c3623d2f8c4'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Exact current source and paired ordinary registration lazy builds
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          test "$(git hash-object package.json)" = bc7d6416a5f828b476970dd1d322bec49b04071c
+          test "$(git hash-object package-lock.json)" = 7d0ea766868447205925898ca2dcd6b8c37f4f70
+          test "$(git hash-object astro.config.mjs)" = e33e072ca64f0c39361072478c0d5dcc92792814
+          test "$(git hash-object src/lib/customer-workspace-static-build.mjs)" = 789c5ada1f3c19cb478cd751de6df7549af52fec
+          test "$(git hash-object workers/application/index.mjs)" = 83678b6840f688248468c1f996198c45d0831630
+          test "$(git hash-object src/templates/shared/ics.ts)" = e91b0c8d8d489763d41ba814a5eb2303fe5c2dd2
+          test "$(git hash-object 'public/app/customer-registration-presentation.js')" = 'e00d18a316843ad9915ea8e6a47c396ce1605ff1'
+          test "$(git hash-object 'public/app/customer-registration-drafts.js')" = 'a9d086cdfc6d2b74d4587f574689055e61bddce7'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '78e1a09bca36014b40ec31452b670de48b88fdaf'
+          test "$(git hash-object 'public/app/studio.js')" = '6a2434b33beee87c69f483e83b3a8be325bc680c'
+          git show '64d5e2eaa6c891c254e8cf68c73159971f55ca33:public/app/customer-registration-presentation.js' > 'public/app/customer-registration-presentation.js'
+          test "$(git hash-object 'public/app/customer-registration-presentation.js')" = 'f764bdf8b1ad696fb5da7dcc8508c3def75ff9b6'
+          git show '64d5e2eaa6c891c254e8cf68c73159971f55ca33:public/app/customer-registration-drafts.js' > 'public/app/customer-registration-drafts.js'
+          test "$(git hash-object 'public/app/customer-registration-drafts.js')" = 'd30a6251ed08478a76ea4a6c7e4f01b09dee4361'
+          git show '64d5e2eaa6c891c254e8cf68c73159971f55ca33:src/pages/app/index.astro' > 'src/pages/app/index.astro'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '6367bac101cf5fd4abfe631d19f8d84137540bdb'
+          git show '64d5e2eaa6c891c254e8cf68c73159971f55ca33:public/app/studio.js' > 'public/app/studio.js'
+          test "$(git hash-object 'public/app/studio.js')" = '1978abad765ffc920c27e018c5168fcaabd09c7f'
+          date -u +%s > raw-build-window.txt
+          npm run build
+          date -u +%s >> raw-build-window.txt
+          test "$(sha256sum dist/app/studio.js | cut -d' ' -f1)" = 3a5fd147f25c4b5d78b8f832faba5fabdfae9ea5bf558e2c77bc81916bd769fc
+          mv dist dist-raw-control
+          git show HEAD:'public/app/customer-registration-presentation.js' > 'public/app/customer-registration-presentation.js'
+          test "$(git hash-object 'public/app/customer-registration-presentation.js')" = 'e00d18a316843ad9915ea8e6a47c396ce1605ff1'
+          git show HEAD:'public/app/customer-registration-drafts.js' > 'public/app/customer-registration-drafts.js'
+          test "$(git hash-object 'public/app/customer-registration-drafts.js')" = 'a9d086cdfc6d2b74d4587f574689055e61bddce7'
+          git show HEAD:'src/pages/app/index.astro' > 'src/pages/app/index.astro'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '78e1a09bca36014b40ec31452b670de48b88fdaf'
+          git show HEAD:'public/app/studio.js' > 'public/app/studio.js'
+          test "$(git hash-object 'public/app/studio.js')" = '6a2434b33beee87c69f483e83b3a8be325bc680c'
+          date -u +%s > product-build-window.txt
+          npm run build
+          date -u +%s >> product-build-window.txt
+          test "$(sha256sum dist/app/studio.js | cut -d' ' -f1)" = 49f2291d0eb0cb1b0f4e3417da07cb273fa6bb7c139eee085a3eb471f45b5ba4
+          mv dist dist-product
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          const allowed=new Set(["invitations/bengaluru-in-bloom/breakfast.ics","invitations/bengaluru-in-bloom/dinner.ics","invitations/bengaluru-in-bloom/lunch.ics","invitations/bengaluru-in-bloom/wedding.ics","invitations/bengaluru-in-bloom.ics","invitations/blush-minimal.ics","invitations/chandni-mahal-3d.ics","invitations/cinematic-night.ics","invitations/classic-ivory.ics","invitations/deepa-muhurtham.ics","invitations/deepotsav.ics","invitations/emerald-arch.ics","invitations/ivory-editorial.ics","invitations/kalyanam.ics","invitations/kankotri.ics","invitations/little-moon.ics","invitations/lotus-lights.ics","invitations/mallige-morning/event-1.ics","invitations/mallige-morning/event-2.ics","invitations/mallige-morning/event-3.ics","invitations/mallige-morning.ics","invitations/marigold-courtyard.ics","invitations/midnight-groove.ics","invitations/mysuru-royal.ics","invitations/naadu.ics","invitations/nam-mane.ics","invitations/panna.ics","invitations/peacock-hall-3d.ics","invitations/petal-post.ics","invitations/rajdwar.ics","invitations/royal-nikah-emerald.ics","invitations/sealed-in-gold.ics","invitations/silk-and-kolam.ics","invitations/temple-doors.ics","invitations/thiruvathira.ics","invitations/woodland-birthday.ics"]);
+          const walk=async(root,rel='')=>{
+            const files=[];
+            for(const ent of await fs.readdir(path.join(root,rel),{withFileTypes:true})){
+              const p=path.posix.join(rel,ent.name);
+              if(ent.isDirectory()) files.push(...await walk(root,p));
+              else {assert.ok(ent.isFile(),'Unexpected nonregular artifact: '+p);files.push(p);}
+            }
+            return files.sort();
+          };
+          const baseline=await walk('dist-raw-control'),candidate=await walk('dist-product');
+          assert.deepEqual(baseline,candidate,'Artifact path set changed');
+          const targets=new Set(['app/index.html','app/studio.js','app/customer-registration-drafts.js','app/customer-registration-presentation.js']);
+          for(const p of targets)assert.ok(baseline.includes(p));
+          for(const p of allowed) assert.ok(baseline.includes(p),'Expected existing build-generated calendar missing: '+p);
+          const normalize=(bytes,p,start,end)=>{
+            const s=bytes.toString('utf8');
+            assert.ok(Buffer.from(s,'utf8').equals(bytes),'Calendar UTF-8 changed: '+p);
+            assert.equal((s.match(/^BEGIN:VEVENT\r$/gm)||[]).length,1,'Single formatter-owned event: '+p);
+            assert.equal((s.match(/^END:VEVENT\r$/gm)||[]).length,1,'Single formatter-owned event close: '+p);
+            const stamps=[...s.matchAll(/^DTSTAMP:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\r$/gm)];
+            assert.equal(stamps.length,1,'Exact dynamic stamp occurrence: '+p);
+            const [,y,mo,d,h,m,sec]=stamps[0];
+            const iso=y+'-'+mo+'-'+d+'T'+h+':'+m+':'+sec+'.000Z',t=Date.parse(iso);
+            assert.equal(new Date(t).toISOString(),iso,'Valid generated UTC stamp: '+p);
+            assert.ok(t>=start*1000&&t<=end*1000,'Stamp must be generated in this exact build: '+p);
+            assert.ok(stamps[0].index>s.indexOf('BEGIN:VEVENT\r\n')&&stamps[0].index<s.indexOf('END:VEVENT\r\n'),'Timestamp inside same actual event: '+p);
+            return s.replace(/^DTSTAMP:\d{8}T\d{6}Z\r$/m,'DTSTAMP:20000101T000000Z\r');
+          };
+          const bounds=async(label)=>(await fs.readFile(label+'-build-window.txt','utf8')).trim().split(/\s+/).map(Number);
+          const [rs,re]=await bounds('raw'),[ps,pe]=await bounds('product');
+          assert.ok([rs,re,ps,pe].every(Number.isSafeInteger)&&rs<=re&&ps<=pe&&re<=ps);
+          let changed=0,stampOnly=0;
+          for(const p of baseline){
+            const raw=await fs.readFile(path.join('dist-raw-control',p)),out=await fs.readFile(path.join('dist-product',p));
+            if(targets.has(p)){assert.ok(!raw.equals(out),'Expected changed output: '+p);changed++;continue;}
+            if(allowed.has(p)){
+              assert.equal(normalize(raw,p,rs,re),normalize(out,p,ps,pe),'Calendar differs beyond its exact current build DTSTAMP: '+p);
+              if(!raw.equals(out))stampOnly++;
+            }else assert.ok(raw.equals(out),'Unexpected artifact byte change: '+p);
+          }
+          assert.equal(changed,targets.size);
+          console.log('CUSTOMER_FULL_OUTPUT_EXACT '+JSON.stringify({files:baseline.length,targetChanges:changed,calendarStampOnly:stampOnly,calendarNormalized:allowed.size}));
+          NODE
+          git diff --exit-code
+      - name: A exact prior packaged ordinary Customer — ten fresh D23 native samples
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-raw-control
+        run: node --test --test-concurrency=1 tests/customer-native-editor-save-performance-attribution.browser.mjs
+      - name: B exact candidate ordinary Customer — ten fresh same native samples
+        env:
+          CUSTOMER_EDITOR_SAVE_PERF_DIST: ${{ github.workspace }}/dist-product
+        run: |
+          node --test --test-concurrency=1 tests/customer-native-editor-save-performance-attribution.browser.mjs
+          git diff --exit-code
