@@ -14,11 +14,11 @@ test('complete valid long support subject stays readable inside its receipt fiel
  let fixture,browser,context;
  const apiCalls=[],unexpected=[],pageErrors=[];
  let servedScaleStyles=0;
- // Native same-origin static stylesheet only, in this disposable proxy. The
- // extra rules alter simulated text scale, never wrapping or product security.
- const scaleCss='\nhtml[data-fixture-support-text-scale="200"]{font-size:32px!important}'+
-  '\nhtml[data-fixture-support-text-scale="200"] body{font-size:32px!important}'+
-  '\nhtml[data-fixture-support-text-scale="200"] #support-receipt-subject{font-size:32px!important;--fixture-support-text-scale:applied}\n';
+ // Native same-origin static stylesheet only, in this disposable proxy.
+ // Apply CSS element zoom to the subject and verify actual painted glyph
+ // enlargement below. Not physical/browser zoom or a font preference.
+ // No wrap rule, production CSS or security setting is injected.
+ const scaleCss='\nhtml[data-fixture-support-text-scale="200"] #support-receipt-subject{zoom:2!important;--fixture-support-text-scale:applied}\n';
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');
@@ -81,14 +81,20 @@ test('complete valid long support subject stays readable inside its receipt fiel
  const countBefore=apiCalls.length,measurements=[];
  for(const width of [320,390])for(const scale of [100,200]){
   await page.setViewportSize({width,height:900});
-  // Simulated CSS text scale, not browser zoom. Only toggle a test-owned
-  // attribute activating the external same-origin rules above. No CSP or
-  // origin settings, wrap rules, production stylesheet or inline style.
+  // Simulated subject enlargement through CSS element zoom. Only toggle
+  // a test-owned attribute activating the same-origin fixture rule above.
+  // Measure actual single-glyph geometry, not an assumed computed font size.
   if(scale===200)await page.evaluate(()=>document.documentElement.setAttribute('data-fixture-support-text-scale','200'));
   const result=await field.evaluate(e=>{
    const b=e.getBoundingClientRect(),card=e.closest('#support-receipt').getBoundingClientRect();
    const range=document.createRange();range.selectNodeContents(e);
    const parts=Array.from(range.getClientRects(),r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}));
+   // Same first glyph 'F' of the exact native subject; its CSS viewport
+   // rectangle captures actual visual scale independent of line wrapping.
+   const text=e.firstChild;
+   if(!text||text.nodeType!==Node.TEXT_NODE||!text.textContent?.startsWith('F'))throw Error('expected exact fictional subject text node');
+   const glyphRange=document.createRange();glyphRange.setStart(text,0);glyphRange.setEnd(text,1);
+   const glyph=glyphRange.getBoundingClientRect();
    const inField=parts.length>0&&parts.every(r=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1);
    const inCard=parts.every(r=>r.left>=card.left-1&&r.right<=card.right+1);
    const inViewport=parts.every(r=>r.left>=-1&&r.right<=innerWidth+1);
@@ -96,10 +102,10 @@ test('complete valid long support subject stays readable inside its receipt fiel
     fontSize:getComputedStyle(e).fontSize,rootFontSize:getComputedStyle(document.documentElement).fontSize,
     bodyFontSize:getComputedStyle(document.body).fontSize,parentFontSize:getComputedStyle(e.parentElement).fontSize,
     fixtureScaleMarker:getComputedStyle(e).getPropertyValue('--fixture-support-text-scale').trim(),
+    zoom:getComputedStyle(e).zoom,glyphWidth:glyph.width,glyphHeight:glyph.height,
     field:{left:b.left,right:b.right,top:b.top,bottom:b.bottom},parts,documentWidth:document.documentElement.scrollWidth};
   });
-  measurements.push({width,scale,expectedFontSize:scale===200?'32px':'16px',
-   textMatches:(await field.textContent())===subject,...result});
+  measurements.push({width,scale,textMatches:(await field.textContent())===subject,...result});
   if(scale===200)await page.evaluate(()=>document.documentElement.removeAttribute('data-fixture-support-text-scale'));
  }
  assert.equal(apiCalls.length,countBefore,'layout changes never make a request');
@@ -110,8 +116,16 @@ test('complete valid long support subject stays readable inside its receipt fiel
  assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);
  t.diagnostic('Complete fictional subject text and actual paint-range geometry: '+JSON.stringify(measurements));
  assert.equal(measurements.length,4,'collect every specified probe before checking the oracle');
- assert.deepEqual(measurements.filter(m=>m.fontSize!==m.expectedFontSize||m.fixtureScaleMarker!==(m.scale===200?'applied':'')||!m.textMatches),[],
-  'Actual native subject must have the specified simulated CSS text size and preserve the complete value');
+ assert.deepEqual(measurements.filter(m=>(m.scale===100&&m.fontSize!=='16px')||m.fixtureScaleMarker!==(m.scale===200?'applied':'')||
+  Number(m.zoom)!==(m.scale===200?2:1)||!m.textMatches||m.glyphWidth<=0||m.glyphHeight<=0),[],
+  'CSS zoom must apply only to the simulated enlarged subject while the exact native normal font/value remain intact');
+ for(const width of [320,390]){
+  const normal=measurements.find(m=>m.width===width&&m.scale===100),large=measurements.find(m=>m.width===width&&m.scale===200);
+  // Allow sub-pixel rounding/font hinting only, never accept unchanged
+  // or substantially smaller glyph geometry as a 200% probe.
+  assert.ok(Math.abs(large.glyphWidth/normal.glyphWidth-2)<=0.1&&Math.abs(large.glyphHeight/normal.glyphHeight-2)<=0.1,
+   width+' actual enlarged glyph width and height must be 2x: '+JSON.stringify({normalWidth:normal.glyphWidth,normalHeight:normal.glyphHeight,largeWidth:large.glyphWidth,largeHeight:large.glyphHeight}));
+ }
  // Specific observed field/card/viewport bounds matter, not only document
  // overflow (a clipped or overflowing text fragment can evade that check).
  assert.deepEqual(measurements.filter(m=>!m.inField||!m.inCard||!m.inViewport||m.textWidth>m.fieldWidth+1),[],
