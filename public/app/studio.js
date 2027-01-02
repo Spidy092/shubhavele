@@ -83,6 +83,7 @@ const state = {
   conflictRetained: null,
   correctionReview: null,
 };
+let publicationExpiryTimer = null;
 const invitePath = (id) => '/api/invitations/' + encodeURIComponent(id);
 const orderPath = (id) => '/api/orders/' + encodeURIComponent(id);
 const getForm = (form) => Object.fromEntries(new FormData(form));
@@ -663,6 +664,7 @@ async function loadSession(resolved, refreshCatalogue = false) {
   renderPublicOffer();
   guestSession();
   if (!state.user) {
+    clearPublicationExpiry();
     state.inv = null; state.invites = []; state.order = null; state.publication = null; state.publicationUncertain = false; state.dirty = false;
     state.paymentCheckNeedsRetry = false;
     accountPanel(false);
@@ -741,6 +743,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // while checking the current cookie. A same-account return keeps unsaved input
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
+  clearPublicationExpiry();
   clearTimeout(state.timer);state.timer=null;state.choosing++;state.inv=null;state.invites=[];state.order=null;state.publication=null;state.previews=[];state.publicationUncertain=false;state.dirty=false;state.flight=null;state.saveConflict=null;state.conflictRetained=null;state.paymentCheckNeedsRetry=false;
   inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;inviteListCursor=null;inviteListPaged=false;inviteOpenRequest++;inviteOpenState=null;
   $('draft-form').reset();$('section-list').replaceChildren();$('preview-list').replaceChildren();$('publication-link').replaceChildren();$('private-preview').removeAttribute('href');$('account-email').textContent='';
@@ -1469,6 +1472,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     state.previewKey=null;
     state.publishKey=null;
     state.previews=[];
+    clearPublicationExpiry();
     state.publication=null;
     state.publicationUncertain=false;
     state.order=order;
@@ -2955,6 +2959,52 @@ async function reviewPublicationCorrection() {
   renderPublicationCorrection();
   $('publication-correction-title').focus();
 }
+function clearPublicationExpiry() {
+  clearTimeout(publicationExpiryTimer);
+  publicationExpiryTimer = null;
+}
+function restorePublicationControlFocus(control) {
+  if (control && !control.isConnected && !scopeMask && document.activeElement === document.body) {
+    $('refresh-publication').focus({preventScroll:true});
+  }
+}
+// Presentation only: the server supplies the observed cutoff. No new status
+// request, privilege, grace inference, or locally declared expiry.
+function schedulePublicationExpiry(view, renderedAt) {
+  clearPublicationExpiry();
+  const inv=state.inv, user=state.user, owner=verifiedOwner(), receipt=state.publication;
+  const cutoff=receipt?.hostingExpiresAt;
+  if(!view.link||!inv||!owner||!Number.isSafeInteger(cutoff)||cutoff<=renderedAt||cutoff>8640000000000000)return;
+  publicationExpiryTimer=setTimeout(()=>{
+    publicationExpiryTimer=null;
+    if(state.inv!==inv||state.user!==user||verifiedOwner()!==owner||state.publication!==receipt)return;
+    // Long expiry and clock adjustment: reschedule without replacing the row.
+    if(Date.now()<cutoff){schedulePublicationExpiry(view,Date.now());return;}
+    const active=document.activeElement;
+    const focused=active?.closest('#publication-link li[data-permanent-publication]')?active:null;
+    renderPublication();
+    restorePublicationControlFocus(focused);
+  },Math.max(1,Math.min(2147483647,cutoff-Date.now())));
+}
+function permanentPublicationControlAvailable(control) {
+  const row=control.closest('#publication-link li[data-permanent-publication]');
+  if(!row)return true; // private checkout and shared preview controls are separate
+  const inv=state.inv;
+  const eligible=state.features.catalogueConfirmed&&!state.features.teamTestCheckoutOnly&&inv&&verifiedOwner()&&!scopeMask&&!formalCandidate(inv);
+  const view=customerHostingPresentation(eligible?state.publication:null,{origin:location.origin,now:Date.now(),uncertain:state.publicationUncertain});
+  if(view.link&&inv){
+    if(control.matches('button[data-action="copy"]')){
+      if(view.canCopy&&safeLocalUrl(control.dataset.url)===view.link)return true;
+    }else if(control.matches('a[download]')){
+      if(view.canDownloadQr&&control.getAttribute('href')===invitePath(inv.id)+'/qr')return true;
+    }else if(control.matches('a')&&safeLocalUrl(control.getAttribute('href'))===view.link)return true;
+  }
+  const focused=row.contains(document.activeElement)?document.activeElement:null;
+  renderPublication();
+  restorePublicationControlFocus(focused);
+  tell('status','The current guest link is not confirmed. Check publishing status before sharing.');
+  return false;
+}
 function renderPublication() {
   const inv = state.inv;
   const p = state.publication;
@@ -2975,9 +3025,11 @@ function renderPublication() {
   const publishedURL = !publicActionsAllowed ? null : safeLocalUrl(p?.url);
   const live = Boolean(publishedURL);
   // Descriptive only: preserve existing payment, entitlement and publishing decisions.
+  const renderedAt=Date.now();
   const hostingView = customerHostingPresentation(publicActionsAllowed && inv && verifiedOwner() && !formalCandidate(inv) ? p : null, {
-    origin: location.origin, now: Date.now(), uncertain: state.publicationUncertain
+    origin: location.origin, now: renderedAt, uncertain: state.publicationUncertain
   });
+  schedulePublicationExpiry(hostingView,renderedAt);
   const matches = inv && state.order && orderInviteId(state.order) === inv.id;
   const paid = (matches && serverPaid(state.order))
     || p?.entitled === true || p?.paid === true || p?.paymentVerified === true || p?.canPublish === true || live;
@@ -3058,7 +3110,8 @@ function renderPublication() {
       : hostingView.state === 'withdrawal-pending' ? 'Open current guest link (view only)' : 'Open permanent invitation';
     const hint = hostingView.state === 'withdrawal-pending' ? 'Do not share this link while taking the invitation offline.'
       : hostingView.canCopy ? 'Share this link yourself. Invitations and reminders are not sent automatically.' : '';
-    linkLine(list, label, hostingView.link, hint, undefined, hostingView.canCopy);
+    const permanentRow=element('li');permanentRow.dataset.permanentPublication='true';
+    linkLine(list, label, hostingView.link, hint, permanentRow, hostingView.canCopy);
   }
   if (inv && hostingView.canDownloadQr) {
     const qr=element('a','Download invitation QR');
@@ -3664,6 +3717,8 @@ async function openPrivatePreview(event) {
 }
 document.addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return;
+  const permanentLink=event.target.closest('#publication-link li[data-permanent-publication] a');
+  if(permanentLink&&!permanentPublicationControlAvailable(permanentLink)){event.preventDefault();return;}
   const previewLink = event.target.closest('#preview-list li a');
   if (previewLink && !previewControlAvailable(previewLink)) { event.preventDefault(); return; }
   const mode = event.target.closest('button[data-auth-mode]');
@@ -3724,7 +3779,7 @@ document.addEventListener('click', (event) => {
       $('review-publication-correction').focus();
     }
     else if (action === 'copy') {
-      if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || !previewControlAvailable(b)) return;
+      if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || !previewControlAvailable(b) || !permanentPublicationControlAvailable(b)) return;
       const url = safeLocalUrl(b.dataset.url);
       try {
         if (!url || !navigator.clipboard?.writeText) throw new Error();
@@ -3733,6 +3788,11 @@ document.addEventListener('click', (event) => {
       } catch { tell('status', 'Clipboard access is unavailable. Open the link and copy it from your address bar.'); }
     }
   });
+});
+for(const eventName of ['auxclick','contextmenu'])document.addEventListener(eventName,event=>{
+  if(!(event.target instanceof Element))return;
+  const link=event.target.closest('#publication-link li[data-permanent-publication] a');
+  if(link&&!permanentPublicationControlAvailable(link))event.preventDefault();
 });
 $('guest-workspace')?.addEventListener('guest-request-sign-in', () => {
   if (!guestNaadu || state.user || (!state.auth.password && !state.auth.google)) return;
