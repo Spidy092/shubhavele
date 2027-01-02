@@ -4200,11 +4200,38 @@ document.addEventListener('click', (event) => {
     else if (action === 'copy') {
       if (!state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || !previewControlAvailable(b) || !permanentPublicationControlAvailable(b)) return;
       const url = safeLocalUrl(b.dataset.url);
+      // Clipboard completion describes the link whose button initiated the
+      // request, not whichever invitation happens to be open when it settles.
+      const ordinary = Boolean(ordinaryVerifiedDashboard());
+      const inv = state.inv, invitationId = inv?.id, owner = verifiedOwner(), epoch = scopeEpoch, selection = state.choosing;
+      const previewRow = b.closest('#preview-list li'), permanentRow = b.closest('li[data-permanent-publication]');
+      const previewId = previewRow?.dataset.previewId;
+      const current = () => {
+        if (!ordinary) return true;
+        if (!ordinaryVerifiedDashboard() || !owner || verifiedOwner() !== owner || !inv ||
+            state.inv !== inv || inv.id !== invitationId || inv.formalOwnerId !== owner || formalCandidate(inv) ||
+            scopeEpoch !== epoch || state.choosing !== selection || scopeMask || document.hidden ||
+            !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || !b.isConnected ||
+            !b.matches('button[data-action="copy"]') || !url || safeLocalUrl(b.dataset.url) !== url) return false;
+        if (previewRow) {
+          const grant = state.previews.find(p => p.id === previewId);
+          return Boolean(previewRow.isConnected && previewRow.parentElement === $('preview-list') &&
+            b.closest('#preview-list li') === previewRow && previewRow.dataset.previewId === previewId &&
+            state.features.sharedPreviewsEnabled && grant && !previewRevoked(grant) &&
+            Number.isFinite(previewExpiryTime(grant)) && !previewExpired(grant) && safeLocalUrl(grant.url) === url);
+        }
+        if (permanentRow) {
+          const view = customerHostingPresentation(state.publication, {origin:location.origin,now:Date.now(),uncertain:state.publicationUncertain});
+          return Boolean(permanentRow.isConnected && permanentRow.parentElement === $('publication-link') &&
+            b.closest('li[data-permanent-publication]') === permanentRow && view.canCopy && view.link === url);
+        }
+        return false;
+      };
       try {
         if (!url || !navigator.clipboard?.writeText) throw new Error();
         await navigator.clipboard.writeText(url);
-        tell('status', 'Link copied.');
-      } catch { tell('status', 'Clipboard access is unavailable. Open the link and copy it from your address bar.'); }
+        if (current()) tell('status', 'Link copied.');
+      } catch { if (current()) tell('status', 'Clipboard access is unavailable. Open the link and copy it from your address bar.'); }
     }
   });
 });
