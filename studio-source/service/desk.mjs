@@ -300,9 +300,11 @@ function browser(){
   try{
    const {allowance}=await api(path()+'/galleries?usage');
    if(studio!==$('studio').value)return;
-   status.textContent=allowance
+   const knownCount=n=>Number.isSafeInteger(n)&&n>=0;
+   const knownExpiry=Number.isSafeInteger(allowance?.expiresAt)&&Number.isFinite(new Date(allowance.expiresAt*1000).getTime());
+   status.textContent=allowance&&knownCount(allowance.storedBytes)&&knownCount(allowance.limitBytes)&&knownExpiry
      ? (Math.round(allowance.storedBytes/1000000*10)/10)+' MB used of '+(allowance.limitBytes/1000000)+' MB'
-       +(Number.isFinite(allowance.storedPhotos)&&Number.isFinite(allowance.limitPhotos)?'. '+allowance.storedPhotos+' of '+allowance.limitPhotos+' photos.':'')
+       +(knownCount(allowance.storedPhotos)&&knownCount(allowance.limitPhotos)?'. '+allowance.storedPhotos+' of '+allowance.limitPhotos+' photos.':'')
        +' Ends '+new Date(allowance.expiresAt*1000).toLocaleString()
      : 'Proof storage allowance unavailable.';
   }catch{status.textContent='Proof storage details are available to the active Studio owner.'}
