@@ -1,0 +1,32 @@
+name: SYS ordinary Studio stationery date native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-invites-date-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-invites-date:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object studio-source/invites/index.js)" = "e28421f05bac1deabaed0d7563f3ec5145a38e53"
+          test "$(git hash-object studio-source/invites/designs.js)" = "51de41335c544d5ce0e8a9e71daa00265688bf41"
+          test "$(git hash-object studio-source/invites/exports.js)" = "ae70a7a5d7946ee584b8b0d225316a4c47822ba1"
+          test "$(git hash-object studio-source/invites/invites.css)" = "1a35191c0ddfb324f7b62ed957e21d446269c0ad"
+          test "$(git hash-object package.json)" = "5fc5cf7293ab37a6da72065a4952a36220a38331"
+          test "$(git hash-object package-lock.json)" = "34a8b648a1916b017b612aa54d1cc595d95735c2"
+          test "$(git hash-object tests/sys-native-studio-invites-date-readback.browser.mjs)" = "a003e3bf399c663d561e5b66f96e70d2d0396366"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify one ordinary inert stationery date file (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-invites-date-readback.browser.mjs
