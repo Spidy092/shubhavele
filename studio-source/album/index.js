@@ -45,7 +45,7 @@ export function mountAlbum(root,ctx={}) {
   if(banner)banner.hidden=false;
   return Object.assign(Error('This album changed in another tab. Your changes here were not saved.'),{code:conflictCode});
  }
- let pendingSave=Promise.resolve();
+ let pendingSave=Promise.resolve(),draftWritesPending=0;
  async function saveCurrent(next){
   const commit=async()=>{
    if(conflicted||identity(load())!==expected)throw changedInAnotherTab();
@@ -86,12 +86,13 @@ export function mountAlbum(root,ctx={}) {
  }
  function persist(){
   remember();
-  const result=saveCurrent(clone(state));
-  result.catch(err=>note(err.code===conflictCode?err.message:'Could not save this album. Keep this tab open and retry.'));
+  const snapshot=clone(state);draftWritesPending++;
+  const result=saveCurrent(snapshot);
+  result.then(()=>{draftWritesPending--;},err=>{draftWritesPending--;note(err.code===conflictCode?err.message:'Could not save this album. Keep this tab open and retry.');});
   return result;
  }
  async function reopenSavedAlbum(){
-  if(busy||reviewPending)throw Error('Wait for this album action to finish before reopening.');
+  if(busy||reviewPending||draftWritesPending)throw Error('Wait for this album action to finish before reopening.');
   if(!window.confirm('Reopen the saved album? Unsaved changes in this tab will be discarded. Copy anything you want to keep before continuing.'))return;
   const latest=ctx.reload?await ctx.reload():load();
   if(!validAlbum(latest))throw Error('The saved album is no longer available. Return to Projects and reopen it there.');
@@ -266,7 +267,7 @@ export function mountAlbum(root,ctx={}) {
  function hasPendingReview(){const {reviewer,comment}=reviewText();return !!(reviewer.trim()||comment.trim());}
  function mayLeaveReview(destination){return !hasPendingReview()||window.confirm('Open '+destination+' without saving this review text?');}
  function mayLeaveWorktable(destination){
-  if(busy||reviewPending||layoutReading){note('Wait for the current album action to finish before leaving the album.');return false;}
+  if(busy||reviewPending||layoutReading||draftWritesPending){note('Wait for the current album action to finish before leaving the album.');return false;}
   if(mayLeaveReview(destination))return true;
   (reviewInput('comment')?.value.trim()?reviewInput('comment'):reviewInput('reviewer'))?.focus({preventScroll:true});
   return false;
