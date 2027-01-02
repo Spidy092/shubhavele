@@ -69,9 +69,16 @@ test('complete valid long support subject stays readable inside its receipt fiel
  const countBefore=apiCalls.length,measurements=[];
  for(const width of [320,390])for(const scale of [100,200]){
   await page.setViewportSize({width,height:900});
-  // CSS text scaling, not browser zoom. The base body uses an explicit 16px
-  // font, so enlarge both root rem and body text to 32px for actual 200%.
-  const style=scale===200?await page.addStyleTag({content:'html{font-size:32px!important}body{font-size:32px!important}'}):null;
+  // Simulated enlarged CSS (not physical zoom). The earlier inherited
+  // body/root-only style did not change the actual subject in native Chromium.
+  // Set the receipt subject explicitly through CSSOM, with root/body scaling
+  // for rem geometry. Save and restore exact prior inline styles per probe.
+  const savedStyle=scale===200?await field.evaluate(e=>{
+   const elements=[document.documentElement,document.body,e];
+   const prior=elements.map(node=>node.getAttribute('style'));
+   for(const node of elements)node.style.setProperty('font-size','32px','important');
+   return prior;
+  }):null;
   const result=await field.evaluate(e=>{
    const b=e.getBoundingClientRect(),card=e.closest('#support-receipt').getBoundingClientRect();
    const range=document.createRange();range.selectNodeContents(e);
@@ -80,12 +87,18 @@ test('complete valid long support subject stays readable inside its receipt fiel
    const inCard=parts.every(r=>r.left>=card.left-1&&r.right<=card.right+1);
    const inViewport=parts.every(r=>r.left>=-1&&r.right<=innerWidth+1);
    return {inField,inCard,inViewport,textWidth:e.scrollWidth,fieldWidth:e.clientWidth,wrap:getComputedStyle(e).overflowWrap,
-    fontSize:getComputedStyle(e).fontSize,field:{left:b.left,right:b.right,top:b.top,bottom:b.bottom},parts,documentWidth:document.documentElement.scrollWidth};
+    fontSize:getComputedStyle(e).fontSize,rootFontSize:getComputedStyle(document.documentElement).fontSize,
+    bodyFontSize:getComputedStyle(document.body).fontSize,parentFontSize:getComputedStyle(e.parentElement).fontSize,
+    inlineFontSize:e.style.getPropertyValue('font-size'),inlinePriority:e.style.getPropertyPriority('font-size'),
+    field:{left:b.left,right:b.right,top:b.top,bottom:b.bottom},parts,documentWidth:document.documentElement.scrollWidth};
   });
-  assert.equal(result.fontSize,scale===200?'32px':'16px','actual subject text scale');
-  assert.equal(await field.textContent(),subject);
-  measurements.push({width,scale,...result});
-  if(style)await style.evaluate(e=>e.remove());
+  measurements.push({width,scale,expectedFontSize:scale===200?'32px':'16px',
+   textMatches:(await field.textContent())===subject,...result});
+  if(savedStyle)await field.evaluate((e,prior)=>{
+   [document.documentElement,document.body,e].forEach((node,i)=>{
+    if(prior[i]===null)node.removeAttribute('style');else node.setAttribute('style',prior[i]);
+   });
+  },savedStyle);
  }
  assert.equal(apiCalls.length,countBefore,'layout changes never make a request');
  const rows=(await fixture.db.prepare('SELECT requester_id,subject FROM support_intake_requests').all()).results;
@@ -94,6 +107,9 @@ test('complete valid long support subject stays readable inside its receipt fiel
  assert.equal(apiCalls.filter(([method,path])=>method==='POST'&&path==='/api/support/requests').length,1);
  assert.deepEqual(unexpected,[]);assert.deepEqual(pageErrors,[]);
  t.diagnostic('Complete fictional subject text and actual paint-range geometry: '+JSON.stringify(measurements));
+ assert.equal(measurements.length,4,'collect every specified probe before checking the oracle');
+ assert.deepEqual(measurements.filter(m=>m.fontSize!==m.expectedFontSize||!m.textMatches),[],
+  'Actual native subject must have the specified simulated CSS text size and preserve the complete value');
  // Specific observed field/card/viewport bounds matter, not only document
  // overflow (a clipped or overflowing text fragment can evade that check).
  assert.deepEqual(measurements.filter(m=>!m.inField||!m.inCard||!m.inViewport||m.textWidth>m.fieldWidth+1),[],
