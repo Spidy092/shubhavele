@@ -1033,8 +1033,10 @@ function studioOffice() {
       edit(history[0]);
       const list = node("section", "");list.className="office-history";
       editor.append(list);
-      list.append(node("h3", "Booking history"));
+      const historyHeading=node("h3", "Booking history");
+      list.append(historyHeading);
       function append(items) {
+        let firstSummary=null;
         for (const r of items) {
           list.append(
             node(
@@ -1050,8 +1052,10 @@ function studioOffice() {
             ),
           );
           const recorded=node("details","");
+          const summary=node("summary","Recorded details for revision #"+r.revision);
+          if(!firstSummary)firstSummary=summary;
           recorded.append(
-            node("summary","Recorded details for revision #"+r.revision),
+            summary,
             node("p","Ceremony end: "+wall(r.ends,r.details?.timeZone).replace("T"," ")+" "+(r.details?.timeZone||"(device time)")),
             node("p","Photographers: "+(Array.isArray(r.crew)&&r.crew.length?r.crew.join(", "):"None recorded")),
           );
@@ -1061,13 +1065,26 @@ function studioOffice() {
         }
         if (items.length === 100) {
           const older = button(list, "Earlier changes", async () => {
-            const next = await api(
-              base + "bookings/" + id + "?before=" + items.at(-1).revision,
-            );
-            older.remove();
-            append(next);
+            const focusEpoch=epoch;
+            let target=older;
+            try {
+              const next = await api(
+                base + "bookings/" + id + "?before=" + items.at(-1).revision,
+              );
+              older.remove();
+              target=append(next)||historyHeading;
+              if(target===historyHeading)target.tabIndex=-1;
+            } finally {
+              // The earlier-page control may be removed. Continue in the same history after act releases inert.
+              requestAnimationFrame(()=>{
+                if(focusEpoch===epoch&&!root.inert&&editor.isConnected&&editor.contains(list)&&
+                  target.isConnected&&list.contains(target)&&
+                  (document.activeElement===document.body||document.activeElement===document.documentElement))target.focus();
+              });
+            }
           });
         }
+        return firstSummary;
       }
       append(history);
     }
