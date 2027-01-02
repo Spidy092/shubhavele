@@ -52,7 +52,7 @@ function sampledCls(shifts){
 }
 test('D23 approved native editor cold-load and real autosave interaction, five per profile',{timeout:480000},async t=>{
  let worker,origin,mf,browser,setup=true,measurement=null;
- const contexts=new Set(),outbound=[],outside=[],unexpected=[],errors=[],samples=[],nativeWrites=[],fixtures=[],ownedMedia=new Set();
+ const contexts=new Set(),outbound=[],outside=[],unexpected=[],errors=[],samples=[],nativeWrites=[],fixtures=[],ownedMedia=new Set(),serverBlocked=[];
  const apiAllowed=new Set(['/api/auth/capabilities','/api/auth/get-session','/api/auth/operator-capabilities','/api/save-date/capabilities','/api/templates','/api/invitations']);
  const ownDetail=p=>fixtures.some(x=>[x.api,x.api+'/orders',x.api+'/publication',x.api+'/previews'].includes(p));
  const mediaPath=p=>ownedMedia.has(p);
@@ -60,6 +60,14 @@ test('D23 approved native editor cold-load and real autosave interaction, five p
  const server=createServer(async(req,res)=>{
   try{
    const u=new URL(req.url,origin),p=u.pathname,m=req.method;
+   // Exact observed decorative catalogue request in first native run.
+   // Browser route remains abort-only. Complementary server deny covers
+   // a local request reaching transport before interception; no filesystem
+   // artwork read, no substitute bytes, no external/provider traffic.
+   if(m==='GET'&&p==='/art/wedding.webp'&&!u.search){
+    serverBlocked.push({path:p,profile:measurement?.profile??null,run:measurement?.run??null});
+    res.writeHead(404,{'cache-control':'no-store','content-length':'0'});res.end();return;
+   }
    const setupLogin=setup&&m==='POST'&&p==='/api/auth/sign-in/email';
    const measuredPut=m==='PUT'&&measurement?.allowWrite===true&&p===measurement.fixture.api&&!u.search;
    if((m==='GET'&&(apiAllowed.has(p)||ownDetail(p)||mediaPath(p)))||setupLogin||measuredPut){
@@ -233,7 +241,7 @@ test('D23 approved native editor cold-load and real autosave interaction, five p
    const saving=raw.observed.states.find(s=>s.value==='saving'&&s.at>=raw.observed.inputAt);
    const result={profile,run,chromium:browser.version(),visibleMs,lcp,cls,eventLatency:interaction?.duration??null,keyProcessingMs:interaction?interaction.processingEnd-interaction.processingStart:null,
     inputToSavingMs:saving?saving.at-raw.observed.inputAt:null,inputToSavedMs:savedAt-raw.observed.inputAt,
-    nativeWorkerMs:observedWrite.elapsedMs,pre,raw,responses:[...responses],blocked:[...blocked]};
+    nativeWorkerMs:observedWrite.elapsedMs,pre,raw,responses:[...responses],blocked:[...blocked],serverDenied:[...serverBlocked]};
    t.diagnostic('D23_EDITOR_SAVE_RUN '+JSON.stringify(result));samples.push(result);
    assert.ok(raw.navigation.some(e=>e.transferSize>0));assert.ok(responses.every(e=>!e.cache&&!e.worker));
    for(const suffix of ['.js','.css'])assert.ok(raw.resources.some(e=>e.path.endsWith(suffix)&&e.transferSize>0));
@@ -247,6 +255,7 @@ test('D23 approved native editor cold-load and real autosave interaction, five p
   }finally{measurement=null;await closeCtx(ctx);}
  }
  assert.equal(samples.length,10);assert.equal(nativeWrites.length,10);
+ t.diagnostic('D23_EDITOR_SAVE_SERVER_DENIED '+JSON.stringify(serverBlocked));
  for(const profile of profiles){
   const runs=samples.filter(s=>s.profile.name===profile.name);assert.equal(runs.length,5);
   const summarize=(field,target=null)=>{const values=runs.map(x=>x[field]).filter(Number.isFinite).sort((a,b)=>a-b);return {n:values.length,median:values.length===5?values[2]:null,worst:values.length?values.at(-1):null,target:profile.name==='mobile-engineering'?target:null,comparison:profile.name==='mobile-engineering'&&target!==null&&values.length===5?(values[2]<=target&&values[4]<=target?'median-and-worst-within':'outside'):'not-complete-or-control'};};
