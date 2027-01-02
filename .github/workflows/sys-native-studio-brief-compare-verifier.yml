@@ -1,0 +1,33 @@
+name: SYS ordinary Studio brief and comparison native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-brief-compare-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-brief-compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object studio-source/web/app.js)" = "cf682d2ab0ae501012871d838be574a19c8fa30d"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object studio-source/gallery/index.mjs)" = "fca4cbec0ddb673814a2d366c1f987f09e305c24"
+          test "$(git hash-object studio-source/gallery/model.mjs)" = "796d8d8fb618efba1e6636cc704f9623a75431ff"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/sys-native-studio-brief-save-intent.browser.mjs)" = "ce698501c2d33e21cd116e0dd26440e1784b1e5d"
+          test "$(git hash-object tests/sys-native-studio-comparison-clear.browser.mjs)" = "edfb0179cd8c6e1e77d44e37af1e61f9461cf4e3"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify two ordinary inert Studio browser files (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-brief-save-intent.browser.mjs tests/sys-native-studio-comparison-clear.browser.mjs
