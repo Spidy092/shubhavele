@@ -1,0 +1,52 @@
+name: Verify bounded actual Little Moon preference interruption
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-little-moon-preference-bounded-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '6693c7e6b52163313539e242bc1f5ff22a530594'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-little-moon-preference-bounded.yml'
+          git diff --exit-code '39d79d92ce9f0fd72b02e33ae55bfded54df0797' HEAD -- src public workers package.json package-lock.json astro.config.mjs
+          test "$(git hash-object 'src/templates/shared/invitation-client.ts')" = '19c15fc9c4ddcdd3685f6b488974705a9db95deb'
+          test "$(git hash-object 'src/templates/little-moon/Invitation.astro')" = '6f5fa25d32395f88375f96cfc01d2ddb88908002'
+          test "$(git hash-object 'src/templates/little-moon/demo.json')" = '9d204108ac96a0d97a8d43beba4c088864d7f197'
+          test "$(git hash-object 'src/templates/little-moon/styles.css')" = '39ba938727afcd6fc42c4865f4ec15e16e25fa3b'
+          test "$(git hash-object 'src/templates/shared/catalogue.ts')" = 'f8702da7b0beeb7ca86c8def445bde756a0fe061'
+          test "$(git hash-object 'src/lib/public-site-target.mjs')" = '07ab2b84225d008fce6aae9b51b6dbdd7a7fc599'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e33e072ca64f0c39361072478c0d5dcc92792814'
+          test "$(git hash-object 'tests/little-moon-details-access.spec.ts')" = '6d7487079dadecc8d9e518f1c3d8dd0d9cd1ca4a'
+          test "$(git hash-object 'tests/per-template-layouts.spec.ts')" = '4ae0aa1c0335780045183eee936f66ea2369455d'
+          test "$(git hash-object 'tests/customer-little-moon-native-interrupted-preference.browser.mjs')" = '35f102b5b29c404927582a486b001e0e39e77f44'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
+          test -x "$executable"
+          printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\nLOCAL_CHROMIUM=%s\n' "$executable" "$executable" >> "$GITHUB_ENV"
+      - name: Compile exact existing ordinary Customer app only
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: env -u CF_PAGES -u CF_PAGES_BRANCH -u CF_PAGES_URL npm run build
+      - name: Actual native bounded preference settle before original autoplay
+        env:
+          CUSTOMER_NATIVE_DIST: dist
+        run: node --test --test-concurrency=1 tests/customer-little-moon-native-interrupted-preference.browser.mjs
