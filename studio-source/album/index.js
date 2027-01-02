@@ -438,13 +438,13 @@ export function mountAlbum(root,ctx={}) {
   if(focused)host.querySelector('[data-act="go"][data-i="'+cur+'"]:not(:disabled)')?.focus({preventScroll:true});
  }
  else if(act==='frame'){side=el.dataset.side;which=Number(el.dataset.i);draw();host.querySelector('[data-input="photo"]')?.focus({preventScroll:true});}
- else if(act==='add'){state.spreads.splice(cur+1,0,spread());persist();browse(cur+1);}
+ else if(act==='add'){const focused=document.activeElement===el;state.spreads.splice(cur+1,0,spread());persist();browse(cur+1);if(focused)host.querySelector('[data-act="add"]:not(:disabled)')?.focus({preventScroll:true});}
  else if(act==='save-layout'){
   download(new Blob([encodeLayoutCard(s)],{type:'application/json'}),'shubhavele-spread-layout.json');
   note('Downloaded the frame arrangement only. No project content is included.');
  }
  else if(act==='open-layout')host.querySelector('[data-layout-file]').click();
- else if(act==='copy'){const n=clone(s);n.id=globalThis.crypto.randomUUID();n.title=s.title?s.title+' · copy':'';state.spreads.splice(cur+1,0,n);persist();browse(cur+1);}
+ else if(act==='copy'){const focused=document.activeElement===el;const n=clone(s);n.id=globalThis.crypto.randomUUID();n.title=s.title?s.title+' · copy':'';state.spreads.splice(cur+1,0,n);persist();browse(cur+1);if(focused)host.querySelector('[data-act="copy"]:not(:disabled)')?.focus({preventScroll:true});}
  else if(act==='up'||act==='down'){
   const to=cur+(act==='up'?-1:1),focused=document.activeElement===el;
   if(to<0||to>=state.spreads.length)return;
