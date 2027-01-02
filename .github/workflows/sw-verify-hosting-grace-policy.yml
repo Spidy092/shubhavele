@@ -1,0 +1,30 @@
+name: Verify isolated approved hosting grace policy only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-hosting-grace-policy-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '60b8638d386a162364c52f0ba80d7ca9bbf1e2ad'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-hosting-grace-policy.yml'
+          test "$(git hash-object 'tools/rehearsal/hosting-calendar-grace-policy.mjs')" = 'abb8eccf1ab7c9fb5dde6f5209d5185e28b8f8eb'
+          test "$(git hash-object 'tests/hosting-calendar-grace-policy.test.mjs')" = '6c606c7fcc23f259b391d3aa8b978b5beea67045'
+          test "$(git hash-object 'workers/application/hosting-calendar-term.mjs')" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object 'workers/application/hosting-lifecycle.mjs')" = '12bf12b1d2a14cc9e8aee9b62894c8c679fa542d'
+      - name: Pure approved grace boundary and immutable term
+        run: node --test tests/hosting-calendar-grace-policy.test.mjs
