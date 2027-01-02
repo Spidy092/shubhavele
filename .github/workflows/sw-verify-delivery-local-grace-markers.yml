@@ -1,0 +1,34 @@
+name: Verify local independent delivery grace markers only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-delivery-local-grace-markers-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '5e7bca727e95ba13b7d0d6d1c8b40966abb84add'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-delivery-local-grace-markers.yml'
+          test "$(git hash-object 'workers/delivery/index.mjs')" = 'f8192fd16c110d18cf263947f0180929c5d9302d'
+          test "$(git hash-object 'tests/delivery-calendar-grace-local.workerd.test.mjs')" = '3dde5e3ad820494e323dd607f68661c3f1dc8488'
+          test "$(git hash-object 'tests/delivery-calendar-first-local.workerd.test.mjs')" = '6826c3742e73149b5d8cada326747118ecca9b77'
+          test "$(git hash-object 'workers/application/hosting-calendar-term.mjs')" = 'b8c167e2de273638e6485580ad1faabf50cb1947'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+      - name: Install locked native dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exact new R2 grace markers and unchanged old first markers
+        run: node --test --test-concurrency=1 tests/delivery-calendar-grace-local.workerd.test.mjs tests/delivery-calendar-first-local.workerd.test.mjs
