@@ -705,7 +705,7 @@ function razorpayConfig(env, options) {
     if(env.APP_ENV!=="development"||env.AUTH_LOCAL_DEV!=="true")return null;
     let u;
     try { u = new URL(env.APP_ORIGIN); } catch { return null; }
-    if (u.origin !== env.APP_ORIGIN || u.protocol !== "https:" ||
+    if (u.origin !== env.APP_ORIGIN || (u.protocol !== "https:" && !(env.LOCAL_TEST_MOUNT==="true" && u.origin==="http://127.0.0.1:8789")) ||
         !["localhost","127.0.0.1"].includes(u.hostname)) return null;
   }
   const cfg = { enabled: true, provider: RAZORPAY, mode: "test",
@@ -810,7 +810,8 @@ async function createRazorpayOrder(env,input,options) {
       hosting_offer,hosting_days,provider_mode,merchant_ref,provider_receipt,payer_subject)
     SELECT ?,i.id,r.id,?,?,'razorpay',?,'creating',?,?,?,?,'test',?,?,?
     FROM invitations i JOIN revisions r ON r.invitation_id=i.id
-    WHERE i.id=? AND i.owner_id=? AND r.id=? AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
+    WHERE i.id=? AND i.owner_id=? AND r.id=? AND r.draft_version=i.draft_version
+    AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)
     ${ctx.team?`AND NOT EXISTS(SELECT 1 FROM payment_orders p WHERE p.invitation_id=i.id AND p.state='paid')`:''}
     ${env.commerceSequence ? `AND ?=(SELECT MAX(seq) FROM commerce_events WHERE action IN ('activate','retire'))
         AND EXISTS (SELECT 1 FROM commerce_events WHERE seq=? AND action='activate'
@@ -827,7 +828,8 @@ async function createRazorpayOrder(env,input,options) {
     return resumeRazorpayOrder(env,order,options);
   }
   const candidate=await ctx.transport.createOrder(rzPin(inserted));
-  if (candidate.kind!=="order_candidate") throw problem(503,"RAZORPAY_ORDER_UNAVAILABLE");
+  if (candidate.kind==="authentication_failed") throw problem(401,"RAZORPAY_AUTH_FAILED");
+  if (candidate.kind!=="order_candidate") throw problem(500,"RAZORPAY_ORDER_UNAVAILABLE");
   order=await attachRazorpayOrder(env,inserted,candidate.providerOrderId,true);
   return rzResponse(env,order,ctx,options,true);
 }
@@ -885,11 +887,11 @@ export async function verifyRazorpayCheckout(env,{orderId,ownerId,callback},opti
   // A claimed callback cannot become an unclaimed proof by replay. Never
   // distinguish a prior reference (on this or any other order) from an
   // invalid callback; the existing own-order status read is recovery.
-  if (previous) throw problem(401,"RAZORPAY_CALLBACK_INVALID");
+  if (previous) throw problem(400,"RAZORPAY_CALLBACK_INVALID");
   const proof=await verifyRazorpayTestCheckoutSignature(rzPin(order),{
     provider:RAZORPAY,mode:"test",merchantRef:ctx.cfg.merchantRef,keySecret:ctx.cfg.keySecret
   },callback,{kind:"unclaimed",providerOrderId:order.provider_order_id,providerPaymentId:callback.razorpay_payment_id});
-  if (proof.kind!=="authenticated_callback") throw problem(401,"RAZORPAY_CALLBACK_INVALID");
+  if (proof.kind!=="authenticated_callback") throw problem(400,"RAZORPAY_CALLBACK_INVALID");
   if (order.state==="paid") throw problem(409,"RAZORPAY_PAYMENT_REVIEW_REQUIRED");
   await reconcileRazorpayOrder(env,order,options,proof.providerPaymentId);
   return rzResponse(env,order,null,options);

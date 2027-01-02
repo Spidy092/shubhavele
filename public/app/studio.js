@@ -1185,7 +1185,7 @@ function updateCheckoutTerms(data) {
     state.features.hostingOffer = data?.hostingOffer;
     if (data?.hostingOffer) {
       const plan = $('hosting-plan');
-      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + ' days from payment confirmation', data.hostingOffer.key));
+      plan.replaceChildren(new Option('Choose a plan', ''), new Option(data.hostingOffer.days + (Number(data.hostingOffer.days) === 1 ? ' day' : ' days') + ' from payment confirmation', data.hostingOffer.key));
     }
     state.features.checkoutEnabled = data?.checkoutEnabled === true && state.features.sandboxPrice !== null;
     state.features.paymentCheckEnabled = data?.paymentCheckEnabled === undefined
@@ -1823,6 +1823,19 @@ async function createInvite(event) {
     else {createNotice='';renderTemplateSelect();}
   }
 }
+function renderCheckoutPrice(inv, resume, selectPlan) {
+  const price = resume ? sandboxQuote(state.order) : state.features.sandboxPrice;
+  $('sandbox-price').textContent = price
+    ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
+    : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
+  if (selectPlan && price && inv && Number.isSafeInteger(inv.version)) {
+    $('sandbox-price').textContent += ' This order covers one invitation, saved version ' + inv.version +
+      '. Payment confirmation queues that version for publication. Later edits stay private until you republish.';
+  }
+  if (selectPlan && state.features.saleEndsAt) {
+    $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
+  }
+}
 function renderSavedDraftVersion(){
   let node=$('editor-draft-version');
   if(!node){node=element('p','','studio-small');node.id='editor-draft-version';$('save-state').parentElement.after(node);}
@@ -2063,6 +2076,7 @@ async function flushDraft() {
       if(mountedNaaduCapability(inv))ownerDateReady();
       upsertVerifiedInvite({...updated,id:inv.id,version:inv.version,draft:acknowledgedDraft,title:plain(acknowledgedDraft.title)});
       renderInvites();renderSavedDraftVersion();
+      if (!state.order && state.features.hostingOffer) renderCheckoutPrice(inv, false, true);
       setDraftSaveFailure();
       setSave(state.dirty ? 'Unsaved changes' : 'Saved');
       // A confirmed repair may obsolete only the previous ordinary preview field instruction.
@@ -2971,11 +2985,28 @@ async function uploadFile(file, sectionId = '') {
   designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();
   showImageUploadFeedback(inv, sectionId, 'Uploading image…');
   try {
-    const uploaded = unwrap(await api(invitePath(inv.id) + '/uploads', {
-      method: 'POST', body: file, headers: { 'Content-Type': file.type },
-    }), 'asset');
-    const id = plain(uploaded?.id || uploaded?.assetId);
-    if (!id) throw new ApiError(502, {});
+    const path = invitePath(inv.id) + '/uploads';
+    const attempt = ordinaryUpload && globalThis.crypto?.randomUUID?.();
+    const headers = attempt ? { 'X-Upload-Attempt': attempt } : {};
+    const assetId = data => {
+      const asset = unwrap(data, 'asset');
+      const id = plain(asset?.id || asset?.assetId);
+      if (!id) throw new ApiError(502, {});
+      return id;
+    };
+    let id;
+    try {
+      id = assetId(await api(path, { method: 'POST', body: file,
+        headers: { ...headers, 'Content-Type': file.type } }));
+    } catch (error) {
+      if (!attempt || state.inv !== inv || verifiedOwner() !== inv.formalOwnerId ||
+          (error instanceof ApiError && error.status > 0 && error.status < 500 && error.status !== 408) ||
+          error.data?.error === 'upload_policy_not_configured') throw error;
+      // Only read the committed receipt. Never send the photo twice.
+      try { id = assetId(await api(path, { headers })); }
+      catch { throw error; }
+    }
+    if (attempt && verifiedOwner() !== inv.formalOwnerId) return;
     const liveSection = sectionId ? sectionFinder(sectionId) : null;
     if (state.inv !== inv || (sectionId && !liveSection)) return;
     // An explicit removal while the replacement was uploading is a newer edit.
@@ -3440,13 +3471,7 @@ function renderPublication() {
   show(phone.closest('label'), askPhone);
   phone.required = askPhone;
   phone.disabled = !askPhone;
-  const price = resume ? sandboxQuote(state.order) : state.features.sandboxPrice;
-  $('sandbox-price').textContent = price
-    ? (resume ? 'Existing checkout: ' : 'Sandbox test only: ') + new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currency }).format(price.amountPaisa / 100) + '. No real charge.'
-    : resume ? 'The saved price is unavailable. Check payment status before paying.' : '';
-  if (selectPlan && state.features.saleEndsAt) {
-    $('sandbox-price').textContent += ' New orders close ' + formatTime(state.features.saleEndsAt) + '.';
-  }
+  renderCheckoutPrice(inv, resume, selectPlan);
   show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
@@ -3641,7 +3666,8 @@ async function checkout(event) {
   const form = event.currentTarget;
   await busy(event.submitter || form.querySelector('button'), async () => {
     const inv = state.inv;
-    const owner = verifiedOwner(), epoch = scopeEpoch, selection = state.choosing;
+    const owner = verifiedOwner(), selection = state.choosing, account = state.user;
+    let epoch = scopeEpoch;
     const currentScope = () => Boolean(state.features.catalogueConfirmed && owner && verifiedOwner() === owner && scopeEpoch === epoch
       && state.choosing === selection && !scopeMask && state.inv === inv && !document.hidden);
     const prior = orderInviteId(state.order) === inv?.id ? state.order : null;
@@ -3651,7 +3677,7 @@ async function checkout(event) {
     if (!state.features.catalogueConfirmed || (!state.features.checkoutEnabled && !(resume && state.features.resumeOnly))) return;
     if (!resume && (!state.publication || (prior && !['expired','failed','canceled','cancelled','terminated'].includes(checkoutStatus(prior)))
         || !invitationTitlePresent() || !(await ensureSaved()))) return;
-    if (state.inv !== inv) return;
+    if (!currentScope() || (!resume && (state.dirty || state.flight || state.uploading))) return;
     const displayedQuote = resume ? sandboxQuote(prior) : state.features.sandboxPrice;
     if (!displayedQuote) { tell('error', 'The checkout amount is unavailable. Check payment status before paying.'); return; }
     const phone = form.elements.namedItem('customerPhone');
@@ -3661,7 +3687,8 @@ async function checkout(event) {
     setCheckoutPhoneError();
     let data;
     try {
-      data = await api(invitePath(inv.id) + '/orders', { method: 'POST', json: {
+      data = await api(invitePath(inv.id) + '/orders', { method: 'POST',
+        headers: resume ? {} : { 'X-Reviewed-Draft-Version': String(inv.version) }, json: {
         customerPhone, ...(!resume && state.features.hostingOffer ? {hostingOfferKey:$('hosting-plan').value} : {}),
         ...(resume ? { resumeOrderId: orderId(prior) } : {}),
       } });
@@ -3680,6 +3707,10 @@ async function checkout(event) {
         if (active === recoveryFocus || active === document.body || form.contains(active)) phone.focus();
         return;
       }
+      if (confirmedNoOrder && error instanceof ApiError && error.data?.error === 'reviewed_draft_changed') {
+        tell('error', 'Your saved invitation changed. Reopen it and review the latest version before checkout.');
+        return;
+      }
       if (confirmedNoOrder && error instanceof ApiError && error.data.error === 'hosting_offer_changed') {
         clearCatalogueCapabilities();
         renderPublication();
@@ -3693,6 +3724,10 @@ async function checkout(event) {
         } catch {
           if (state.inv === inv) tell('error','Could not refresh pricing. Reload before placing an order.');
         }
+        return;
+      }
+      if (error instanceof ApiError && error.data?.error === 'RAZORPAY_AUTH_FAILED') {
+        tell('error', 'Razorpay could not authenticate this store. Contact support before retrying.');
         return;
       }
       const canFixPhoto = confirmedNoOrder
@@ -3788,14 +3823,39 @@ async function checkout(event) {
       try {
         const { razorpayTestCheckout } = await import('./razorpay-test-checkout.js');
         if (!currentScope() || state.order !== recorded) return;
+        let outcome;
         const result = await razorpayTestCheckout.launch({
           order: recorded, ownerId: owner, invitationId: inv.id, displayedQuote, eligible: true,
           isCurrent: current,
+          restoreScope: async () => {
+            const sameSelection = () => state.inv === inv && state.order === recorded &&
+              state.user === account && verifiedOwner() === owner && state.choosing === selection &&
+              !pendingCustomerSignOut && !document.hidden;
+            if (!sameSelection()) return;
+            const returningEpoch = scopeEpoch;
+            if (await revalidateDashboardScope() && sameSelection() && !scopeMask && scopeEpoch === returningEpoch)
+              epoch = returningEpoch;
+          },
           verify: async ({ orderId: id, evidence }) => {
             if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
-            return unwrap(await api(orderPath(id) + '/verify-razorpay', { method: 'POST', json: evidence }), 'order');
+            try {
+              const verified = unwrap(await api(orderPath(id) + '/verify-razorpay', { method: 'POST', json: evidence }), 'order');
+              outcome = 'verified';
+              return verified;
+            } catch (error) {
+              if (error?.status === 503 && error.data?.error === 'RAZORPAY_PAYMENT_UNCONFIRMED') {
+                outcome = 'capturing';
+                // One status check after the server cooldown. Never repeat a charge.
+                setTimeout(() => {
+                  if (currentScope() && state.order === recorded && !serverPaid(recorded))
+                    void refreshOrder(true).catch(showUnconfirmedPayment);
+                }, 31000);
+              }
+              throw error;
+            }
           },
-          reconcile: async ({ orderId: id }) => {
+          reconcile: async ({ orderId: id, reason }) => {
+            outcome = reason;
             if (!currentScope() || state.order !== recorded || id !== recorded.orderId) throw new ApiError(409, {});
             return unwrap(await api(orderPath(id), { method: 'POST', json: {} }), 'order');
           },
@@ -3806,9 +3866,15 @@ async function checkout(event) {
           state.orderChecked = true;
           state.paymentCheckNeedsRetry = result.order.status !== 'paid' && result.order.entitled !== true;
           renderPublication();
-          if (!state.paymentCheckNeedsRetry) { await refreshPublication(); return; }
+          if (!state.paymentCheckNeedsRetry) {
+            await refreshPublication();
+            if (outcome === 'verified' && currentScope() && state.order === result.order)
+              tell('status', 'Razorpay payment verified. You do not need to pay again.');
+            return;
+          }
         }
-        tell('status', 'Payment isn’t confirmed yet. Check this order before paying.');
+        const prefix = outcome === 'dismissed' ? 'Checkout closed. ' : outcome === 'failed' ? 'Payment failed. ' : '';
+        tell('status', prefix + 'Payment isn’t confirmed yet. Check this order before paying.');
       } catch {
         if (currentScope() && state.order === recorded) tell('status', 'Checkout isn’t confirmed. Check payment status before paying.');
       }

@@ -297,7 +297,28 @@ async function readMedia(env,request,invitation,id){
  }
  return new Response(request.method==='HEAD'?null:object.body,{headers:{...headers,'Content-Type':row.mime,'Content-Length':String(row.bytes),'Content-Disposition':'inline','Accept-Ranges':'none'}});
 }
-async function storeMedia(env,request,row){
+// An attempt is scoped to a verified owner and invitation. The media primary
+// key doubles as the receipt. Each competing writer uses its own private key.
+async function uploadAttempt(request,row){
+ const attempt=request.headers.get('X-Upload-Attempt');
+ if(attempt===null)return null;
+ if(!new RegExp('^'+ID+'$').test(attempt))fail(400,'invalid_upload_attempt');
+ const scope=JSON.stringify(['photo-v1',row.owner_id,row.id,attempt]);
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(scope)));
+ hash[6]=(hash[6]&15)|64;
+ hash[8]=(hash[8]&63)|128;
+ const hex=Array.from(hash.slice(0,16),b=>b.toString(16).padStart(2,'0')).join('');
+ return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+async function uploadReceipt(env,row,id,sha){
+ const media=await stmt(env,'SELECT * FROM media WHERE invitation_id=? AND id=?',row.id,id).first();
+ if(!media)return null;
+ if(sha && media.sha256!==sha)fail(409,'upload_attempt_conflict');
+ const object=await env.DRAFTS.head(media.storage_key);
+ if(!object||object.size!==media.bytes||object.customMetadata?.sha256!==media.sha256)fail(503,'upload_receipt_unavailable');
+ return {id,url:'/api/invitations/'+row.id+'/uploads/'+id,width:media.width,height:media.height};
+}
+async function storeMedia(env,request,row,attempt){
  const max=Number(env.MAX_UPLOAD_BYTES), dim=Number(env.MAX_IMAGE_DIMENSION), cap=Number(env.MAX_IMAGES_PER_INVITATION);
  if(!Number.isSafeInteger(max)||max<1||max>12_000_000||!Number.isSafeInteger(dim)||dim<1||dim>8192||!Number.isSafeInteger(cap)||cap<1||cap>64)fail(503,'upload_policy_not_configured');
  const bytes=await boundedBody(request,max);
@@ -305,12 +326,22 @@ async function storeMedia(env,request,row){
  const image=imageInfo(bytes);
  if(!image||request.headers.get('content-type')?.split(';')[0].trim()!==image.mime||image.width<1||image.height<1||image.width>dim||image.height>dim||image.width*image.height>16_000_000)fail(415,'invalid_image');
  if(image.mime==='image/png'&&!(await validPngScanlines(bytes)))fail(415,'invalid_image');
- const id=uuid(), key='owned/'+row.id+'/'+id+'.'+image.ext;
+ const id=attempt||uuid(), key='owned/'+row.id+'/'+(attempt?uuid():id)+'.'+image.ext;
  const sha=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).reduce((a,b)=>a+b.toString(16).padStart(2,'0'),'');
+ if(attempt){
+  const prior=await uploadReceipt(env,row,id,sha);
+  if(prior)return prior;
+ }
  // Write immutable private bytes before DB attachment. A crash may leave a private orphan, never an exposed asset.
  await env.DRAFTS.put(key,bytes,{httpMetadata:{contentType:image.mime},customMetadata:{sha256:sha}});
- const write=await stmt(env,'INSERT INTO media (id,invitation_id,storage_key,mime,bytes,width,height,sha256,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM media WHERE invitation_id=?)<?',id,row.id,key,image.mime,bytes.byteLength,image.width,image.height,sha,now(),row.id,cap).run();
- if(write.meta.changes!==1){await env.DRAFTS.delete(key);fail(409,'image_limit');}
+ const write=await stmt(env,'INSERT INTO media (id,invitation_id,storage_key,mime,bytes,width,height,sha256,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM media WHERE invitation_id=?)<? ON CONFLICT(id) DO NOTHING',id,row.id,key,image.mime,bytes.byteLength,image.width,image.height,sha,now(),row.id,cap).run();
+ if(write.meta.changes!==1){await env.DRAFTS.delete(key);
+  if(attempt){
+   const winner=await uploadReceipt(env,row,id,sha);
+   if(winner)return winner;
+  }
+  fail(409,'image_limit');
+ }
  return {id,url:'/api/invitations/'+row.id+'/uploads/'+id,width:image.width,height:image.height};
 }
 function publicAssetOrigin(env){
@@ -1066,6 +1097,11 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   }else{
    draft=normalized(input.draft,row.template_id);
    const pins=retainedDraftPins(row);if(pins)draft._versions=pins; // browser-supplied pins never select a renderer
+   // Never acknowledge an unsupported top-level Naadu edit as saved.
+   // Renderer pins are server-owned and remain ignored on input.
+   if(ordinaryNaaduV1Capability(row.template_id,pins??currentTemplatePins(row.template_id))&&
+      Object.keys(input.draft).some(key=>key!=='_versions'&&!Object.hasOwn(draft,key)))
+    fail(400,'invalid_invitation_content');
    // Match the ordinary Naadu V1 creation/editor timing rule on new saves.
    // Retain an inherited time-only value unchanged so legacy drafts stay
    // editable; a newly introduced/changed time needs a date. Do not alter
@@ -1087,12 +1123,18 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   const current=invitationDTO(await ownInvitation(env,row.id,owner));
   return asJSON({error:'version_conflict',...current},409);
  }
- if(action==='uploads'&&method==='POST'&&!child){
+ if(action==='uploads'&&!child&&(method==='POST'||(method==='GET'&&request.headers.has('X-Upload-Attempt')))){
   // Only the native session reader may establish production upload authority.
   // The existing same-origin and ownInvitation checks already ran. Deny
   // uniformly before reading the image body or touching storage.
   if((env.APP_ENV==='production'&&resolveIdentity!==getIdentity)||!privateDraftUploadAllowed(env,identity))fail(503,'upload_policy_not_configured');
-  return asJSON(await storeMedia(env,request,row),201);
+  const attempt=await uploadAttempt(request,row);
+  if(attempt&&identity.emailVerified!==true)fail(403,'verification_required');
+  if(method==='GET'){
+   const receipt=await uploadReceipt(env,row,attempt);
+   return receipt?asJSON(receipt):missing();
+  }
+  return asJSON(await storeMedia(env,request,row,attempt),201);
  }
  if(action==='uploads'&&read&&child)return readMedia(env,request,row.id,child);
  if(action==='previews'&&read&&!child){
@@ -1182,6 +1224,9 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    const quote=payments.razorpayTestCheckoutQuote(env,paymentOptions);
    if(!quote)fail(503,'RAZORPAY_TEST_UNAVAILABLE');
    if(quote.hostingOfferKey!==hostingOfferKey)fail(409,'hosting_offer_changed');
+   const reviewed=request.headers.get('X-Reviewed-Draft-Version');
+   if((env.LOCAL_TEST_MOUNT==='true'||reviewed!==null)&&reviewed!==String(row.draft_version))
+    fail(409,'reviewed_draft_changed');
    const issues=checkoutStorageIssues(env);
    if(issues.length)blockUnconfiguredCheckout(issues);
    const revision=await freeze(env,row,{checkout:true});

@@ -89,6 +89,7 @@ export function createRazorpayTestTransport(config,fetchImpl){
     !amount(value.amountPaisa)||value.currency!=='INR'||(known?!orderId(value.providerOrderId):value.providerOrderId!==null))return null;
   return {...value};
  };
+ const authFailed=Symbol();
  async function request(path,body){
   const controller=new AbortController();let timer;
   // Race also bounds a badly behaved injected transport; abort remains wired
@@ -100,6 +101,7 @@ export function createRazorpayTestTransport(config,fetchImpl){
     const r=await fetchImpl(base+path,{method:body?'POST':'GET',headers,redirect:'error',cache:'no-store',
       signal:controller.signal,...(body?{body:JSON.stringify(body)}:{})});
     if(controller.signal.aborted){discard(r?.body);return null;}
+    if(r?.status===401){discard(r.body);return authFailed;}
     return await boundedJson(r,controller.signal);
    }catch{return null;}
   })();
@@ -117,7 +119,9 @@ export function createRazorpayTestTransport(config,fetchImpl){
  }
  async function createOrder(value){
   const pin=pinCopy(value,false);if(!pin)return unavailable();
-  const row=normalizeOrder(await request('orders',{amount:pin.amountPaisa,currency:pin.currency,receipt:pin.receipt,partial_payment:false}));
+  const response=await request('orders',{amount:pin.amountPaisa,currency:pin.currency,receipt:pin.receipt,partial_payment:false});
+  if(response===authFailed)return {kind:'authentication_failed'};
+  const row=normalizeOrder(response);
   // A new successful create acknowledgement must be an unused order.
   if(!row||row.status!=='created'||row.amount_paid!==0)return unavailable();
   return recoverRazorpayTestOrder(pin,{...context,orders:{entity:'collection',count:1,items:[row]}});

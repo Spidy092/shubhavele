@@ -18,7 +18,7 @@ const root=fileURLToPath(new URL('../',import.meta.url)),dist=path.join(root,'di
 // D02 reviewed occasion scope is distinct from independent design/rights approval.
 // New Year catalogue presence is observed but not exercised as a launch design.
 // No public delivery/publishing, media, or physical-device acceptance claimed.
-test('ordinary native catalogue owner journey for implemented wedding designs beyond Naadu', {timeout:240000},async t=>{
+test('ordinary native catalogue owner journey for implemented launch categories', {timeout:240000},async t=>{
  let worker,origin,mf,browser;
  const outbound=[],contexts=new Set();
  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff'};
@@ -116,7 +116,7 @@ test('ordinary native catalogue owner journey for implemented wedding designs be
  assert.deepEqual(declared.map(x=>x.id).sort(),registry.map(x=>x.id).sort());
  for(const x of declared){const r=INVITATION_TEMPLATES[x.id];assert.equal(x.name,r.name);assert.equal(x.group,labels[r.category]);}
  t.diagnostic('Actual catalogue groups verified: '+JSON.stringify(Object.fromEntries([...new Set(declared.map(x=>x.group))].map(g=>[g,declared.filter(x=>x.group===g).length]))));
- const chosen=registry.filter(x=>x.category==='wedding'&&x.id!=='naadu');
+ const chosen=registry.filter(x=>x.category!=='new-year');
  const before=await count();
  const excluded=['payment_orders','payment_captures','entitlements','publication_jobs','publication_live','preview_grants','media'];
  const rowCounts=async()=>Promise.all(excluded.map(async table=>Number((await db.prepare('SELECT count(*) n FROM '+table).first()).n)));
@@ -130,17 +130,17 @@ test('ordinary native catalogue owner journey for implemented wedding designs be
   const row=await created.json();createdId=row.id;assert.ok(createdId);assert.equal(row.draft.templateId,design.id);
   assert.equal(creates.at(-1).templateId,design.id);assert.equal(creates.at(-1).expectedOwnerId,empty.ownerId);
   const baseline=await snapshot(createdId);assert.equal(baseline.owner,empty.ownerId);assert.equal(baseline.templateId,design.id);assert.deepEqual(baseline.draft,row.draft);
-  await expect(form).toBeVisible();await expect(page.locator('#chosen-template')).toHaveText(design.name);
+  await expect(form).toBeVisible();await expect(page.locator('#chosen-template')).toHaveText(['housewarming','baby-shower'].includes(design.category)?design.name+' · '+labels[design.category]:design.name);
   await expect(status).toHaveText('Saved');
   assert.equal(await form.locator('input[name*=rsvp i], input[name*=attendance i]').count(),0);
-  const wording='Fictional wedding for '+design.name;
+  const wording='Fictional celebration for '+design.name;
   const response=page.waitForResponse(match('/api/invitations/'+createdId,'PUT'));
   await title.fill(wording);await page.locator('#draft-save-primary').click();
   const ack=await response;assert.equal(ack.status(),200);const body=await ack.json();
   const committed=await snapshot(createdId);assert.equal(committed.version,baseline.version+1);assert.deepEqual(committed.draft,{...baseline.draft,title:wording});assert.equal(body.version,committed.version);
   await expect(status).toHaveText('Saved');await expect(version).toContainText('Saved draft version '+committed.version);
   await page.goto(origin+'/app/?invitation='+createdId,{waitUntil:'domcontentloaded'});await expect(title).toHaveValue(wording);await expect(status).toHaveText('Saved');
-  await expect(page.locator('#chosen-template')).toHaveText(design.name);await expect(version).toContainText('Saved draft version '+committed.version);
+  await expect(page.locator('#chosen-template')).toHaveText(['housewarming','baby-shower'].includes(design.category)?design.name+' · '+labels[design.category]:design.name);await expect(version).toContainText('Saved draft version '+committed.version);
   allowPreview=true;
   const previewResponse=first.waitForEvent('response',{predicate:match('/preview/'+createdId+'/')});
   const opened=first.waitForEvent('page');await preview.click();const tab=await opened;tab.on('pageerror',e=>errors.push(e.message));

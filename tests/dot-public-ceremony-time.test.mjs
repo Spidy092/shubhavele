@@ -56,7 +56,7 @@ test('both ordinary preview editors use field-specific validation and retain ato
     assert.match(source, /return instant && time !== undefined && venue !== undefined && dress !== undefined/);
     assert.match(source, /pairedPublicCeremonyField\(event\.target\.name, schedule\.length\)/);
     assert.match(source, /if \(paired\) field\(paired\)\.setCustomValidity\(''\)/);
-    assert.match(source, /if \(!form!\.reportValidity\(\) \|\| first === undefined \|\| second === undefined \|\| events\.some\(event => !event\)\) return;/);
-    assert.match(source, /const edition = read\(\);\s*if \(!edition\) \{[\s\S]*?return;\s*\}\s*render\(edition\);/);
+    assert.match(source, /if \(!\(report \? form!\.reportValidity\(\) : fields\.every\(input => input\.validity\.valid\)\) \|\| first === undefined \|\| second === undefined \|\| events\.some\(event => !event\)\) return;/);
+    assert.match(source, /try \{ edition = read\(\); \}\s*finally \{ reporting = false; \}\s*if \(!edition\) \{[\s\S]*?return;\s*\}\s*clearFeedback\(\);\s*render\(edition\);/);
   }
 });
