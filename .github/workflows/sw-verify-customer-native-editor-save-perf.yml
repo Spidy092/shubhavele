@@ -20,7 +20,7 @@ jobs:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = '35f25b986606c315f08b7a82b659c4bf548bcdba'
+          test "$(git rev-parse HEAD^)" = '139cf5da0de00ef3d0c3b1e580f47c381b77b732'
           test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-native-editor-save-perf.yml'
           test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
           test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
@@ -32,7 +32,7 @@ jobs:
           test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
           test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
           test "$(git hash-object 'tests/customer-approved-lab-performance.browser.mjs')" = '6627e7018bfeaab48e7c9402f85ea23da8270e94'
-          test "$(git hash-object 'tests/customer-native-editor-save-performance.browser.mjs')" = 'c8e1d8a377a1620706ecbf93b930cc06bf7231ec'
+          test "$(git hash-object 'tests/customer-native-editor-save-performance.browser.mjs')" = '1d0ec2c29642e28d9b2992c7a69baad3900f1acd'
           test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
           test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
           test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
