@@ -288,6 +288,9 @@ lookup.addEventListener('submit',e=>{e.preventDefault();void readCase(code.value
 refresh.addEventListener('click',()=>void readCase(displayed));
 get('support-check-again').addEventListener('click',()=>void check());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){privatePage.hidden=true;setCodeFormatGuidance(false);++epoch;}else void check()});
+// Returning focus can change the native account without a visibility event.
+// Start a fresh epoch even if another check is in progress.
+window.addEventListener('focus',()=>{if(document.visibilityState==='visible')void check()});
 window.addEventListener('pagehide',()=>{++epoch;owner=null;clearPrivate();privatePage.hidden=true});
 window.addEventListener('pageshow',e=>{if(e.persisted)void check()});
 void check();
