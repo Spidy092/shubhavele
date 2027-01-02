@@ -4215,8 +4215,16 @@ designCopyUI=createDesignCopyController({
   readContext:()=>{
     const inv=state.inv,owner=verifiedOwner();
     if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||inv.designCopyOwner!==owner||inv.designCopySelection!==state.choosing)return null;
-    return {inv,ownerId:owner,sourceId:inv.id,sourceVersion:inv.version,offer:inv.designCopy,epoch:scopeEpoch,selection:state.choosing,
-      blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||state.order&&orderInviteId(state.order)===inv.id||state.publication?.entitled||safeLocalUrl(state.publication?.url))};
+    const paid=inv.designCopy?.sourceKind==='paid-current-saved-draft';
+    let localPaid=false;
+    if(paid){try{
+      const origin=$('design-copy-panel')?.dataset.paidLocalOrigin,u=new URL(origin);
+      localPaid=u.origin===origin&&origin===location.origin&&u.protocol==='https:'&&['localhost','127.0.0.1'].includes(u.hostname)&&!state.features.teamTestCheckoutOnly&&!knownTeamContext;
+    }catch{}}
+    return {inv,ownerId:owner,sourceId:inv.id,sourceVersion:inv.version,offer:paid&&!localPaid?null:inv.designCopy,epoch:scopeEpoch,selection:state.choosing,
+      blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||
+        (paid?(!localPaid||createInFlight||authInFlight||state.returnedPaymentPhase||state.paymentCheckNeedsRetry||state.publicationUncertain):
+          (state.order&&orderInviteId(state.order)===inv.id||state.publication?.entitled||safeLocalUrl(state.publication?.url))))};
   },
   api,openInvitation:id=>openDashboardInvitation(id)
 });

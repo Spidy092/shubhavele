@@ -16,12 +16,17 @@ const copyTypes=['text','schedule','story','dress-code','travel','note'];
 const fieldList=(v,allowed)=>Array.isArray(v)&&v.length<=allowed.length&&new Set(v).size===v.length&&v.every(f=>allowed.includes(f));
 const sectionList=(v,allowed)=>Array.isArray(v)&&v.length<=32&&v.every(s=>keys(s,['id','type','enabled'])&&typeof s.id==='string'&&itemId.test(s.id)&&allowed.includes(s.type)&&typeof s.enabled==='boolean')&&new Set(v.map(s=>s.id)).size===v.length;
 const ceremonyList=v=>Array.isArray(v)&&v.length<=32&&v.every(c=>keys(c,['id','enabled'])&&typeof c.id==='string'&&itemId.test(c.id)&&typeof c.enabled==='boolean')&&new Set(v.map(c=>c.id)).size===v.length;
-const knownOffer=v=>keys(v,['targetTemplateId','sourceVersion'])&&v.targetTemplateId===target&&version(v.sourceVersion);
+const paidSource='paid-current-saved-draft';
+const offerKind=v=>v?.targetTemplateId===target&&version(v.sourceVersion)?
+ keys(v,['targetTemplateId','sourceVersion'])?'unpaid':keys(v,['targetTemplateId','sourceVersion','sourceKind'])&&v.sourceKind===paidSource?paidSource:null:null;
+const knownOffer=v=>Boolean(offerKind(v));
 const offerCurrent=c=>knownOffer(c?.offer)&&c.offer.sourceVersion===c.sourceVersion;
+const sameOffer=(a,b)=>offerKind(a)===offerKind(b)&&a?.sourceVersion===b?.sourceVersion&&a?.targetTemplateId===b?.targetTemplateId;
 const knownContext=c=>Boolean(c&&typeof c.ownerId==='string'&&c.ownerId&&validId(c.sourceId)&&version(c.sourceVersion));
-const sameContext=(a,b)=>knownContext(a)&&knownContext(b)&&a.ownerId===b.ownerId&&a.sourceId===b.sourceId&&a.sourceVersion===b.sourceVersion&&a.inv===b.inv&&a.epoch===b.epoch&&a.selection===b.selection&&!b.blocked;
+const sameContext=(a,b)=>knownContext(a)&&knownContext(b)&&a.ownerId===b.ownerId&&a.sourceId===b.sourceId&&a.sourceVersion===b.sourceVersion&&a.inv===b.inv&&a.epoch===b.epoch&&a.selection===b.selection&&!b.blocked&&sameOffer(a.offer,b.offer);
 function validPlan(v,c){
- if(!keys(v,['sourceId','sourceVersion','sourceTemplateId','targetTemplateId','targetPins','planRef','willCopy','staysInOriginal'])||
+ const paid=offerKind(c.offer)===paidSource;
+ if(!keys(v,['sourceId','sourceVersion','sourceTemplateId','targetTemplateId','targetPins','planRef','willCopy','staysInOriginal',...(paid?['sourceKind']:[])])||paid&&v.sourceKind!==paidSource||
     v.sourceId!==c.sourceId||v.sourceVersion!==c.sourceVersion||v.sourceTemplateId!=='naadu'||v.targetTemplateId!==target||
     !keys(v.targetPins,['schema','template','renderer'])||v.targetPins.schema!==1||v.targetPins.template!==1||v.targetPins.renderer!==1||
     typeof v.planRef!=='string'||!ref.test(v.planRef))return false;
@@ -32,12 +37,26 @@ function validPlan(v,c){
     w.sections.length+s.sections.length<=32&&!w.sections.some(item=>s.sections.some(other=>other.id===item.id))))return false;
  // The server supplies the exact IDs; current saved row order is used only
  // for recognizable display numbering, never to infer what can be copied.
- const sections=c.inv.draft.sections,ceremonies=c.inv.draft.ceremonies;
+ const draft=c.inv.draft,sections=draft.sections,ceremonies=draft.ceremonies;
+ if(paid){
+   if(!Array.isArray(sections)||!Array.isArray(ceremonies)||![...copyFields,...stayFields].every(f=>typeof draft[f]==='string')||sections.some(x=>!x||typeof x.imageAssetId!=='string'||typeof x.imageAlt!=='string'||!Array.isArray(x.images)))return false;
+   const textOnly=x=>copyTypes.includes(x.type)&&!x.imageAssetId&&!x.imageAlt&&!x.images.length;
+   const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+   const section=x=>({id:x.id,type:x.type,enabled:x.enabled}),ceremony=x=>({id:x.id,enabled:x.enabled});
+   return eq(w.fields,copyFields.filter(f=>draft[f]!==''))&&eq(s.fields,stayFields.filter(f=>draft[f]!==''))&&
+     eq(w.sections.map(section),sections.filter(textOnly).map(section))&&eq(s.sections.map(section),sections.filter(x=>!textOnly(x)).map(section))&&eq(s.ceremonies.map(ceremony),ceremonies.map(ceremony));
+ }
  return Array.isArray(sections)&&Array.isArray(ceremonies)&&
     [...w.sections,...s.sections].every(item=>sections.some(row=>row.id===item.id))&&
     s.ceremonies.every(item=>ceremonies.some(row=>row.id===item.id));
 }
-const validPending=(v,c)=>keys(v,['sourceId','sourceVersion','targetTemplateId','planRef','copyIntentId'])&&v.sourceId===c.sourceId&&version(v.sourceVersion)&&v.targetTemplateId===target&&typeof v.planRef==='string'&&ref.test(v.planRef)&&typeof v.copyIntentId==='string'&&intentId.test(v.copyIntentId);
+const pendingKind=v=>Object.hasOwn(v??{},'sourceKind')?v.sourceKind===paidSource?paidSource:null:'unpaid';
+const validPending=(v,c)=>Boolean(pendingKind(v))&&keys(v,['sourceId','sourceVersion','targetTemplateId','planRef','copyIntentId',...(pendingKind(v)===paidSource?['sourceKind']:[])])&&v.sourceId===c.sourceId&&version(v.sourceVersion)&&v.targetTemplateId===target&&typeof v.planRef==='string'&&ref.test(v.planRef)&&typeof v.copyIntentId==='string'&&intentId.test(v.copyIntentId);
+const compatiblePending=(v,c)=>validPending(v,c)&&offerCurrent(c)&&pendingKind(v)===offerKind(c.offer)&&(pendingKind(v)!==paidSource||v.sourceVersion===c.sourceVersion);
+const copyPath=(c,kind=offerKind(c.offer))=>'/api/invitations/'+encodeURIComponent(c.sourceId)+'/design-copy'+(kind===paidSource?'/paid-source':'');
+const scopedHeaders=c=>({'x-invitation-context':encodeURIComponent(c.ownerId)});
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
+const identical=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 const validReceipt=(v,c)=>keys(v,['invitationId','version','replayed'])&&validId(v.invitationId)&&v.invitationId!==c.sourceId&&v.version===1&&typeof v.replayed==='boolean';
 
 export function createDesignCopyController({doc=document,readContext,api,openInvitation,makeIntent=()=>crypto.randomUUID()}){
@@ -92,7 +111,8 @@ export function createDesignCopyController({doc=document,readContext,api,openInv
      abandonPlan();show(panel,false);return;
    }
    if(plan&&(!sameContext(planContext,c)||!offerCurrent(c)))abandonPlan();
-   const pending=readPending(c),receipt=receipts.get(sourceKey(c)),eligible=offerCurrent(c);
+   const pending=readPending(c),receipt=receipts.get(sourceKey(c)),eligible=offerCurrent(c),paid=offerKind(c.offer)===paidSource;
+   const retryCompatible=Boolean(pending.value&&compatiblePending(pending.value,c));
    const relevant=eligible||knownOffer(c.offer)||Boolean(pending.value||pending.invalid||receipt);
    if(!relevant){abandonPlan();show(panel,false);return;}
    show(panel,true);
@@ -103,30 +123,39 @@ export function createDesignCopyController({doc=document,readContext,api,openInv
    show(planPanel,showPlan);
    show(review,eligible&&!pending.value&&!pending.invalid&&!receipt&&!showPlan&&!checkingHere);
    review.disabled=Boolean(c.blocked||busy);
+   text(review,paid?'Review copying this paid invitation':'Review a new design copy');
    show(cancel,Boolean((showPlan||checkingHere)&&!submittingHere));cancel.disabled=false;
    confirm.disabled=Boolean(!showPlan||c.blocked||busy);
-   show(retry,Boolean(pending.value&&!receipt&&eligible&&!submittingHere));retry.disabled=Boolean(c.blocked||busy);
+   show(retry,Boolean(retryCompatible&&!receipt&&!submittingHere));retry.disabled=Boolean(c.blocked||busy);
    show(open,Boolean(receipt));open.disabled=Boolean(c.blocked||busy);
    panel.setAttribute('aria-busy',String(Boolean(checkingHere||submittingHere)));
    let note=feedback?.key===sourceKey(c)?feedback.value:'';
    if(receipt)note='Your new unpaid draft was created. The original is unchanged. Nothing has been published or charged.';
    else if(pending.invalid)note='A previous copy reference is unavailable. Refresh My Invitations before trying again.';
    else if(submittingHere)note='Creating the separate unpaid draft. Keep this tab open.';
-   else if(pending.value&&!eligible)note='The original is unchanged. A previous copy may already be in My Invitations. Refresh the invitation list; a new attempt is unavailable.';
+   else if(pending.value&&!retryCompatible)note='The original is unchanged. A previous copy may already be in My Invitations. Refresh the invitation list; a new attempt is unavailable.';
    else if(pending.value)note=note||'The previous copy request is unconfirmed. Check the same attempt before creating another draft.';
    else if(c.blocked)note='Finish saving or resolving changes before reviewing a new copy.';
    else if(!eligible)note='Use Reload selected draft to check a new copy of the current saved version.';
    else if(checkingHere)note='Checking what will carry over to the separate draft…';
-   else if(showPlan)note=note||'Review these details before creating a separate unpaid draft.';
-   else if(!note)note='Keep this invitation and review what would carry over to Classic Ivory.';
+   else if(showPlan)note=note||(paid?'Review the current private saved draft. The paid original and its published invitation, links and hosting remain unchanged; the new draft is unpaid.':'Review these details before creating a separate unpaid draft.');
+   else if(!note)note=paid?'Copy the current private saved draft into a new unpaid draft. This does not change the paid original, links or hosting, or copy payment or approval.':'Keep this invitation and review what would carry over to Classic Ivory.';
    text(status,note);
+ }
+ async function verifyPaidSource(c){
+   const session=await api('/api/auth/get-session?disableCookieCache=true');
+   if(!current(c)||session?.user?.id!==c.ownerId||session.user.emailVerified!==true)return false;
+   const detail=await api('/api/invitations/'+encodeURIComponent(c.sourceId),{headers:scopedHeaders(c)});
+   return current(c)&&detail?.id===c.sourceId&&detail.version===c.sourceVersion&&sameOffer(detail.designCopy,c.offer)&&identical(detail.draft,c.inv.draft);
  }
  async function check(){
    const c=readContext();
    if(!knownContext(c)||!offerCurrent(c)||c.blocked||checking||submitting||readPending(c).value||readPending(c).invalid||receipts.has(sourceKey(c)))return;
    abandonPlan();feedback=null;const attempt={context:c};checking=attempt;render();
    try{
-     const result=await api('/api/invitations/'+encodeURIComponent(c.sourceId)+'/design-copy?draftVersion='+c.sourceVersion+'&targetTemplateId='+target);
+     if(offerKind(c.offer)===paidSource&&!await verifyPaidSource(c)){if(checking===attempt&&current(c))message(c,'The current saved paid source could not be confirmed. Reload the selected invitation.');return;}
+     if(checking!==attempt||!current(c))return;
+     const result=await api(copyPath(c)+'?draftVersion='+c.sourceVersion+'&targetTemplateId='+target,offerKind(c.offer)===paidSource?{headers:scopedHeaders(c)}:undefined);
      if(checking!==attempt||!current(c))return;
      if(!validPlan(result,c)){message(c,'The copy details could not be confirmed. Check again before creating a draft.');return;}
      plan=result;planContext=c;describe(result.willCopy,will,c);describe(result.staysInOriginal,stays,c);
@@ -138,11 +167,16 @@ export function createDesignCopyController({doc=document,readContext,api,openInv
    if(checking&&sourceKey(checking.context)===sourceKey(c))checking=null;
    abandonPlan();message(c,'Review cancelled. Your original draft is unchanged.');render();stayHere(cancel,review);
  }
- async function send(c,pending){
-   if(!knownContext(c)||!offerCurrent(c)||c.blocked||!validPending(pending,c)||submitting||checking)return;
+ async function send(c,pending,freshPaid=false){
+   if(!knownContext(c)||!offerCurrent(c)||c.blocked||!compatiblePending(pending,c)||submitting||checking)return;
    const attempt={context:c,pending};submitting=attempt;feedback=null;abandonPlan();render();
    try{
-     const result=await api('/api/invitations/'+encodeURIComponent(c.sourceId)+'/design-copy',{method:'POST',json:{
+     if(pendingKind(pending)===paidSource){
+       if(!await verifyPaidSource(c)){if(current(c))message(c,freshPaid?'The current saved paid source could not be confirmed. Nothing was sent.':'The earlier copy remains unconfirmed. Reload the same paid source before checking again.');return;}
+       if(submitting!==attempt||!current(c))return;
+       if(freshPaid&&!persist(c,pending)){message(c,'Could not keep a safe retry reference in this tab. Nothing was sent.');return;}
+     }
+     const result=await api(copyPath(c,pendingKind(pending)),{method:'POST',...(pendingKind(pending)===paidSource?{headers:scopedHeaders(c)}:{}),json:{
        draftVersion:pending.sourceVersion,targetTemplateId:pending.targetTemplateId,planRef:pending.planRef,copyIntentId:pending.copyIntentId,
        expectedOwnerId:c.ownerId,reviewed:true}});
      if(submitting!==attempt||!current(c)||!matchingSource(c))return;
@@ -159,13 +193,14 @@ export function createDesignCopyController({doc=document,readContext,api,openInv
    if(!plan||!sameContext(planContext,c)||!current(c)||submitting||checking||readPending(c).value||readPending(c).invalid)return;
    let id;try{id=makeIntent();}catch{}
    if(typeof id!=='string'||!intentId.test(id)){message(c,'Could not create a safe retry reference. Nothing was sent.');render();return;}
-   const value={sourceId:c.sourceId,sourceVersion:c.sourceVersion,targetTemplateId:target,planRef:plan.planRef,copyIntentId:id};
+   const value={sourceId:c.sourceId,sourceVersion:c.sourceVersion,targetTemplateId:target,planRef:plan.planRef,copyIntentId:id,...(offerKind(c.offer)===paidSource?{sourceKind:paidSource}:{})};
+   if(offerKind(c.offer)===paidSource){void send(c,value,true);return;}
    if(!persist(c,value)){message(c,'Could not keep a safe retry reference in this tab. Nothing was sent.');render();return;}
    void send(c,value);
  }
  function retryCopy(){
    const c=readContext();if(!knownContext(c)||!offerCurrent(c)||c.blocked)return;
-   const pending=readPending(c).value;if(pending)void send(c,pending);
+   const pending=readPending(c).value;if(pending&&compatiblePending(pending,c))void send(c,pending);
  }
  review.addEventListener('click',()=>void check());
  cancel.addEventListener('click',cancelReview);

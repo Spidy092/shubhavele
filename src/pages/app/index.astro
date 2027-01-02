@@ -28,6 +28,10 @@ const designSwitchLocal=publicBuild.target==='apex-primary'&&process.env.SHUBHAV
  process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.INVITATION_DESIGN_SWITCH_LOCAL==='true'&&
  process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
  typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
+const paidCopyLocal=publicBuild.target==='apex-primary'&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
+ process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.INVITATION_DESIGN_COPY_LOCAL==='true'&&process.env.INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL==='local-v1'&&
+ process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&
+ typeof switchOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(switchOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 const guestbookOrigin=process.env.APP_ORIGIN;
@@ -430,7 +434,7 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
             <h2 id="customer-suggestion-status-heading">Optional suggestions</h2>
             <ul id="customer-suggestion-status-rows" class="studio-link-list"></ul>
           </section>
-          <section class="studio-card" id="design-copy-panel" aria-labelledby="design-copy-heading" hidden>
+          <section class="studio-card" id="design-copy-panel" data-paid-local-origin={paidCopyLocal ? switchOrigin : undefined} aria-labelledby="design-copy-heading" hidden>
             <h2 id="design-copy-heading">Try a compatible design</h2>
             <p class="studio-small">Keep this invitation. Review what will carry over before creating a separate unpaid draft in Classic Ivory.</p>
             <p id="design-copy-status" class="studio-small" role="status"></p>
