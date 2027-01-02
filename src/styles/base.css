@@ -57,3 +57,16 @@ img{display:block;width:100%;height:auto}
   color: inherit;
   cursor: pointer;
 }
+
+/* Keep narrow studio screens readable without waiting for two web fonts.
+   The invitation proof retains its design typography. */
+@media (max-width: 760px) {
+  html.studio-shell {
+    --sans: system-ui, "Noto Sans Kannada", sans-serif;
+    --serif: Georgia, "Noto Sans Kannada", serif;
+  }
+  .studio-shell #customer-paper {
+    --sans: "DM Sans Variable", "Noto Sans Kannada", Arial, sans-serif;
+    --serif: "Cormorant Garamond Variable", "Noto Sans Kannada", serif-fallback, Georgia, serif;
+  }
+}

@@ -77,3 +77,39 @@ for(const width of [320,390])test('Ordinary saved dashboard at native default32,
  assert.deepEqual(writes,[]);assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  t.diagnostic(JSON.stringify({width,root:geo.root,document:geo.document,measured:geo.count,duplicateDescriptions:descriptors,keyboard:'Tab between saved drafts; Enter selects design without creation'}));
 });
+
+test('cold dashboard discards verified cards on page hide before studio mounts',async t=>{
+ const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+ const errors=[],reads=[];
+ let signedIn=true,release;
+ const gate=new Promise(done=>{release=done;});
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url()),p=u.pathname;
+  if(u.origin!==origin||req.method()!=='GET'){errors.push(p);return route.abort();}
+  if(p==='/api/auth/capabilities')return route.fulfill({json:{password:true}});
+  if(p==='/api/auth/get-session')return route.fulfill({json:signedIn?{user:owner}:{}});
+  if(p==='/api/templates')return route.fulfill({json:{templates:catalogue,invitationCreateIntentVersion:1}});
+  if(p==='/api/invitations'){
+   reads.push([req.headers()['x-invitation-context'],req.headers()['x-invitation-list-view']]);
+   return route.fulfill({json:{ownerId:owner.id,invitations:records,pageCursor:null,nextCursor:null}});
+  }
+  if(p==='/app/studio.js')await gate;
+  if(p==='/app/')return route.fulfill({path:resolve(dist,'app/index.html')});
+  if(/^\/(?:app|_astro)\/[\w.-]+\.(?:js|css|woff2?)$/.test(p))return route.fulfill({path:resolve(dist,'.'+p)});
+  return route.abort();
+ });
+ const receipt=page.waitForResponse(origin+'/api/invitations',{timeout:10000});
+ await page.goto(origin+'/app/',{waitUntil:'commit'});
+ try{
+  await receipt;
+  signedIn=false;
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+ }finally{release();}
+ await expect(page.locator('#auth-form')).toBeVisible();
+ await expect(page.locator('#invite-list button')).toHaveCount(0);
+ assert.deepEqual(reads,[[owner.id,'cards-v1']]);
+ assert.deepEqual(errors,[]);
+});

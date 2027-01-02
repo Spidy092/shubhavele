@@ -178,10 +178,23 @@ test('D23 approved local cold-route engineering roster, five per profile and rou
    assert.deepEqual(outside,[]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
   }finally{await closeCtx(ctx);}
  }
+ const misses=[];
  assert.equal(samples.length,30);assert.equal(creates.length,1);assert.equal(puts.length,1);
  for(const profile of profiles)for(const route of routes){
   const runs=samples.filter(s=>s.profile.name===profile.name&&s.route===route);assert.equal(runs.length,5);
   const summarize=(field,target=null)=>{const values=runs.map(x=>x[field]).filter(Number.isFinite).sort((a,b)=>a-b);return {n:values.length,median:values.length===5?values[2]:null,worst:values.length?values.at(-1):null,target:profile.name==='mobile-engineering'?target:null,comparison:profile.name==='mobile-engineering'&&target!==null&&values.length===5?(values[2]<=target&&values[4]<=target?'median-and-worst-within':'outside'):'not-complete-or-control'};};
-  t.diagnostic('D23_SUMMARY '+JSON.stringify({profile:profile.name,route,lcp:summarize('lcp',targets.lcp),cls:summarize('cls',targets.cls),eventTimingProxy:summarize('eventLatency',targets.eventLatency),visible:summarize('visibleMs'),clickToVisible:summarize('clickToVisibleMs'),clickProcessing:summarize('clickProcessingMs')}));
+  const summary={profile:profile.name,route,lcp:summarize('lcp',targets.lcp),cls:summarize('cls',targets.cls),eventTimingProxy:summarize('eventLatency',targets.eventLatency),visible:summarize('visibleMs'),clickToVisible:summarize('clickToVisibleMs'),clickProcessing:summarize('clickProcessingMs')};
+  t.diagnostic('D23_SUMMARY '+JSON.stringify(summary));
+  if(profile.name==='mobile-engineering'){
+   const metrics=route==='private-preview'?['lcp','cls']:['lcp','cls','eventTimingProxy'];
+   for(const metric of metrics){
+    const result=summary[metric];
+    if(result.comparison!=='median-and-worst-within'){
+     misses.push({route,metric,observations:result.n,worst:result.worst,target:result.target});
+    }
+   }
+  }
  }
+ // Report all routes before failing so a regression cannot look like a pass.
+ if(process.env.CUSTOMER_CHECK_LAB_BUDGET==='1')assert.deepEqual(misses,[],'Mobile lab budget exceeded or samples missing');
 });

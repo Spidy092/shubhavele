@@ -11,6 +11,7 @@
     "check": "astro check",
     "test:customer": "node --test tests/application.test.mjs tests/auth-workerd.integration.mjs tests/auth-email-retry.test.mjs tests/customer-invitations.test.mjs tests/payment-sandbox.test.mjs tests/payment-cron-diagnostics.workerd.test.mjs tests/publication.test.mjs tests/publication.workerd.test.mjs tests/customer-journey.workerd.mjs tests/local-claim.test.mjs tests/template-version.test.mjs tests/paid-revision-pin.test.mjs tests/paid-revision-pin.workerd.mjs tests/dev03-design-source-inventory.test.mjs tests/woodland-birthday-parity.test.mjs",
     "test:customer:browser": "node tests/customer-renderer-browser.mjs",
+    "test:customer:scenarios": "node tools/rehearsal/customer-scenarios.mjs",
     "razorpay:dev": "node --env-file=.env tools/rehearsal/razorpay-dev.mjs"
   },
   "type": "module",

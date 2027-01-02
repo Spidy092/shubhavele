@@ -89,10 +89,9 @@ test('actual local Naadu V8 Customer create edit review and immutable artifact w
   if(name==='V1')assert.equal(done.draft._versions,undefined);else assert.deepEqual(done.draft._versions,pins);
   const data=await json(await send(on,api(done.id)),200);assert.equal(data.formalManifest,undefined);assert.deepEqual(data.draft,done.draft);
   const html=await previewHtml(worker,done.id);assert.equal(await previewHtml(on,done.id),html);
-  // Existing ordinary Naadu preview retains its original compare notice
-  // on these legacy records, not the formal dispatcher.
+  // Only V1 has a reviewed Classic Ivory pairing. V4 stays on its own renderer.
   const legacyNotice={href:previewPath(done.id)+'?compare=classic-ivory&v='+done.version,targetName:'Classic Ivory'};
-  assert.equal(html,renderInvitationHtml({...done.draft,_versions:pins},{preview:true,ownerComparison:legacyNotice}));
+  assert.equal(html,renderInvitationHtml({...done.draft,_versions:pins},{preview:true,ownerComparison:name==='V1'?legacyNotice:undefined}));
   assert.ok(!html.includes('Formal review not established'));
   oldRecords.push({id:done.id,row:await stored(done.id),html});
  }
@@ -239,7 +238,10 @@ test('actual local Naadu V8 Customer create edit review and immutable artifact w
   ]);
   assert.equal(await list.request().headerValue('x-invitation-context'),encodeURIComponent(owner.id));
   assert.equal(list.status(),200);const items=await list.json();assert.equal(items.ownerId,owner.id);
-  const listed=items.invitations.find(x=>x.id===blank.id);assert.equal(listed.version,version);assert.deepEqual(listed.draft,expected);
+  const listed=items.invitations.find(x=>x.id===blank.id);assert.equal(listed.version,version);
+  assert.equal(items.view,'cards-v1');assert.equal(listed.formalCandidate,true);
+  assert.equal(listed.title,expected.title);assert.equal(listed.templateId,expected.templateId);
+  assert.equal(Object.hasOwn(listed,'draft'),false); // Full bytes are checked on the owned detail below.
   assert.equal(detail.status(),200);const loaded=await detail.json();assert.equal(loaded.version,version);
   assert.deepEqual(loaded.formalManifest,NAADU_FORMAL_V8_MANIFEST);assert.deepEqual(loaded.draft,expected);
   await expect(panel(formal)).toBeVisible({timeout:20000});
@@ -356,6 +358,13 @@ test('actual local Naadu V8 Customer create edit review and immutable artifact w
  for(const table of ['payment_orders','payment_captures','entitlements','publication_jobs','publication_live','preview_grants','media'])assert.equal(await count(table),0,table);
  assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[]);
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
- assert.ok(blocked.every(x=>x.startsWith('GET '+origin+'/brand/')),JSON.stringify(blocked));
+ // Artwork remains blocked. Only the same-origin compiled catalogue and
+ // brand assets are expected, never an uploaded file or external resource.
+ for(const entry of new Set(blocked)){
+  assert.ok(entry.startsWith('GET '+origin+'/'),entry);
+  const asset=entry.slice(('GET '+origin+'/').length);
+  assert.match(asset,/^(?:brand|art)\/[a-z0-9-]+\.webp$/);
+  assert.ok((await stat(resolve(dist,asset))).isFile(),asset);
+ }
  t.diagnostic('Actual mounted local formal V8 owner '+writes.length+' exact native ACKs, two deliberate reviewed versions, two private immutable revision artifacts, stale canonical venue review rejected, V1/V4 and gate-off preserved, zero publication or financial rows.');
 });

@@ -1,8 +1,7 @@
-import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
-import * as designCopyModule from './design-copy.js';
-const {createDesignCopyController}=designCopyModule;
+let formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor;
+let designCopyModule = {};
 const normalizeCustomerTemplateSwitchMarker=v=>typeof designCopyModule.normalizeCustomerTemplateSwitchMarker==='function'?designCopyModule.normalizeCustomerTemplateSwitchMarker(v):null;
-import * as customerPlanningModule from './customer-planning.js';
+let planningLoad = null;
 import * as customerRegistrationPresentation from './customer-registration-presentation.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
 import { customerPaymentPresentation } from './customer-payment-presentation.js';
@@ -131,12 +130,16 @@ async function api(path, { method = 'GET', json, body, headers = {}, designSwitc
     options.body = body;
   }
   const res = await fetch(path, options);
+  return await readApiResponse(path, res);
+  }finally{if(mutation)customerMutationRequests--;}
+}
+async function readApiResponse(path,res) {
+  if (!res) throw new ApiError(503, {});
   const data = (res.headers.get('content-type') || '').includes('application/json')
     ? await res.json().catch(() => null) : null;
   if (!res.ok) throw new ApiError(res.status, data);
   if (data == null && res.status !== 204 && path !== '/api/auth/get-session') throw new ApiError(502, {});
   return data;
-  }finally{if(mutation)customerMutationRequests--;}
 }
 function safeLocalUrl(value) {
   try {
@@ -653,23 +656,29 @@ async function checkReturnedPayment({ requested = false } = {}) {
   }
 }
 let sessionLoadGeneration = 0;
-async function loadSession(resolved, refreshCatalogue = false) {
+async function loadSession(resolved, refreshCatalogue = false, initialCatalogue = null, reads = null) {
   const sessionLoad = ++sessionLoadGeneration;
   const priorOwner = state.user?.id;
   let result = resolved;
   if (resolved === undefined) {
-    try { result = await api('/api/auth/get-session'); }
+    try { result = reads ? await readApiResponse('/api/auth/get-session',await reads.session) : await api('/api/auth/get-session'); }
     catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
   }
+  if (initialCatalogue) await initialCatalogue;
   if (sessionLoad !== sessionLoadGeneration) return;
   state.user = result?.user?.id ? result.user : null;
+  // The cold dashboard has no previous owner to clear. Start its bounded
+  // list read before building the template picker and account controls.
+  const firstList = initialCatalogue && !priorOwner && verifiedOwner() ? loadInvites({reads}).catch(() => false) : null;
   const accountChanged = Boolean(priorOwner && priorOwner !== state.user?.id);
   if (refreshCatalogue || accountChanged || (priorOwner && state.user?.emailVerified !== true)) {
     ++catalogueRequest; catalogueStatus = 'idle'; createIntentAvailable = false; knownTeamContext = false;
     clearCatalogueCapabilities();
   }
-  if (state.user?.id !== priorOwner || state.user?.emailVerified !== true) {
-    clearCustomerDraftView();createNotice='';renderTemplateSelect();
+  if (initialCatalogue || state.user?.id !== priorOwner || state.user?.emailVerified !== true) {
+    // First boot has no previous owner view to dispose or editor to reset.
+    if (!initialCatalogue || priorOwner || state.inv) clearCustomerDraftView();
+    createNotice='';renderTemplateSelect();
     state.saveConflict = null;
     state.conflictRetained = null;
     renderSaveConflict();
@@ -744,10 +753,13 @@ async function loadSession(resolved, refreshCatalogue = false) {
   }
   try {
   // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
-  let operator = null;
-  try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
-  if (sessionLoad !== sessionLoadGeneration) return;
+  const operatorRead = api('/api/auth/operator-capabilities').catch(() => null);
   if (!adminEntry && (refreshCatalogue || accountChanged)) await loadCatalogue();
+  if (sessionLoad !== sessionLoadGeneration) return;
+  // The verified owner's list is independent of optional operator navigation.
+  // Keep the admin redirect free of invitation reads.
+  const listRead = adminEntry ? null : firstList ?? loadInvites().catch(() => false);
+  const operator = await operatorRead;
   if (sessionLoad !== sessionLoadGeneration) return;
   const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
   show($('operator-mfa-entry'), ownerCapability);
@@ -757,8 +769,7 @@ async function loadSession(resolved, refreshCatalogue = false) {
     return;
   }
   accountPanel(false);
-  try { await loadInvites(); }
-  catch { /* explicit adjacent invitation-list error and retry */ }
+  await listRead; // Errors have an adjacent list retry.
   if (sessionLoad !== sessionLoadGeneration) return;
   if (returnedOrder) {
     await checkReturnedPayment();
@@ -1204,24 +1215,24 @@ function clearCatalogueCapabilities() {
   rsvpAggregateUI?.clear();
   renderPublicOffer();
 }
-async function loadCatalogue() {
+async function loadCatalogue({boot = false, reads = null} = {}) {
   if (catalogueStatus === 'loading') return false;
   const request = ++catalogueRequest, owner = state.user?.id;
   const current = () => request === catalogueRequest && owner === state.user?.id;
   catalogueStatus = 'loading'; createIntentAvailable = false; clearCatalogueCapabilities();
-  renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
+  if (!boot) { renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut(); }
   // Bound only this ordinary catalogue read, including the response body.
-  const controller=new AbortController();
+  const controller=reads?.controller ?? new AbortController();
   let timedOut=false;
   const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
   try {
-    const res=await fetch('/api/templates',{
+    const res=reads ? await reads.catalogue : await fetch('/api/templates',{
       method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{Accept:'application/json'},signal:controller.signal
     });
-    if(!res.ok){
-      void res.body?.cancel().catch(()=>{});
-      throw new ApiError(res.status,{});
+    if(!res?.ok){
+      void res?.body?.cancel().catch(()=>{});
+      throw new ApiError(res?.status ?? 503,{});
     }
     const data=(res.headers.get('content-type')||'').includes('application/json')
       ? await res.json().catch(()=>null) : null;
@@ -1249,7 +1260,8 @@ async function loadCatalogue() {
     clearCatalogueCapabilities(); state.templates = []; catalogueStatus = 'error';
   } finally { clearTimeout(deadline); }
   if (!current()) return false;
-  renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
+  if (!boot) renderTemplateSelect();
+  renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
   renderPublicOffer();
   renderGuestbookOwner();rsvpAggregateUI?.render();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
@@ -1355,7 +1367,7 @@ function upsertVerifiedInvite(item){
   if(at<0)state.invites.unshift(item);else state.invites[at]=newestVerifiedInvite(state.invites[at],item);
 }
 const validInviteCursor=value=>typeof value==='string'&&/^[0-9]{1,16}:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
-async function loadInvites({more=false}={}) {
+async function loadInvites({more=false,reads=null}={}) {
   const owner=verifiedOwner(); if (!owner) return false;
   if(inviteListOwner!==owner){state.invites=[];inviteListOwner=owner;inviteListCursor=null;inviteListPaged=false;}
   if(more&&(!inviteListCursor||inviteListStatus==='loading'||inviteListStatus==='loading-more'))return false;
@@ -1363,15 +1375,17 @@ async function loadInvites({more=false}={}) {
   const before=more?inviteListCursor:null,generation=++inviteListRequest;
   inviteListStatus=more?'loading-more':'loading';renderInvites();
   // Bound only this saved-list read, including the response body.
-  const controller=new AbortController();
+  const controller=reads?.controller ?? new AbortController();
   let timedOut=false;
   const deadline=setTimeout(()=>{timedOut=true;controller.abort();},10000);
   try {
     const path='/api/invitations'+(before?'?before='+encodeURIComponent(before):'');
-    const res=await fetch(path,{
+    const cards = reads && !more ? await reads.cards : null;
+    const res = cards?.owner === owner && cards.view === INVITATION_CARDS_VIEW ? await cards.result : await fetch(path,{
       method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{Accept:'application/json','x-invitation-context':encodeURIComponent(owner),'x-invitation-list-view':INVITATION_CARDS_VIEW},signal:controller.signal
     });
+    if(!res)throw new ApiError(503,{});
     if([401,403].includes(res.status)){
       void res.body?.cancel().catch(()=>{});
       throw new ApiError(res.status,{});
@@ -1519,7 +1533,7 @@ const formalCandidate = (inv = state.inv) => {
 const formalContext = inv => ({projectId:inv.id,pins:inv.draft._versions,manifest:inv.formalManifest,localEnabled:Boolean(inv.formalManifest),draft:inv.draft});
 // Cached pre-formal markup can run the newer stable editor script. A manifest
 // and technical bridge do not make missing required controls editable.
-const formalShellReady = () => Boolean(formalContract() && [
+const formalShellReady = () => Boolean(formalEditorAvailable && formalContract() && [
   'formal-editor-unavailable','formal-sections-panel','formal-review-panel','formal-review-status',
   'formal-review-check','formal-review-record','formal-sharing-panel','formal-share-controls',
   'formal-permanent-controls','formal-release-note'
@@ -1695,6 +1709,13 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     let item;try{item=unwrap(boundedOrdinaryDetail
       ?await readOrdinaryDashboardInvitation(id,owner)
       :await api(invitePath(id),{headers:owner?{'x-invitation-context':encodeURIComponent(owner)}:{}}),'invitation');}catch(error){if(!current())return false;throw error;}
+    if(!current())return false;
+    // Resolve optional editor tools only on an owned detail. Recheck scope and
+    // pending edits after imports just as after the detail response.
+    if (formalCandidate(item) && !formalEditorAvailable) {
+      ({formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor} = await import('./formal-invitation-editor.js'));
+    }
+    if (current() && (item?.designCopy || item?.designSwitch)) await loadDesignCopy();
     if(!current())return false;
     if(!force&&state.inv&&!(await ensureSaved()))return false;
     if(!current())return false;
@@ -1916,6 +1937,8 @@ function renderEditor({ focus = false, beforeFocus = null } = {}) {
   setPrivatePreviewFeedback();
   setPrivatePreviewTitleGuidance(false);
   const inv = state.inv;
+  if (inv?.planning) loadPlanning();
+  if (formalCandidate(inv) && !formalContract()) window.dispatchEvent(new Event('studio-formal-request'));
   show($('editor'), Boolean(inv));
   show($('empty-editor'), !inv);
   const capability=mountedNaaduCapability(inv);
@@ -2395,6 +2418,8 @@ async function resolveConflict(action, initiatingControl = null) {
       if (conflictReloadFeedback?.node === feedback) conflictReloadFeedback = null;
     }
     // A slow read can no longer act on this draft after another choice or more edits.
+    if (!isCurrent()) return;
+    if (remote?.designCopy || remote?.designSwitch) await loadDesignCopy();
     if (!isCurrent()) return;
     if (state.uploading || JSON.stringify(inv.draft) !== confirmedDraft) {
       tell('error', state.uploading
@@ -4485,23 +4510,29 @@ for (const [type, label] of Object.entries(sectionNames)) {
 
 // Only the existing verified owned detail can carry the design-copy marker.
 // No pin, catalogue choice, comparison URL or local browser state offers it.
-designCopyUI=createDesignCopyController({
-  readContext:()=>{
-    const inv=state.inv,owner=verifiedOwner();
-    if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||inv.designCopyOwner!==owner||inv.designCopySelection!==state.choosing)return null;
-    const paid=inv.designCopy?.sourceKind==='paid-current-saved-draft';
-    let localPaid=false;
-    if(paid){try{
-      const origin=$('design-copy-panel')?.dataset.paidLocalOrigin,u=new URL(origin);
-      localPaid=u.origin===origin&&origin===location.origin&&u.protocol==='https:'&&['localhost','127.0.0.1'].includes(u.hostname)&&!state.features.teamTestCheckoutOnly&&!knownTeamContext;
-    }catch{}}
-    return {inv,ownerId:owner,sourceId:inv.id,sourceVersion:inv.version,offer:paid&&!localPaid?null:inv.designCopy,epoch:scopeEpoch,selection:state.choosing,
-      blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||
-        (paid?(!localPaid||createInFlight||authInFlight||state.returnedPaymentPhase||state.paymentCheckNeedsRetry||state.publicationUncertain):
-          (state.order&&orderInviteId(state.order)===inv.id||state.publication?.entitled||safeLocalUrl(state.publication?.url))))};
-  },
-  api,openInvitation:id=>openDashboardInvitation(id)
-});
+async function loadDesignCopy() {
+  const module = await import('./design-copy.js');
+  if (designCopyUI) return;
+  designCopyModule = module;
+  designCopyUI=module.createDesignCopyController({
+    readContext:()=>{
+      const inv=state.inv,owner=verifiedOwner();
+      if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||inv.designCopyOwner!==owner||inv.designCopySelection!==state.choosing)return null;
+      const paid=inv.designCopy?.sourceKind==='paid-current-saved-draft';
+      let localPaid=false;
+      if(paid){try{
+        const origin=$('design-copy-panel')?.dataset.paidLocalOrigin,u=new URL(origin);
+        localPaid=u.origin===origin&&origin===location.origin&&u.protocol==='https:'&&['localhost','127.0.0.1'].includes(u.hostname)&&!state.features.teamTestCheckoutOnly&&!knownTeamContext;
+      }catch{}}
+      return {inv,ownerId:owner,sourceId:inv.id,sourceVersion:inv.version,offer:paid&&!localPaid?null:inv.designCopy,epoch:scopeEpoch,selection:state.choosing,
+        blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||
+          (paid?(!localPaid||createInFlight||authInFlight||state.returnedPaymentPhase||state.paymentCheckNeedsRetry||state.publicationUncertain):
+            (state.order&&orderInviteId(state.order)===inv.id||state.publication?.entitled||safeLocalUrl(state.publication?.url))))};
+    },
+    api,openInvitation:id=>openDashboardInvitation(id)
+  });
+  mountDesignSwitch();
+}
 
 // Optional local frozen calendar review. Native own-detail marker is the
 // sole availability carrier; old draft/version/owner state is never inferred.
@@ -4626,12 +4657,14 @@ async function reloadDesignSwitchReceipt(c,result){
   return Boolean(confirmed&&designSwitchLock===lock&&verifiedOwner()===c.ownerId&&scopeEpoch===c.epoch&&!scopeMask&&!document.hidden&&
     state.inv?.id===c.invitationId&&state.inv.version===result.version&&state.inv.draft.templateId===result.templateId&&!state.dirty&&!state.flight&&!state.saveConflict);
 }
-const switchPanel=localDesignSwitchPanel();
-if(switchPanel)import('./customer-template-switch.js').then(module=>{
-  if(localDesignSwitchPanel()!==switchPanel||typeof module.createCustomerTemplateSwitchController!=='function')return;
-  designSwitchUI=module.createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
-  designSwitchUI.render();
-}).catch(()=>{}); // Absent/failed optional local controller never offers an action.
+function mountDesignSwitch() {
+  const switchPanel=localDesignSwitchPanel();
+  if(switchPanel)import('./customer-template-switch.js').then(module=>{
+    if(localDesignSwitchPanel()!==switchPanel||typeof module.createCustomerTemplateSwitchController!=='function')return;
+    designSwitchUI=module.createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
+    designSwitchUI.render();
+  }).catch(()=>{}); // Absent/failed optional local controller never offers an action.
+}
 // Inert containers prevent real interaction; capture also stops artificially
 // dispatched events in the locked workspace before any ordinary handler.
 for(const type of ['click','auxclick','contextmenu','submit','input','change','keydown','keyup'])document.addEventListener(type,event=>{
@@ -4640,34 +4673,43 @@ for(const type of ['click','auxclick','contextmenu','submit','input','change','k
  }
 },true);
 
-planningUI=customerPlanningModule.createCustomerPlanningController({
-  readContext:()=>{
-    const inv=state.inv,owner=verifiedOwner();
-    if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.planningOwner!==owner||inv.planningSelection!==state.choosing)return null;
-    return {inv,ownerId:owner,invitationId:inv.id,marker:inv.planning,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
-  },api,
-  // The unversioned planning module may be cached from an older shell. That
-  // controller has no marker refresh contract; preserve its existing hold.
-  // Explicit availability refresh only when the exact normalizer is present.
-  ...(typeof customerPlanningModule.normalizeCustomerPlanningMarker==='function' ? {refreshMarker:async(c,stillCurrent)=>{
-    const current=()=>Boolean(c?.ready && state.inv===c.inv && c.invitationId===state.inv?.id
-      && ordinaryVerifiedDashboard() && verifiedOwner()===c.ownerId && !formalCandidate(c.inv)
-      && !scopeMask && !document.hidden && scopeEpoch===c.epoch && state.choosing===c.selection
-      && c.inv.planningOwner===c.ownerId && c.inv.planningSelection===c.selection);
-    if(!current() || !stillCurrent())return false;
-    let detail;
-    try{detail=unwrap(await api(invitePath(c.invitationId)),'invitation');}
-    catch(error){
-      if(!current() || !stillCurrent())return false;
-      if(error instanceof ApiError && [401,403,404].includes(error.status)){c.inv.planning=null;return true;}
-      throw error;
-    }
-    if(!current() || !stillCurrent())return false;
-    if(detail?.id!==c.invitationId)throw new ApiError(502,{});
-    c.inv.planning=customerPlanningModule.normalizeCustomerPlanningMarker(detail.planning);
-    return true;
-  }} : {})
-});
+function loadPlanning() {
+  if (planningLoad) return;
+  planningLoad = import('./customer-planning.js').then(customerPlanningModule => {
+    planningUI=customerPlanningModule.createCustomerPlanningController({
+      readContext:()=>{
+        const inv=state.inv,owner=verifiedOwner();
+        if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.planningOwner!==owner||inv.planningSelection!==state.choosing)return null;
+        return {inv,ownerId:owner,invitationId:inv.id,marker:inv.planning,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
+      },api,
+      // The unversioned planning module may be cached from an older shell. That
+      // controller has no marker refresh contract; preserve its existing hold.
+      // Explicit availability refresh only when the exact normalizer is present.
+      ...(typeof customerPlanningModule.normalizeCustomerPlanningMarker==='function' ? {refreshMarker:async(c,stillCurrent)=>{
+        const current=()=>Boolean(c?.ready && state.inv===c.inv && c.invitationId===state.inv?.id
+          && ordinaryVerifiedDashboard() && verifiedOwner()===c.ownerId && !formalCandidate(c.inv)
+          && !scopeMask && !document.hidden && scopeEpoch===c.epoch && state.choosing===c.selection
+          && c.inv.planningOwner===c.ownerId && c.inv.planningSelection===c.selection);
+        if(!current() || !stillCurrent())return false;
+        let detail;
+        try{detail=unwrap(await api(invitePath(c.invitationId)),'invitation');}
+        catch(error){
+          if(!current() || !stillCurrent())return false;
+          if(error instanceof ApiError && [401,403,404].includes(error.status)){c.inv.planning=null;return true;}
+          throw error;
+        }
+        if(!current() || !stillCurrent())return false;
+        if(detail?.id!==c.invitationId)throw new ApiError(502,{});
+        c.inv.planning=customerPlanningModule.normalizeCustomerPlanningMarker(detail.planning);
+        return true;
+      }} : {})
+    });
+    planningUI.render();
+  }).catch(() => {
+    planningLoad = null;
+    if (state.inv?.planning) tell('error', 'Planning tools could not load. Reopen the invitation to retry.');
+  });
+}
 // Keep the existing old-cache combination working: the prior small
 // presentation module lacks the new exact marker validator, so only that
 // mixed release loads the old controller eagerly as before. Current
@@ -4728,7 +4770,8 @@ if(rsvpAggregateRoot?.dataset.localOrigin===location.origin&&/^https:\/\/(localh
 }
 
 async function init() {
-  const capabilities = await api('/api/auth/capabilities').catch(() => null);
+  const boot = plainStudioEntry ? await globalThis.studioStart?.() : null;
+  const capabilities = boot ? boot.capabilities : await api('/api/auth/capabilities').catch(() => null);
   state.auth = { google: capabilities?.google === true, password: capabilities?.password === true };
   if (!state.auth.google && !state.auth.password) {
     show($('studio-boot'), false);
@@ -4752,6 +4795,7 @@ async function init() {
     }
     return;
   }
+  if (plainStudioEntry) return loadSession(undefined, false, loadCatalogue({boot:true,reads:boot?.reads}),boot?.reads);
   if (!founderEntry && !studioEntry) await loadCatalogue();
   await loadSession();
 }

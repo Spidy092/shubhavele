@@ -49,7 +49,7 @@ const rsvpAggregateEvent=process.env.TEST_CUSTOMER_RSVP_AGGREGATE_EVENT;
 const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.CF_PAGES===undefined&&process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined&&typeof rsvpAggregateOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(rsvpAggregateOrigin)&&typeof rsvpAggregateEvent==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(rsvpAggregateEvent);
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" class="studio-shell">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -60,19 +60,70 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
     <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="stylesheet" href="/app/studio.css" />
     <!-- Fetch the existing same-origin studio.js module graph during document parsing.
-         No API or protected data prefetch; the existing module script still controls execution. -->
-    <link rel="modulepreload" href="/app/formal-invitation-editor.js" />
-    <link rel="modulepreload" href="/app/design-copy.js" />
+         Invitation data stays behind the verified session check. -->
+    <link rel="modulepreload" href="/app/studio.js" fetchpriority="high" />
+    <link rel="modulepreload" href="/app/invitation-list-cards.js" />
     {calendarReviewLocal && <link rel="modulepreload" href="/app/customer-ceremony-calendar.js" />}
-    <link rel="modulepreload" href="/app/customer-planning.js" />
     <link rel="modulepreload" href="/app/customer-hosting-presentation.js" />
     <link rel="modulepreload" href="/app/customer-payment-presentation.js" />
     <link rel="modulepreload" href="/app/customer-registration-presentation.js" />
+    <script>
+      // Begin ordinary dashboard reads while the larger editor downloads.
+      // Discard unclaimed startup reads on tab suspension or expiry.
+      if (!location.search && !location.hash && !document.hidden) {
+        const controller = new AbortController();
+        const read = (path: string, headers: Record<string,string> = {}) => fetch(path, {
+          credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+          headers: { Accept: 'application/json', ...headers }, signal: controller.signal
+        }).catch(() => null);
+        const options = read('/api/auth/capabilities').then(response =>
+          response?.ok && response.headers.get('content-type')?.includes('application/json')
+            ? response.json() : null).catch(() => null);
+        let active = true;
+        const release = () => {
+          active = false;
+          clearTimeout(expiry);
+          document.removeEventListener('visibilitychange', discard);
+          window.removeEventListener('pagehide', discard);
+        };
+        const discard = () => { release(); controller.abort(); };
+        const expiry = setTimeout(discard, 3000);
+        document.addEventListener('visibilitychange', discard);
+        window.addEventListener('pagehide', discard);
+        const ready = options.then(auth => {
+          if (!active || !(auth?.password === true || auth?.google === true)) return null;
+          const session = read('/api/auth/get-session');
+          // Only request compact cards for a verified owner. The studio checks
+          // the owner again and validates the entire response before display.
+          const cards = session.then(async response => {
+            if (!response?.ok || !response.headers.get('content-type')?.includes('application/json')) return null;
+            const user = (await response.clone().json())?.user;
+            if (!active || user?.emailVerified !== true || typeof user.id !== 'string' || !user.id) return null;
+            const view = 'cards-v1';
+            return {owner:user.id, view, result:read('/api/invitations', {
+              'x-invitation-context':encodeURIComponent(user.id), 'x-invitation-list-view':view
+            })};
+          }).catch(() => null);
+          return {session, catalogue: read('/api/templates'), controller, cards};
+        });
+        Object.defineProperty(globalThis, 'studioStart', {configurable:true, value: async () => {
+          Reflect.deleteProperty(globalThis, 'studioStart');
+          const [capabilities, reads] = await Promise.all([options, ready]);
+          if (!active) return null;
+          release();
+          return {capabilities, reads};
+        }});
+      }
+    </script>
     <script is:inline src="/app/studio.js" type="module"></script>
     <script>
-      import { matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding } from '../../../workers/shared/naadu-formal-v8.mjs';
-      Object.defineProperty(globalThis, 'shubhaveleFormalV8Contract', { value: Object.freeze({ matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding }), configurable: false, writable: false });
-      window.dispatchEvent(new Event('shubhavele-formal-v8-ready'));
+      async function loadFormalContract() {
+        const { matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding } = await import('../../../workers/shared/naadu-formal-v8.mjs');
+        Object.defineProperty(globalThis, 'shubhaveleFormalV8Contract', { value: Object.freeze({ matchesNaaduFormalV8Pins, matchesNaaduFormalV8Manifest, normalizeNaaduFormalV8Draft, validateNaaduFormalV8Transition, copyNaaduFormalV8Binding }), configurable: false, writable: false });
+        window.dispatchEvent(new Event('shubhavele-formal-v8-ready'));
+      }
+      if (location.search || location.hash) void loadFormalContract();
+      else window.addEventListener('studio-formal-request', loadFormalContract, {once: true});
     </script>
     <script>
       import { isRegistrationDeadlineTimeZone, resolveRegistrationDeadlineZone, projectRegistrationDeadlineInZone, inspectStoredRegistrationDeadlineZone } from '../../../workers/shared/registration-deadline-zone.mjs';
@@ -88,16 +139,23 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
       }
     </script>
     <script>
-      import { mountInvitationGuestbook } from '../../lib/guestbook/mount.mjs';
       import '../../styles/guestbook/panel.css';
       const panel=document.getElementById('customer-guestbook-owner');
       if(panel?.dataset.localOrigin===location.origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)){
+        const { mountInvitationGuestbook } = await import('../../lib/guestbook/mount.mjs');
         Object.defineProperty(globalThis,'shubhaveleLocalOwnerGuestbookMount',{value:mountInvitationGuestbook,configurable:false,writable:false});
       }
     </script>
-    <script>import "../../studio/guest-naadu.js";</script>
+    <script>
+      const query = new URLSearchParams(location.search);
+      if ((query.get('template') || query.get('templateId')) === 'naadu') {
+        void import('../../studio/guest-naadu.js');
+      }
+    </script>
     <script>import "../../studio/save-date-entry.mjs";</script>
-    <script>import "../../studio/trial-applicant-entry.mjs";</script>
+    <script>
+      if (document.getElementById('trial-receipt-lookup')) void import('../../studio/trial-applicant-entry.mjs');
+    </script>
     <style>
       #design-switch-compare :global(.design-switch-comparison-frame){width:100%;min-width:0;height:min(65vh,35rem);border:1px solid var(--line);border-radius:.35rem;}
       #design-switch-compare .studio-fields>div{min-width:0}
