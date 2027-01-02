@@ -1,0 +1,32 @@
+name: SYS ordinary renewal and client native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-renewal-client-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-renewal-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object workers/application/operator-pricing.mjs)" = "c2b8f73728d543f7a0cda72dc94472668d9f0433"
+          test "$(git hash-object studio-source/web/app.js)" = "742eff0608af4621c50ef8720ec00984f4892106"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/sys-native-renewal-draft-default.browser.mjs)" = "7253bc3532ccdeae015cff7a92f69bcb8b12dfc5"
+          test "$(git hash-object tests/sys-native-studio-client-delete-intent.browser.mjs)" = "9c6f74bd547ee398a0cad3ec4c256495b49aa7f8"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify two ordinary inert browser files (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-renewal-draft-default.browser.mjs tests/sys-native-studio-client-delete-intent.browser.mjs
