@@ -96,7 +96,7 @@ test('native received-brief invalid retry preserves previous error; valid retry 
    const modal=page.locator('dialog[open]');
    const input=modal.locator('[name="partnerOne"]');
    const submit=modal.getByRole('button',{name:review?'Save decisions':'Save for review',exact:true});
-   const error=modal.getByRole('alert');
+   const error=modal.locator('.sk-error[role="alert"]');
    const chosen=review?'keep':'Fictional revised name';
    if(review)await input.selectOption(chosen);else await input.fill(chosen);
    await keyClick(page,submit);await page.waitForFunction(()=>window.briefFixture.count()===1);
@@ -106,13 +106,13 @@ test('native received-brief invalid retry preserves previous error; valid retry 
    // Explicit native constraint state is a fixture only, not an extra product rule.
    await input.evaluate(el=>el.setCustomValidity('Fictional invalid retry'));
    await keyClick(page,submit);
-   assert.equal(await error.textContent(),'Fictional previous failure');
+   assert.equal(await error.textContent(),'Fictional previous failure');assert.equal(await error.isVisible(),true);
    assert.equal(await page.evaluate(()=>window.briefFixture.count()),1);
    assert.equal(await submit.isEnabled(),true);
    await input.evaluate(el=>el.setCustomValidity(''));
    const original=await modal.locator('form').elementHandle();
    await keyClick(page,submit);await page.waitForFunction(()=>window.briefFixture.count()===2);
-   assert.equal(await submit.isDisabled(),true);assert.equal(await error.textContent(),'');
+   assert.equal(await submit.isDisabled(),true);assert.equal(await error.textContent(),'');assert.equal(await error.isHidden(),true);
    assert.equal(await original.evaluate(el=>el.isConnected),true);assert.equal(await input.inputValue(),chosen);
    await page.evaluate(()=>window.briefFixture.reject(1,'Fictional new failure'));
    await error.filter({hasText:'Fictional new failure'}).waitFor();
