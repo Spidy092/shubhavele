@@ -19,6 +19,10 @@ const offerOrigin=process.env.APP_ORIGIN;
 const publicOfferLocal=process.env.TEST_PUBLIC_OFFER_APP_READ==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof offerOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(offerOrigin);
 // Passive ordinary presentation only; no offer authority or checkout activation.
 const publicOfferOrdinary=!publicOfferLocal&&publicBuild.target==='apex-primary';
+const localOfferReview=publicOfferOrdinary&&process.env.TEST_CUSTOMER_ATOMIC_OFFER_REVIEW==='local-v1'&&
+ process.env.APP_ENV==='development'&&process.env.AUTH_LOCAL_DEV==='true'&&process.env.CF_PAGES===undefined&&
+ process.env.CF_PAGES_BRANCH===undefined&&process.env.CF_PAGES_URL===undefined&&process.env.SHUBHAVELE_PAGES_SITE_TARGET==='apex-primary'&&
+ typeof offerOrigin==='string'&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(offerOrigin);
 const trialOrigin=process.env.APP_ORIGIN;
 const trialStatusLocal=process.env.TEST_STUDIO_TRIAL_STATUS==='enabled' && process.env.APP_ENV==='development' && process.env.AUTH_LOCAL_DEV==='true' && process.env.CF_PAGES===undefined && process.env.CF_PAGES_BRANCH===undefined && process.env.CF_PAGES_URL===undefined && process.env.SHUBHAVELE_PAGES_SITE_TARGET===undefined && typeof trialOrigin==='string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(trialOrigin);
 const guestbookOrigin=process.env.APP_ORIGIN;
@@ -319,6 +323,13 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
             {publicOfferOrdinary && <section id="customer-current-offer" class="studio-fieldset" aria-labelledby="customer-current-offer-heading" hidden>
               <h3 id="customer-current-offer-heading">Invitation offer</h3>
               <dl id="customer-current-offer-values" hidden></dl>
+              {localOfferReview && <p id="customer-local-offer-display-note" class="studio-small" hidden></p>}
+            </section>}
+            {localOfferReview && <section id="customer-local-offer-review" data-local-origin={offerOrigin} class="studio-fieldset" aria-labelledby="customer-local-offer-review-heading" hidden>
+              <h3 id="customer-local-offer-review-heading">Check current invitation offer</h3>
+              <p class="studio-small">Check the displayed offer for the current saved draft. No order or payment is available here.</p>
+              <button type="button" class="studio-button" id="customer-local-offer-review-check" disabled>Check offer for this draft</button>
+              <p id="customer-local-offer-review-status" role="status" class="studio-small"></p>
             </section>}
             <a class="studio-button" href="#invite-list-title">Back to saved drafts</a>
           </section>

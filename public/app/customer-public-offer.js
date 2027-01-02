@@ -15,3 +15,19 @@ export function presentCustomerPublicOffer(value,formatPublicOfferAmountPaisa){
  if(selling===null||value.referenceAmountPaisa!==null&&reference===null)return unavailable();
  return {state:'available',selling,reference,term:value.hostingCalendarMonths+' calendar months from first successful publication',tax:'Tax included.'};
 }
+
+// Disposable review readback comparison only. Preserve the ordinary formatted
+// model's existing shape; callers retain a separate exact public-safe copy.
+// Neither equality nor explicit user review conveys eligibility or a quote lock.
+const reviewReceipts=new WeakSet();
+const reviewMarkerKeys=['contract','available','offerId','version'];
+export function customerPublicOfferReviewReceipt(value,marker,formatter){
+ if(presentCustomerPublicOffer(value,formatter).state!=='available'||!exact(marker,reviewMarkerKeys)||
+   marker.contract!=='local-customer-offer-review/v1'||marker.available!==true||
+   marker.offerId!==value.offerId||marker.version!==value.version||value.offerId!=='standard-invitation')return null;
+ const receipt=Object.freeze(Object.fromEntries(keys.map(key=>[key,value[key]])));
+ reviewReceipts.add(receipt);return receipt;
+}
+export function sameCustomerPublicOfferReceipt(a,b){
+ return reviewReceipts.has(a)&&reviewReceipts.has(b)&&keys.every(key=>a[key]===b[key]);
+}
