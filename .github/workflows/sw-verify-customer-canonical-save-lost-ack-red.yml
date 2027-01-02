@@ -14,14 +14,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Verify exact immutable candidate
         run: |
-          test "$(git rev-parse HEAD^)" = 'cf647bfffff037ff915654246fa5df9aa5f8aa7b'
-          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-canonical-save-lost-ack-red.yml'
+          test "$(git rev-parse HEAD~2)" = 'cf647bfffff037ff915654246fa5df9aa5f8aa7b'
+          test "$(git diff --name-only HEAD~2 HEAD)" = '.github/workflows/sw-verify-customer-canonical-save-lost-ack-red.yml'
           test "$(git hash-object 'tests/customer-canonical-save-lost-ack.browser.mjs')" = '97b4f1973befac58b91bb6bf91e56c524c9cc0de'
           test "$(git hash-object 'public/app/studio.js')" = '4066091573b51a9e2ce858c5d0e040b358290cb6'
           test "$(git hash-object 'src/pages/app/index.astro')" = '9197efa768c0894325e6b66af85099528a3944e0'
@@ -48,6 +48,7 @@ jobs:
           executable="$(node --input-type=module -e 'import { chromium } from "playwright"; console.log(chromium.executablePath())')"
           test -x "$executable"
           printf 'PLAYWRIGHT_CHROMIUM_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+          printf 'LOCAL_CHROMIUM=%s\n' "$executable" >> "$GITHUB_ENV"
       - name: Normal compiled Customer workspace
         env:
           SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
