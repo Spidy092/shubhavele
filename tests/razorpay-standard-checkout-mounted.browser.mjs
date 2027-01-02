@@ -11,6 +11,7 @@ import {emptyInvitation,INVITATION_TEMPLATES} from '../workers/shared/invitation
 const dist=resolve(process.env.RAZORPAY_STATIC_DIST||'dist');
 const owner='fictional-owner';
 const invite='fictional-invitation',other='fictional-other-invitation';
+const renewalId='shv_'+'b'.repeat(32);
 const appId='shv_'+'a'.repeat(32),rpId='order_FictionalOnly',keyId='rzp_test_FictionalOnly';
 const price={amountPaisa:19900,currency:'INR'},expiresAt=Date.now()+600000;
 const base={orderId:appId,invitationId:invite,revisionId:'fictional-revision',status:'active',entitled:false,entitlementOrderId:null,duplicateCapture:false,expiresAt,...price};
@@ -28,7 +29,7 @@ test.after(async()=>{await browser?.close()});
 async function fixture(t,mode){
  const site=mode==='site',origin=site?'https://shubhavele.life':'http://127.0.0.1:19994';
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});t.after(()=>ctx.close());
- const calls=[],sdk=[],unexpected=[],errors=[];let existing=mode==='reload-resume'?rzOrder:null,paid=false,currentOwner=owner;
+ const calls=[],sdk=[],unexpected=[],errors=[];let existing=mode==='reload-resume'?rzOrder:null,paid=false,renewalReads=0,currentOwner=owner;
  const draft=id=>({...emptyInvitation('classic-ivory'),title:id===invite?'Fictional invitation':'Other fictional invitation',celebrants:'Synthetic A & B'});
  const rows=[invite,other].map(id=>({id,title:draft(id).title,version:1,draft:draft(id)}));
  await ctx.route('**/*',async route=>{
@@ -41,10 +42,18 @@ async function fixture(t,mode){
    const path=site?u.pathname.replace('/api/site-test/','/api/'):u.pathname;
    if(site&&path==='/api/offer')return json({hostingOffer:{amountPaisa:199900,currency:'INR',key:'annual',months:12,starts:'first-publication',calendar:'Asia/Kolkata'}});
    if(site&&path==='/api/templates')return json({templates:Object.values(INVITATION_TEMPLATES),invitationCreateIntentVersion:1,checkoutEnabled:false});
-   if(site&&path.endsWith('/publication')&&paid)return json({state:'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000,siteTestPath:'/i/test/11111111-1111-1111-1111-111111111111/',publicationTag:'original',receipts:[{orderId:appId,paidAt:Date.now(),renewal:false}],renewableOrderId:appId,revisionId:base.revisionId});
+   if(site&&path.endsWith('/publication')&&paid){
+    // The first read after renewal still points to the prior purchase.
+    const renewed=existing.orderId===renewalId&&renewalReads++>0;
+    const receipts=[{orderId:appId,paidAt:Date.now(),renewal:false}];
+    if(renewed)receipts.push({orderId:renewalId,paidAt:Date.now(),renewal:true});
+    return json({state:'live',entitled:false,url:null,hostingExpiresAt:Date.now()+9000000+(renewed?31536000000:0),
+     siteTestPath:'/i/test/11111111-1111-1111-1111-111111111111/',publicationTag:'original',receipts,
+     renewableOrderId:renewed?renewalId:appId,revisionId:base.revisionId});
+   }
    if(site&&method==='POST'&&path.endsWith('/orders')){
     calls.push(['order',req.postDataJSON()]);
-    existing={...rzOrder,amountPaisa:199900,checkout:{...rzOrder.checkout,amountPaisa:199900}};
+    existing={...rzOrder,orderId:paid?renewalId:appId,amountPaisa:199900,checkout:{...rzOrder.checkout,providerOrderId:paid?'order_RenewOnly':rpId,amountPaisa:199900}};
     return json(existing);
    }
    if(site&&method==='POST'&&path.endsWith('/verify-razorpay')){
@@ -249,5 +258,13 @@ test('site Test checkout discloses public publication and explicitly renews the 
  await f.checkout.locator('[name=customerPhone]').fill('9999999999');
  await f.checkout.getByRole('button',{name:'Renew with Razorpay Test'}).click();
  await f.page.waitForFunction(()=>window.rzOpens===2);
- assert.equal(f.calls[1][1].renewalOf,appId);finish(f);
+ assert.equal(f.calls[1][1].renewalOf,appId);
+ await f.page.evaluate(p=>window.rzOptions.handler(p),{...proof,razorpay_order_id:'order_RenewOnly',razorpay_payment_id:'pay_RenewOnly'});
+ await expect(f.page.locator('#payment-status')).toContainText('Do not pay again');
+ await expect(f.page.getByRole('link',{name:'Open guest invitation'})).toHaveCount(0);
+ await f.page.locator('#refresh-publication').click();
+ await expect(f.page.locator('#payment-status')).toHaveText('Test renewal confirmed. No real charge.');
+ await expect(f.page.getByText('Test renewal',{exact:true})).toBeVisible();
+ await expect(f.page.locator('#refresh-publication')).toBeVisible();
+ finish(f);
 });

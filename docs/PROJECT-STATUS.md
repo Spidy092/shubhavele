@@ -1,3 +1,7 @@
+## 2 January 2027 · Verified website Test renewal
+
+Two hosted ₹1,999 Test orders were paid. The same guest URL retained identical HTML at 390 and 1440 pixels and its expiry moved from 2 January 2028 to 2 January 2029. Studio now checks the order against Test receipts, hides stale dates while waiting and offers a publishing status refresh. The browser regression covers a delayed renewal read. All 174 checks in the 22 local Customer groups passed on 5d5c164. Formal acceptance remains open.
+
 ## 2 January 2027 · Customer guest link controls
 
 Razorpay Test and the hosted ledger confirmed a ₹1,999 purchase. Signed-out Chromium opened its guest page at 390 and 1440 pixels. Added owner controls for copying the link, downloading its QR, publishing edits, taking the link offline and restoring it. [Verification steps](../deploy/site-test/README.md). Formal acceptance remains open.
