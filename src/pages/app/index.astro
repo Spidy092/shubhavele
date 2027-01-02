@@ -65,7 +65,6 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
     <link rel="modulepreload" href="/app/design-copy.js" />
     {calendarReviewLocal && <link rel="modulepreload" href="/app/customer-ceremony-calendar.js" />}
     <link rel="modulepreload" href="/app/customer-planning.js" />
-    <link rel="modulepreload" href="/app/customer-registration-drafts.js" />
     <link rel="modulepreload" href="/app/customer-hosting-presentation.js" />
     <link rel="modulepreload" href="/app/customer-payment-presentation.js" />
     <link rel="modulepreload" href="/app/customer-registration-presentation.js" />
@@ -519,6 +518,11 @@ const rsvpAggregateLocal=process.env.TEST_CUSTOMER_RSVP_AGGREGATE==='local-v1'&&
                 <button id="customer-planning-discard" class="studio-button" type="button" hidden>Discard staged entries</button>
               </div>
             </section>
+          </section>
+          <section class="studio-card" id="customer-registration-load" aria-labelledby="customer-registration-load-heading" hidden>
+            <h2 id="customer-registration-load-heading">Private registration drafts</h2>
+            <p id="registration-load-status" role="status" class="studio-small"></p>
+            <button id="registration-load-retry" class="studio-button" type="button" hidden>Try loading again</button>
           </section>
           <section class="studio-card" id="customer-registration-panel" aria-labelledby="customer-registration-heading" hidden>
             <h2 id="customer-registration-heading">Private registration drafts</h2>

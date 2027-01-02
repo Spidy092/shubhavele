@@ -8,6 +8,25 @@ const money = (value, currency, precision) => {
   return currency + ' ' + (precision ? digits.slice(0, -precision) + '.' + digits.slice(-precision) : digits);
 };
 
+
+/** Exact existing read-only private registration-draft marker contract.
+ * This only controls loading of presentation code; server authorization is
+ * unchanged. Keep the controller's identical legacy check for old cached
+ * versions of this unversioned module. */
+const capabilityLimitKeys=['currency','precision','minTicketMinor','maxTicketMinor','maxCapacity','quantityLimit','feeMinor','feePayer','feeBasis','reservationTtlMs','maxDeadlineHorizonMs','nameLimit','maxEvents','allowDuplicateNames'];
+const capabilityKeys=['available','state','registrationEnabled','configRef','limits'];
+const exactCapabilityKeys=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+function validCapabilityLimits(x){
+  return exactCapabilityKeys(x,capabilityLimitKeys)&&typeof x.currency==='string'&&/^[A-Z]{3}$/.test(x.currency)&&
+    nonnegative(x.precision)&&x.precision<=9&&nonnegative(x.feeMinor)&&['attendee','organizer'].includes(x.feePayer)&&['per_ticket','per_registration'].includes(x.feeBasis)&&
+    positive(x.minTicketMinor)&&positive(x.maxTicketMinor)&&x.minTicketMinor<=x.maxTicketMinor&&positive(x.maxCapacity)&&positive(x.quantityLimit)&&x.quantityLimit<=x.maxCapacity&&
+    positive(x.reservationTtlMs)&&positive(x.maxDeadlineHorizonMs)&&positive(x.nameLimit)&&positive(x.maxEvents)&&typeof x.allowDuplicateNames==='boolean';
+}
+export function isRegistrationDraftCapability(x){
+  const keys=x?.deadlineZoneAvailable===true?[...capabilityKeys,'deadlineZoneAvailable']:capabilityKeys;
+  return Boolean(exactCapabilityKeys(x,keys)&&x.available===true&&x.state==='draft-disabled'&&x.registrationEnabled===false&&typeof x.configRef==='string'&&/^[a-f0-9]{64}$/.test(x.configRef)&&validCapabilityLimits(x.limits));
+}
+
 export function registrationDraftFeeIllustration(limits, ticketMinor, capacity) {
   const l = limits;
   if (!l || typeof l.currency !== 'string' || !/^[A-Z]{3}$/.test(l.currency) ||

@@ -3,12 +3,13 @@ import * as designCopyModule from './design-copy.js';
 const {createDesignCopyController}=designCopyModule;
 const normalizeCustomerTemplateSwitchMarker=v=>typeof designCopyModule.normalizeCustomerTemplateSwitchMarker==='function'?designCopyModule.normalizeCustomerTemplateSwitchMarker(v):null;
 import * as customerPlanningModule from './customer-planning.js';
-import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
+import * as customerRegistrationPresentation from './customer-registration-presentation.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
 import { customerPaymentPresentation } from './customer-payment-presentation.js';
 import { INVITATION_CARDS_VIEW, parseInvitationListCards, isVerifiedInvitationListCard } from './invitation-list-cards.js';
 let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null,designSwitchUI=null,calendarReviewUI=null,aliasReadbackUI=null;
 let aliasPublicationPending=null;
+let registrationLoadState='idle';
 let designSwitchLock=null,customerMutationRequests=0,customerBusyJobs=0;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
@@ -832,7 +833,7 @@ function maskCustomerScope() {
   const {box,note,retry}=scopeControls();note.textContent='Checking your account…';retry.hidden=true;show(box,true);
   clearSuggestionStatus();
   renderOrdinaryPublicOffer();renderLocalOfferReview();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();renderCustomerRegistration();aliasReadbackUI?.render();
 }
 function unmaskCustomerScope(restoreFocus=true) {
   if(scopeMask){const old=scopeMask;scopeMask=null;for(const {el,visibility,inert,aria} of old.parts){el.style.visibility=visibility;el.inert=inert;if(aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',aria);}
@@ -840,7 +841,7 @@ function unmaskCustomerScope(restoreFocus=true) {
   }
   show($('customer-scope-check'),false);
   renderOrdinaryPublicOffer();renderLocalOfferReview();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();renderCustomerRegistration();aliasReadbackUI?.render();
   renderGuestbookOwner();rsvpAggregateUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
@@ -1467,7 +1468,7 @@ async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
     const inv=state.inv;
     // Re-selecting the current draft cancels a pending dashboard selection,
     // without invalidating unrelated operations when no selection is pending.
-    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();rsvpAggregateUI?.clear();planningUI?.render();registrationUI?.render();calendarReviewUI?.render();aliasPublicationPending=null;aliasReadbackUI?.render();}
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();rsvpAggregateUI?.clear();planningUI?.render();renderCustomerRegistration();calendarReviewUI?.render();aliasPublicationPending=null;aliasReadbackUI?.render();}
     inviteOpenState=null;renderInviteOpenState();
     // Only an explicit current-card activation resumes the already visible ordinary editor.
     const workspace=$('workspace'),editor=$('editor'),title=$('editor-title'),list=$('invite-list');
@@ -1679,7 +1680,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   rsvpAggregateUI?.clear();
   renderLocalOfferReview();
   clearSuggestionStatus();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();renderCustomerRegistration();aliasReadbackUI?.render();
   const initialFocus=document.activeElement;let moved=false;
   const watchFocus=event=>{if(event.target!==initialFocus&&event.target!==document.body)moved=true;};
   document.addEventListener('focusin',watchFocus);
@@ -1824,6 +1825,66 @@ function renderEditorCategoryLabels(inv) {
   const celebrationsLabel = $('draft-celebrants-label');
   if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
 }
+function readRegistrationContext(){
+  const inv=state.inv,owner=verifiedOwner();
+  if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.registrationOwner!==owner||inv.registrationSelection!==state.choosing)return null;
+  return {inv,ownerId:owner,invitationId:inv.id,marker:inv.registrationDraft,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
+}
+function currentRegistrationLoadContext(){
+  const c=readRegistrationContext(),validate=customerRegistrationPresentation.isRegistrationDraftCapability;
+  return c?.ready&&typeof validate==='function'&&validate(c.marker)?c:null;
+}
+function renderCustomerRegistration(){
+  // The original controller owns scoped records, marker revalidation,
+  // every navigation/write guard and the actual existing registration panel.
+  if(registrationUI){
+    try{
+      registrationUI.render();
+      registrationLoadState='ready';
+      show($('customer-registration-load'),false);
+      return;
+    }catch{
+      // Keep the one controller alive (including staged-input/leave guards).
+      // Do not remount listeners after an unexpected presentation failure.
+      registrationLoadState='reload';
+    }
+  }
+  const c=currentRegistrationLoadContext();
+  const panel=$('customer-registration-load'),status=$('registration-load-status'),retry=$('registration-load-retry');
+  // Never make actual controls visible until the original controller mounts.
+  show($('customer-registration-panel'),false);
+  show(panel,Boolean(c));
+  if(status)status.textContent=c?(registrationLoadState==='failed'?'Registration drafts couldn’t be loaded. Try again, or save invitation changes before refreshing.':registrationLoadState==='reload'?'Registration drafts couldn’t be displayed. Save any changes and refresh this page.':'Loading private registration drafts…'):'';
+  show(retry,Boolean(c&&registrationLoadState==='failed'));
+  if(c&&registrationLoadState==='idle')startRegistrationController();
+}
+function startRegistrationController(){
+  if(registrationUI||registrationLoadState==='loading')return;
+  registrationLoadState='loading';
+  renderCustomerRegistration();
+  // Literal same-origin existing optional module. No scope or data captured
+  // by this pending resource, and no registration route is called here.
+  import('./customer-registration-drafts.js').then(module=>{
+    try{
+      if(typeof module.createCustomerRegistrationDraftController!=='function')throw Error('Registration drafts controller unavailable');
+      const controller=module.createCustomerRegistrationDraftController({readContext:readRegistrationContext,api});
+      if(!controller||!['render','prepareLeave','guardNavigation','hasPending'].every(key=>typeof controller[key]==='function'))throw Error('Registration drafts controls unavailable');
+      registrationUI=controller;
+      registrationLoadState='ready';
+    }catch{
+      // A factory could have attached some listeners before failing. Never
+      // instantiate it a second time in this document; require a reload.
+      registrationLoadState='reload';
+    }
+    renderCustomerRegistration();
+  },()=>{
+    registrationLoadState='failed';
+    // Do not auto-loop a failed import. An explicit user retry may be
+    // satisfied by transport; some browsers require a fresh document.
+    renderCustomerRegistration();
+  });
+}
+
 function renderEditor({ focus = false, beforeFocus = null } = {}) {
   setDraftSaveFailure();
   setPrivatePreviewFeedback();
@@ -1845,7 +1906,7 @@ function renderEditor({ focus = false, beforeFocus = null } = {}) {
   renderSuggestionStatus();
   renderGuestbookOwner();rsvpAggregateUI?.render();
   renderOwnerCeremonies();
-  if (!inv) { disposeFormal(); designCopyUI?.render(); designSwitchUI?.render();calendarReviewUI?.render(); planningUI?.render(); registrationUI?.render(); aliasReadbackUI?.render(); return; }
+  if (!inv) { disposeFormal(); designCopyUI?.render(); designSwitchUI?.render();calendarReviewUI?.render(); planningUI?.render(); renderCustomerRegistration(); aliasReadbackUI?.render(); return; }
   // Only ordinary drafts get the auxiliary wording proof.
   $('chosen-template').dataset.design = formalCandidate(inv) ? '' : plain(inv.draft.templateId);
   renderEditorCategoryLabels(inv);
@@ -1866,7 +1927,7 @@ function renderEditor({ focus = false, beforeFocus = null } = {}) {
   renderSaveConflict();
   renderRetainedConflictText();
   renderFormalAvailability();
-  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
+  designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();renderCustomerRegistration();aliasReadbackUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
   const mayFocus = !beforeFocus || (beforeFocus() && !scopeMask && !document.hidden);
   if (focus && mayFocus) {
@@ -4478,13 +4539,15 @@ planningUI=customerPlanningModule.createCustomerPlanningController({
     return true;
   }} : {})
 });
-registrationUI=createCustomerRegistrationDraftController({
-  readContext:()=>{
-    const inv=state.inv,owner=verifiedOwner();
-    if(!inv||!ordinaryVerifiedDashboard()||!owner||formalCandidate(inv)||inv.registrationOwner!==owner||inv.registrationSelection!==state.choosing)return null;
-    return {inv,ownerId:owner,invitationId:inv.id,marker:inv.registrationDraft,epoch:scopeEpoch,selection:state.choosing,ready:!scopeMask&&!document.hidden};
-  },api
+// Keep the existing old-cache combination working: the prior small
+// presentation module lacks the new exact marker validator, so only that
+// mixed release loads the old controller eagerly as before. Current
+// default-off markers do not request the optional controller.
+$('registration-load-retry')?.addEventListener('click',()=>{
+  if(registrationLoadState!=='failed'||!currentRegistrationLoadContext())return;
+  startRegistrationController();
 });
+if(typeof customerRegistrationPresentation.isRegistrationDraftCapability!=='function')startRegistrationController();
 
 const calendarPanel=calendarReviewPanel();
 if(calendarPanel)import('./customer-ceremony-calendar.js').then(module=>{
