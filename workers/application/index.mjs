@@ -980,6 +980,15 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    if(resolveIdentity!==getIdentity||identity.emailVerified!==true)fail(403,'verification_required');
    if(commerce.enabled(env)||!payments.localAtomicCheckoutEnabled(env,paymentOptions))
     fail(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+   // Explicit deliberate resume of a known already-active synthetic order.
+   // No legacy resume/reconciliation or new revision/quote/order allocation.
+   if(validTestBody&&Object.keys(input).length===1&&Object.hasOwn(input,'resumeOrderId')){
+    if(!payments.localAtomicActiveResumeEnabled(env,paymentOptions))fail(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+    const known=await payments.readPaymentOrder(env,{orderId:resumeOrderId,ownerId:owner});
+    if(known.invitationId!==row.id)fail(404,'PAYMENT_ORDER_NOT_FOUND');
+    return asJSON({...await payments.resumeLocalAtomicCheckout(env,{orderId:resumeOrderId,ownerId:owner,
+      invitationId:row.id,revisionId:known.revisionId,draftVersion:row.draft_version},paymentOptions),paymentMode:'sandbox'});
+   }
    // Fixture-selected quote/operation comes solely from the trusted server
    // composition, never from request JSON or a client-selected price/version.
    if(!validTestBody||Object.keys(input).length!==1||!Object.hasOwn(input,'customerPhone'))
