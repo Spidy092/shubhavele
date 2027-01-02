@@ -36,3 +36,5 @@ Open a live Test invitation in Studio and choose **Manage RSVP and guestbook**. 
 Disabling a feature retains records and hides that feature. Taking the invitation offline or reaching expiry blocks the response page. This implementation covers invitation-level attendance and text messages. Household capacity, event-specific rosters, photo moderation and automated retention remain separate work.
 
 For device recovery, save on the first device and open the same account on the second. Choose **Refresh saved drafts**. If a newer version exists, choose **Reload selected draft**. The editor retains its normal save and conflict checks.
+
+Apply rsvp-options.sql after responses.sql on existing Test databases before deploying the optional question and deadline controls. Owners may set two optional short-text questions and a deadline in India time. A blank deadline leaves replies open while hosting and RSVP remain active. Edits replace the guest’s prior response. Previously submitted answers retain their original question wording until resubmission. Closing RSVP does not close the guestbook.

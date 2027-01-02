@@ -1,3 +1,7 @@
+## 2 January 2027 · RSVP questions and response deadlines
+
+Added two optional private questions and an optional India-time deadline. Worker tests covered invalid dates, unexpected answers, closure, question history and guest isolation. The browser workflow submitted a private answer and verified it only in the owner view and signed-in respondent flow.
+
 ## 2 January 2027 · Test RSVP, guestbook and saved draft recovery
 
 Added opt-in attendance and moderated guest messages on live Test invitations. [Setup and checks](../deploy/site-test/README.md). Separate local browser sessions verified private attendance and owner approval. Refreshed draft lists now announce a newer version and reload rejects an older detail. Hosted signed-in acceptance and physical device verification remain open.

@@ -29,6 +29,11 @@ export async function responses(req,env,id,manage){
  if(!live?.siteTestPath)return unavailable();
  const key=row.id,s=await settings(db,key)??{version:0,rsvp:0,guestbook:0};
  if(!manage&&!s.rsvp&&!s.guestbook)return unavailable();
+ const options=await db.prepare('SELECT deadline,questions FROM site_rsvp_options WHERE invitation_id=?').bind(key).first();
+ const questions=JSON.parse(options?.questions??'[]');
+ const deadline=options?.deadline;
+ const closed=deadline!=null&&Date.now()>=deadline;
+ const deadlineText=deadline==null?'':new Date(deadline+19800000).toISOString().slice(0,16);
  const back='<a href="'+live.siteTestPath+'">Open guest invitation</a>';
  const start='<form method="post"><input type="hidden" name="version" value="'+s.version+'">';
  if(write){
@@ -49,24 +54,45 @@ export async function responses(req,env,id,manage){
   let result;
   if(manage&&kind==='settings'){
    const flags=[Number(field('rsvp')==='on'),Number(field('guestbook')==='on')];
-   result=await (s.version===0?
+   const date=field('deadline');
+   const until=date?Date.parse(date+':00+05:30'):null;
+   if(date&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(date)||!Number.isFinite(until)||
+     new Date(until+19800000).toISOString().slice(0,16)!==date))return invalid();
+   const prompts=[field('q0'),field('q1')].filter(Boolean);
+   if(prompts.some(q=>q.length>100)||new Set(prompts).size!==prompts.length)return invalid();
+   const update=s.version===0?
     db.prepare('INSERT OR IGNORE INTO site_response_settings VALUES (?,1,?,?)').bind(key,...flags):
-    db.prepare('UPDATE site_response_settings SET version=version+1,rsvp=?,guestbook=? WHERE invitation_id=? AND version=?').bind(...flags,key,s.version)).run();
+    db.prepare('UPDATE site_response_settings SET version=version+1,rsvp=?,guestbook=? WHERE invitation_id=? AND version=?').bind(...flags,key,s.version);
+   // The second statement runs only for the winner of the version check.
+   [result]=await db.batch([update,db.prepare(`INSERT INTO site_rsvp_options(invitation_id,deadline,questions)
+    SELECT ?,?,? WHERE changes()=1 ON CONFLICT(invitation_id) DO UPDATE
+    SET deadline=excluded.deadline,questions=excluded.questions`).bind(key,until,JSON.stringify(prompts))]);
   }else if(manage&&s.guestbook&&['approved','hidden'].includes(kind)){
    result=await db.prepare(`UPDATE site_responses SET status=?,token=? WHERE invitation_id=? AND kind='guestbook' AND token=?
     AND EXISTS(SELECT 1 FROM site_response_settings WHERE invitation_id=? AND version=? AND guestbook=1)`)
     .bind(kind,crypto.randomUUID(),key,field('token'),key,s.version).run();
   }else if(!manage&&['rsvp','guestbook'].includes(kind)&&s[kind]){
    const name=field('name'),answer=field('answer'),book=kind==='guestbook';
+   if(!book&&closed)return page('RSVP closed',back+'<p>The deadline has passed. Your previous response has not changed.</p>',409);
+   const details=book?[]:questions.map((q,i)=>[q,field('answer'+i)]);
+   const allowed=new Set(['action','answer','name','token','version',...(book?['consent']:questions.map((_,i)=>'answer'+i))]);
+   if([...data.keys()].some(k=>!allowed.has(k)||data.getAll(k).length!==1)||details.some(([,a])=>a.length>160))return invalid();
    if(!name||name.length>80||!answer||answer.length>400||(!book&&!['Yes','No','Maybe'].includes(answer))||
       (book&&field('consent')!=='on')||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(name+answer))return invalid();
-   result=await db.prepare(`INSERT INTO site_responses(invitation_id,subject,kind,token,name,answer,status,updated_at)
+   const nextToken=crypto.randomUUID();
+   const save=db.prepare(`INSERT INTO site_responses(invitation_id,subject,kind,token,name,answer,status,updated_at)
     SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM site_response_settings WHERE invitation_id=? AND version=? AND ${kind}=1)
+    AND (? IS NULL OR unixepoch()*1000<?)
     AND (?='' OR EXISTS(SELECT 1 FROM site_responses WHERE invitation_id=? AND subject=? AND kind=? AND token=?))
     ON CONFLICT(invitation_id,subject,kind) DO UPDATE SET name=excluded.name,answer=excluded.answer,status=excluded.status,
     token=excluded.token,updated_at=excluded.updated_at WHERE site_responses.token=?`)
-    .bind(key,user,kind,crypto.randomUUID(),name,answer,book?'pending':'private',Date.now(),key,s.version,
-     field('token'),key,user,kind,field('token'),field('token')).run();
+    .bind(key,user,kind,nextToken,name,answer,book?'pending':'private',Date.now(),key,s.version,
+     book?null:deadline??null,book?null:deadline??null,field('token'),key,user,kind,field('token'),field('token'));
+   if(book)result=await save.run();
+   else [result]=await db.batch([save,db.prepare(`INSERT INTO site_rsvp_details(invitation_id,subject,token,details)
+    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM site_responses WHERE invitation_id=? AND token=? AND kind='rsvp')
+    ON CONFLICT(invitation_id,subject) DO UPDATE SET token=excluded.token,details=excluded.details`)
+    .bind(key,user,nextToken,JSON.stringify(details),key,nextToken)]);
   }else return invalid();
   if(result.meta.changes!==1)return conflict();
   return new Response(null,{status:303,headers:{Location:new URL(req.url).pathname}});
@@ -74,11 +100,14 @@ export async function responses(req,env,id,manage){
  if(manage){
   let body=back+start+'<p>Changes apply immediately to the guest link. Turning a feature off hides it and retains previous responses.</p>'+
    ['rsvp','guestbook'].map(k=>'<label><input type="checkbox" name="'+k+'" '+(s[k]?'checked':'')+'> '+(k==='rsvp'?'Collect private RSVPs':'Open moderated guestbook')+'</label>').join('')+
+   '<label>RSVP deadline (India time, optional)<input type="datetime-local" name="deadline" value="'+deadlineText+'"></label>'+
+   '<small>Leave blank to keep replies open. Use sample details only. Do not request sensitive information.</small>'+
+   [0,1].map(i=>'<label>Optional RSVP question '+(i+1)+'<input maxlength="100" name="q'+i+'" value="'+escape(questions[i]??'')+'"></label>').join('')+
    '<button name="action" value="settings">Save settings</button></form>';
   if(s.rsvp){
-   const {results}=await db.prepare("SELECT name,answer FROM site_responses WHERE invitation_id=? AND kind='rsvp' ORDER BY updated_at DESC").bind(key).all();
+   const {results}=await db.prepare("SELECT r.name,r.answer,d.details FROM site_responses r LEFT JOIN site_rsvp_details d ON d.invitation_id=r.invitation_id AND d.token=r.token WHERE r.invitation_id=? AND r.kind='rsvp' ORDER BY r.updated_at DESC").bind(key).all();
    body+='<h2>Private RSVPs</h2>'+['Yes','Maybe','No'].map(a=>a+' '+results.filter(r=>r.answer===a).length).join(' · ')+
-    results.map(r=>'<p>'+escape(r.name)+' — '+escape(r.answer)+'</p>').join('');
+    results.map(r=>'<p>'+escape(r.name)+' — '+escape(r.answer)+'</p>'+JSON.parse(r.details??'[]').map(([q,a])=>a?'<small>'+escape(q)+' — '+escape(a)+'</small>':'').join('')).join('');
   }
   if(s.guestbook){
    const {results}=await db.prepare("SELECT name,answer,token,status FROM site_responses WHERE invitation_id=? AND kind='guestbook' ORDER BY updated_at DESC").bind(key).all();
@@ -93,12 +122,20 @@ export async function responses(req,env,id,manage){
   if(!s[kind])continue;
   const book=kind==='guestbook';
   body+=book?'<h2>Guestbook</h2>':'<h2>RSVP</h2>';
+  if(!book&&deadlineText)body+='<p>'+(closed?'RSVP closed':'Reply by')+' · '+deadlineText.replace('T',' ')+' IST</p>';
   if(user){
    const mine=await db.prepare('SELECT name,answer,token,status FROM site_responses WHERE invitation_id=? AND subject=? AND kind=?').bind(key,user,kind).first();
+   if(!book&&closed){
+    if(mine)body+='<p>Saved · '+escape(mine.answer)+'</p>';
+    continue;
+   }
+   const prior=!book&&mine?await db.prepare('SELECT details FROM site_rsvp_details WHERE invitation_id=? AND subject=? AND token=?').bind(key,user,mine.token).first():null;
+   const values=new Map(JSON.parse(prior?.details??'[]'));
    body+=start+(mine?'<p>Saved · '+escape(book?mine.status:mine.answer)+'</p>':'')+
     '<input type="hidden" name="token" value="'+escape(mine?.token??'')+'"><label>Your name<input required maxlength="80" name="name" value="'+escape(mine?.name??'')+'"></label>'+
     (book?'<label>Message<textarea required name="answer" maxlength="400">'+escape(mine?.answer??'')+'</textarea></label><label><input type="checkbox" required name="consent"> Anyone with the link may see my name and message after approval.</label>':
      '<label>Will you attend?<select required name="answer"><option value="">Choose one</option>'+['Yes','Maybe','No'].map(a=>'<option '+(a===mine?.answer?'selected':'')+'>'+a+'</option>').join('')+'</select></label><small>Only you and the invitation owner can see your reply.</small>')+
+    (book?'':questions.map((q,i)=>'<label>'+escape(q)+' (optional)<input name="answer'+i+'" maxlength="160" value="'+escape(values.get(q)??'')+'"></label>').join(''))+
     '<button name="action" value="'+kind+'">'+(book?'Send for review':'Save RSVP')+'</button></form>';
   }
   if(book){
