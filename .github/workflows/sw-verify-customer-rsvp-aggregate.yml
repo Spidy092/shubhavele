@@ -1,0 +1,73 @@
+name: Verify local Customer RSVP aggregate only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-rsvp-aggregate-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact immutable candidate
+        run: |
+          test "$(git rev-parse HEAD^)" = '045d6e73e75f6caf02319105b74d33638e33ac59'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-rsvp-aggregate.yml'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '2dcc83071f4a98bf915093dbad83f5b8d434f067'
+          test "$(git hash-object 'public/app/studio.js')" = 'b05ee8d23c0179a5a339272419a062f7ee677fbf'
+          test "$(git hash-object 'public/app/customer-rsvp-aggregate.js')" = '7cb67e6e3b296c371e85b37909538b45881f5514'
+          test "$(git hash-object 'tests/customer-rsvp-aggregate-presentation.test.mjs')" = '309b591823a66c30b7b805a805c68d3361927de5'
+          test "$(git hash-object 'tests/customer-rsvp-aggregate-local.browser.mjs')" = 'b2c8684cbb3e673b27ea782488ee656398265503'
+          test "$(git hash-object 'workers/application/rsvp-owner-aggregate.mjs')" = '8835cc5063e30a7e73bb6d8e4fc5b7d88a226c4f'
+          test "$(git hash-object 'workers/application/rsvp.mjs')" = '9bd8abeb59e6acadc2e26d35c155596044d30a73'
+          test "$(git hash-object 'tests/rsvp-owner-aggregate.workerd.test.mjs')" = 'd10f33f9fa4a4780988ad10c51e2e35b04bd6396'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/template-version.mjs')" = '8b2ed276fa12655716c51bc10c8b090ab9a15e8f'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'workers/application/optional-migrations/rsvp/0001.sql')" = 'a485896ebd4361f2986355e0cf36ad884ebd7110'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Normal default-off application build
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: |
+          npm run check
+          npm run build
+          ! grep -q 'id="customer-rsvp-aggregate"' dist/app/index.html
+          ! grep -q 'id="customer-guestbook-owner"' dist/app/index.html
+          mkdir -p /tmp/customer-rsvp-default/app
+          cp dist/app/index.html /tmp/customer-rsvp-default/app/index.html
+      - name: Build explicit fictional owner aggregate fixture
+        env:
+          TEST_CUSTOMER_RSVP_AGGREGATE: local-v1
+          TEST_CUSTOMER_RSVP_AGGREGATE_EVENT: main
+          APP_ENV: development
+          AUTH_LOCAL_DEV: 'true'
+          APP_ORIGIN: https://localhost:8788
+        run: |
+          npm run build
+          grep -q 'id="customer-rsvp-aggregate"' dist/app/index.html
+          ! grep -q 'id="customer-guestbook-owner"' dist/app/index.html
+      - name: Strict projection and actual compiled Customer aggregate browser
+        env:
+          CUSTOMER_RSVP_AGGREGATE_DEFAULT_DIST: /tmp/customer-rsvp-default
+        run: node --test --test-concurrency=1 tests/customer-rsvp-aggregate-presentation.test.mjs tests/customer-rsvp-aggregate-local.browser.mjs
