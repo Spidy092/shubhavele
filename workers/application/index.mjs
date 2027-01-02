@@ -12,7 +12,7 @@ import { recordNaaduFormalReview, prepareReviewedNaaduFormalSnapshot } from './f
 import { commitReviewedNaaduFormalRevision } from './formal-invitation-freeze.mjs';
 import { prepareInvitationRender } from './naadu-formal-render-dispatch.mjs';
 import { privateLayoutComparison } from './template-comparison.mjs';
-import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft } from './template-draft-copy.mjs';
+import { templateDraftCopyLocalEnabled, readTemplateDraftCopyPlan, copyTemplateDraft, readLocalPaidTemplateDraftCopyPlan, copyLocalPaidTemplateDraft } from './template-draft-copy.mjs';
 import { templateDraftSwitchLocalEnabled, readLocalTemplateDraftSwitchPlan, readLocalTemplateDraftSwitchPreview, applyLocalTemplateDraftSwitch, readLocalTemplateDraftRestoreCapability, readLocalTemplateDraftRestorePlan, restoreLocalTemplateDraftSwitch } from './template-draft-switch.mjs';
 import { CUSTOMER_PLANNING_MODULES, customerPlanningLocalEnabled, readCustomerPlanningCapabilities, readCustomerPlanning, writeCustomerPlanning } from './customer-planning.mjs';
 import { eventRegistrationDraftLocalEnabled, readEventRegistrationDraft, saveEventRegistrationDraft } from './event-registration-drafts.mjs';
@@ -692,10 +692,12 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
  if(ord&&method==='POST'&&env.APP_ENV!=='production')return asJSON(await orderForStatus(env,await reconcileOwnedPayment(env,owner,ord[1],paymentOptions,identity.emailVerified===true)));
  // A separately reviewed design copy creates one new unpaid private draft.
  // It never changes the original or uses the comparison as permission.
- const designCopyPath=path.match(new RegExp('^/api/invitations/('+ID+')/design-copy$'));
+ const designCopyPath=path.match(new RegExp('^/api/invitations/('+ID+')/design-copy(?:/(paid-source))?$'));
  if(designCopyPath){
+  const paidSource=designCopyPath[2]==='paid-source';
   if(!templateDraftCopyLocalEnabled(env,request)||!['GET','POST'].includes(method))return missing();
-  if(request.headers.get('sec-fetch-site')==='cross-site')fail(403,'origin_not_allowed');
+  if(paidSource&&(resolveIdentity!==getIdentity||env.INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL!=='local-v1'||env.TEAM_TEST_ONLY==='true'))return missing();
+  if(request.headers.get('sec-fetch-site')==='cross-site'||(paidSource&&request.headers.has('origin')&&request.headers.get('origin')!==env.APP_ORIGIN))fail(403,'origin_not_allowed');
   if(identity.emailVerified!==true)fail(403,'verified_email_required');
   let sourceVersion,targetTemplateId,input;
   if(method==='GET'){
@@ -703,6 +705,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    if(url.searchParams.size!==2||versions.length!==1||targets.length!==1||
       !/^[1-9][0-9]{0,15}$/.test(versions[0]))fail(400,'invalid_design_copy_request');
    sourceVersion=Number(versions[0]);targetTemplateId=targets[0];
+   if(paidSource&&request.headers.get('x-invitation-context')!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
   }else{
    if(url.search)fail(400,'invalid_design_copy_request');
    input=await json(request);
@@ -716,8 +719,8 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   if(!Number.isSafeInteger(sourceVersion)||sourceVersion<1||targetTemplateId!=='classic-ivory')fail(400,'invalid_design_copy_request');
   const sessionId=await designCopyVerifiedSession(request,env,owner);
   const scope={request,ownerId:owner,sessionId,sourceId:designCopyPath[1],sourceVersion,targetTemplateId};
-  if(method==='GET')return asJSON(await readTemplateDraftCopyPlan(env,scope));
-  const receipt=await copyTemplateDraft(env,{...scope,planRef:input.planRef,copyIntentId:input.copyIntentId,reviewed:input.reviewed});
+  if(method==='GET')return asJSON(await (paidSource?readLocalPaidTemplateDraftCopyPlan:readTemplateDraftCopyPlan)(env,scope));
+  const receipt=await (paidSource?copyLocalPaidTemplateDraft:copyTemplateDraft)(env,{...scope,planRef:input.planRef,copyIntentId:input.copyIntentId,reviewed:input.reviewed});
   return asJSON(receipt,receipt.replayed?200:201);
  }
  // Local-only unpaid same-draft design review, separate from creating a copy.
@@ -927,6 +930,21 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
     if(plan.sourceId===row.id&&plan.sourceVersion===row.draft_version&&plan.targetTemplateId==='classic-ivory')
      dto.designCopy={targetTemplateId:'classic-ivory',sourceVersion:row.draft_version};
    }catch{/* Optional capability is unavailable; ordinary owned detail remains unchanged. */}
+  }
+  // Explicit local paid-source mode is a separate reviewed unpaid copy.
+  // The old two-field unpaid marker and endpoint remain unchanged. A current
+  // client must understand sourceKind and choose the paid-source path.
+  if(!dto.designCopy&&method==='GET'&&row.template_id==='naadu'&&resolveIdentity===getIdentity&&identity.emailVerified===true&&
+     request.headers.get('x-invitation-context')===encodeURIComponent(owner)&&
+     request.headers.get('sec-fetch-site')!=='cross-site'&&(!request.headers.has('origin')||request.headers.get('origin')===env.APP_ORIGIN)&&
+     templateDraftCopyLocalEnabled(env,request)&&env.INVITATION_DESIGN_COPY_PAID_SOURCE_LOCAL==='local-v1'&&env.TEAM_TEST_ONLY!=='true'&&
+     !isFormalV8DraftReference(dto.draft)){
+   try{
+    const sessionId=await designCopyVerifiedSession(request,env,owner);
+    const plan=await readLocalPaidTemplateDraftCopyPlan(env,{request,ownerId:owner,sessionId,sourceId:row.id,sourceVersion:row.draft_version,targetTemplateId:'classic-ivory'});
+    if(plan.sourceKind==='paid-current-saved-draft'&&plan.sourceId===row.id&&plan.sourceVersion===row.draft_version&&plan.targetTemplateId==='classic-ivory')
+     dto.designCopy={targetTemplateId:'classic-ivory',sourceVersion:row.draft_version,sourceKind:'paid-current-saved-draft'};
+   }catch{/* No currently confirmed paid-source capability; owned detail unchanged. */}
   }
   // Local-only current same-site switch or untouched-target recovery marker.
   if(method==='GET'&&resolveIdentity===getIdentity&&identity.emailVerified===true&&
