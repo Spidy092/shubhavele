@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { resolvePublicBuild, STAGING_TARGET } from './src/lib/public-site-target.mjs';
 import { loadApprovedPublicLegal } from './src/lib/approved-public-legal.mjs';
 import { printableAccountIntegrations } from './src/printable/local-astro-integration.mjs';
+import { customerWorkspaceStaticBuild } from './src/lib/customer-workspace-static-build.mjs';
 
 const release = resolvePublicBuild(process.env);
 const approvedLegal = loadApprovedPublicLegal(process.env);
@@ -40,7 +41,7 @@ export default defineConfig({
         }
       },
     },
-  }, ...printableAccountIntegrations(process.env)],
+  }, ...printableAccountIntegrations(process.env), customerWorkspaceStaticBuild()],
   trailingSlash: 'always',
   devToolbar: { enabled: false },
 });
