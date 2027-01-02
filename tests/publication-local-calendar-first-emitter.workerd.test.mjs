@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {randomBytes,createHash} from 'node:crypto';
+import {readFile,readdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {readAuthEmail} from '../workers/application/auth-email.mjs';
+import {createLocalPublicOfferJournalStore as publicStore} from '../tools/rehearsal/public-invitation-offer-d1-journal.mjs';
+import {pinLocalCalendarOrder as pin,readLocalPaidHostingSoldTerm as readSold} from './fixtures/hosting-sold-order-carrier.mjs';
+import {addHostingCalendarMonthsIst,FIRST_HOSTING_SUCCESS_CONTRACT} from '../workers/application/hosting-calendar-term.mjs';
+
+// Actual local native owner and independent R2-only guest. Existing synthetic
+// checkout fixture, selected initial live-object PUT fault only. No provider,
+// real account, support grant, term/clock policy or customer-data change.
+const root=fileURLToPath(new URL('../',import.meta.url)),origin='https://localhost:8788';
+const digest=html=>createHash('sha256').update(html).digest('hex');
+const wrapper=`
+import app from './workers/application/index.mjs';
+import {checkoutFixture} from './tests/fixtures/checkout-provider.workerd.mjs';
+const fixture=checkoutFixture(app);
+let mode='off',firstAttempts=0,firstWrites=0,firstConditions=[];
+export default {async fetch(req,env,ctx){
+ const path=new URL(req.url).pathname;
+ if(path==='/__fixture/calendar-fault'&&req.method==='POST'){const next=(await req.json()).mode;if(!['fail','lost','off'].includes(next))return new Response(null,{status:400});mode=next;return Response.json({mode,firstAttempts,firstWrites,firstConditions});}
+ if(path==='/__fixture/calendar-fault'&&req.method==='GET')return Response.json({mode,firstAttempts,firstWrites,firstConditions});
+ if(path==='/__fixture/pay-owned-local-order'&&req.method==='POST'){
+  const {session}=await req.json();
+  return fixture.fetch(new Request(env.TEST_GATEWAY_ORIGIN+'/__fixture/pay',{method:'POST',headers:{origin:env.TEST_GATEWAY_ORIGIN},body:new URLSearchParams({session})}),env,ctx);
+ }
+ {
+  const bucket=env.PUBLISHED_HTML;
+  env={...env,PUBLISHED_HTML:{
+   head:bucket.head.bind(bucket),get:bucket.get.bind(bucket),delete:bucket.delete.bind(bucket),list:bucket.list.bind(bucket),
+   async put(key,value,options){
+    if(key.startsWith('live/')&&key.endsWith('/index.html')&&options?.customMetadata?.generation==='1'){
+     firstAttempts++;firstConditions.push(new Headers(options.onlyIf).get('if-none-match'));
+     if(mode==='fail')throw Error('fictional first live storage unavailable');
+     const result=await bucket.put(key,value,options);if(result)firstWrites++;
+     if(mode==='lost'&&result)throw Error('fictional first live acknowledgement lost');return result;
+    }
+    return bucket.put(key,value,options);
+   }
+  }};
+ }
+ return fixture.fetch(req,env,ctx);
+}};`;
+test('C07 isolated canonical renderer first-live calendar receipt recovers native acknowledgement and bridges fixed expiry',{timeout:120000},async t=>{
+ const bindings={APP_ORIGIN:origin,APP_ENV:'development',AUTH_LOCAL_DEV:'true',AUTH_EMAIL_MODE:'capture',
+  BETTER_AUTH_SECRET:randomBytes(36).toString('hex'),AUTH_EMAIL_OUTBOX_KEY:randomBytes(36).toString('hex'),
+  TEST_HOSTING_SOLD_ORDER_CARRIER:'enabled',TEST_HOSTING_CALENDAR_WITHDRAWAL:'local-v1',TEST_HOSTING_CALENDAR_FIXED_BRIDGE:'local-v1',TEST_HOSTING_CALENDAR_FIRST_EMITTER:'local-v1',
+  CASHFREE_MODE:'sandbox',CASHFREE_CLIENT_ID:'local-checkout-fixture',CASHFREE_CLIENT_SECRET:'local-checkout-fixture-secret',
+  PAYMENT_PRICE_PAISA:'12345',PUBLIC_ASSET_ORIGIN:'https://assets.example.test',TEST_GATEWAY_ORIGIN:'https://gateway.fixture.invalid'};
+ const {outputFiles}=await build({stdin:{contents:wrapper,resolveDir:root},bundle:true,write:false,platform:'browser',format:'esm',conditions:['workerd','worker','module'],external:['node:*','cloudflare:*']});
+ const outgoing=[];let runtime;
+ t.after(async()=>{await runtime?.dispose();assert.deepEqual(outgoing,[]);});
+ runtime=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[
+  {name:'app',compatibilityDate:'2026-12-10',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'application.mjs',contents:outputFiles[0].text}],bindings,d1Databases:{DB:'fictional-calendar-private-app'},
+   r2Buckets:{DRAFTS:'private',PUBLISHED_HTML:'public',PUBLIC_ASSETS:'assets'},outboundService:'deny'},
+  {name:'publicOffer',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(){return new Response(null,{status:404})}}',d1Databases:{DB:'fictional-calendar-separate-offer'},outboundService:'deny'},
+  {name:'localDelivery',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await readFile(resolve(root,'workers/delivery/index.mjs'),'utf8')}],r2Buckets:{PUBLISHED_HTML:'public'},bindings:{DELIVERY_ENV:'local-test',CALENDAR_FIRST_LIVE_VERSION:'calendar-first-live-v1'},outboundService:'deny'},
+  {name:'delivery',compatibilityDate:'2026-12-10',modules:[{type:'ESModule',path:'delivery.mjs',contents:await readFile(resolve(root,'workers/delivery/index.mjs'),'utf8')}],
+   r2Buckets:{PUBLISHED_HTML:'public'},outboundService:'deny'},
+  {name:'deny',compatibilityDate:'2026-12-10',modules:true,script:'export default {fetch(r,e){return e.RECORD.fetch(r)}}',
+   serviceBindings:{RECORD(r){outgoing.push(new URL(r.url).hostname);return new Response(null,{status:502})}}}
+ ]}));
+ const app=await runtime.getWorker('app'),guest=await runtime.getWorker('delivery'),localGuest=await runtime.getWorker('localDelivery'),db=await runtime.getD1Database('DB','app'),publicDB=await runtime.getD1Database('DB','publicOffer'),bucket=await runtime.getR2Bucket('PUBLISHED_HTML','app');
+ for(const name of (await readdir(resolve(root,'workers/application/migrations'))).filter(f=>f.endsWith('.sql')).sort()){
+  const sql=await readFile(resolve(root,'workers/application/migrations',name),'utf8');
+  await db.batch(sql.replace(/^\s*--.*$/gm,'').split(/;(?=\s*(?:CREATE|INSERT|ALTER|$))/).map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
+ }
+ async function ddl(target,path){
+  let buf='',trigger=false;
+  for(const line of (await readFile(resolve(root,path),'utf8')).split(/\r?\n/)){
+   if(/^\s*--/.test(line)||!line.trim())continue;buf+=line+'\n';if(/CREATE TRIGGER/i.test(line))trigger=true;
+   if((trigger&&/\bEND;\s*$/i.test(line))||(!trigger&&/;\s*$/.test(line))){await target.prepare(buf.trim()).run();buf='';trigger=false;}
+  }
+  assert.equal(buf.trim(),'');
+ }
+ for(const file of ['hosting-sold-order-carrier.sql','hosting-calendar-first-live-rehearsal.sql'])await ddl(db,'tests/fixtures/'+file);
+ await ddl(publicDB,'tools/rehearsal/migrations/public-invitation-offer-journal.local.sql');
+ assert.equal((await publicDB.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='payment_orders'").first()).n,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='local_public_offer_journal'").first()).n,0);
+ const store=publicStore({DB:publicDB,APP_ENV:'development',AUTH_LOCAL_DEV:'true',TEST_PUBLIC_OFFER_JOURNAL_D1:'enabled'});assert.ok(store);
+ const offerId='standard-invitation';
+ assert.equal((await store.apply(offerId,{action:'publish',operationId:crypto.randomUUID(),expectedVersion:0,terms:{
+  currency:'INR',sellingAmountPaisa:12345,referenceAmountPaisa:null,hostingCalendarMonths:12,hostingStartBasis:'first-successful-publication',advertisedTotalTaxInclusive:true}})).ok,true);
+ const json=async(r,status)=>{assert.equal(r.status,status,await r.clone().text());return r.json();};
+ const post=(path,data,cookie)=>app.fetch(origin+path,{method:'POST',redirect:'manual',headers:{origin,'content-type':'application/json',...(cookie?{cookie}:{})},body:JSON.stringify(data)});
+ const email='fictional-c07-owner@example.invalid',password='Fictional-'+randomBytes(20).toString('hex');
+ await json(await post('/api/auth/sign-up/email',{name:'Fictional C07 Owner',email,password}),200);
+ const mail=await readAuthEmail(bindings,await db.prepare("SELECT * FROM auth_email_outbox WHERE purpose='verify'").first());
+ assert.equal(mail.email,email);const verify=await app.fetch(mail.url,{redirect:'manual'});assert.ok([302,303].includes(verify.status));await verify.body?.cancel();
+ const signed=await post('/api/auth/sign-in/email',{email,password});const cookie=signed.headers.getSetCookie().find(x=>/^(?:__Secure-)?better-auth.session_token=/.test(x)).split(';')[0];await json(signed,200);
+ const identity=(await json(await app.fetch(origin+'/api/auth/get-session',{headers:{cookie}}),200)).user;assert.equal(identity.emailVerified,true);
+ const created=await json(await post('/api/invitations',{templateId:'naadu'},cookie),201),api='/api/invitations/'+created.id,title='Fictional C07 first invitation';
+ const saved=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({version:created.version,draft:{...created.draft,title,celebrants:'Fictional couple'}})}),200);
+ const before=await db.prepare('SELECT public_id,owner_id FROM invitations WHERE id=?').bind(created.id).first();assert.equal(before.owner_id,identity.id);
+ const guestUrl=origin+'/i/'+before.public_id+'/';
+ const key='live/'+before.public_id+'/index.html',archive1='history/'+before.public_id+'/1/index.html',archive2='history/'+before.public_id+'/2/index.html';
+ const guestCheck=async(worker,status)=>{const r=await worker.fetch(guestUrl);assert.equal(r.status,status);if(status===404)assert.match(r.headers.get('cache-control'),/no-store/);return r.text();};
+ const noGuests=async()=>{await guestCheck(guest,404);await guestCheck(localGuest,404);};
+ const publication=()=>app.fetch(origin+api+'/publication',{headers:{cookie}}).then(r=>json(r,200));
+ const receipts=()=>db.prepare('SELECT * FROM calendar_first_live_rehearsal WHERE invitation_id=?').bind(created.id).first();
+ const jobs=async()=> (await db.prepare('SELECT * FROM publication_jobs WHERE invitation_id=? ORDER BY generation').bind(created.id).all()).results;
+ const observed=()=>db.prepare('SELECT * FROM publication_live WHERE invitation_id=?').bind(created.id).first();
+ const snapshot=async(name=key)=>{const obj=await bucket.get(name);return obj?{uploaded:obj.uploaded.getTime(),version:obj.version,etag:obj.httpEtag,metadata:obj.customMetadata,html:await obj.text()}:null;};
+ const financial=async()=>Promise.all(['payment_orders','payment_captures','entitlements','local_hosting_calendar_order_pin'].map(async table=>(await db.prepare('SELECT * FROM '+table).all()).results));
+ const evidence=()=>app.fetch(origin+'/__fixture/evidence').then(r=>json(r,200));
+ const fault=mode=>post('/__fixture/calendar-fault',{mode}).then(r=>json(r,200));
+ const faultState=()=>app.fetch(origin+'/__fixture/calendar-fault').then(r=>json(r,200));
+ const run=()=>post('/__fixture/run-publication',{}).then(r=>json(r,200));
+ await noGuests();assert.equal(await receipts(),null);assert.deepEqual(await jobs(),[]);
+ const order=await json(await post(api+'/orders',{customerPhone:'9000000000'},cookie),200);
+ const privateOrder=await db.prepare('SELECT * FROM payment_orders WHERE id=?').bind(order.orderId).first();
+ assert.equal(privateOrder.amount_paisa,12345);assert.equal(privateOrder.hosting_days,null);
+ const scope={invitationId:created.id,orderId:order.orderId,paidRevisionId:privateOrder.revision_id,ownerId:identity.id};
+ const localEnv={...bindings,DB:db};
+ assert.deepEqual(await pin(localEnv,scope,store,offerId,1),{status:'pinned-before-capture',offerRevision:offerId+':v1'});
+ const originalPin=await db.prepare('SELECT * FROM local_hosting_calendar_order_pin WHERE order_id=?').bind(order.orderId).first();
+ assert.equal(originalPin.offer_version,1);assert.equal(originalPin.amount_paisa,12345);
+ assert.equal(await receipts(),null);assert.equal(await snapshot(),null);assert.equal(await observed(),null);
+ const paid=await post('/__fixture/pay-owned-local-order',{session:order.paymentSessionId});assert.equal(paid.status,303);await paid.body?.cancel();
+ await fault('fail');
+ const confirmed=await json(await post('/api/orders/'+order.orderId,{},cookie),200);assert.equal(confirmed.entitled,true);
+ const sold=await readSold(localEnv,scope);assert.equal(sold.status,'awaiting-first-publication');assert.equal(sold.soldTerm.paidRevisionId,scope.paidRevisionId);
+ assert.equal(sold.soldTerm.offerRevision,offerId+':v1');assert.equal(await receipts(),null);
+ const queued=(await jobs())[0];assert.equal(queued.generation,1);assert.equal(queued.expires_at,null);
+ await noGuests();assert.equal(await observed(),null);await run();
+ const failed=(await jobs())[0];assert.equal(failed.generation,1);assert.equal(failed.work_state,'retry');
+ assert.equal(failed.last_error,'publication-infrastructure-error');assert.equal(await snapshot(),null);await noGuests();
+ const registration=await receipts(),archived=await snapshot(archive1);
+ assert.ok(registration&&archived);assert.equal(registration.activation_json,null);assert.equal(registration.receipt_json,null);
+ const target=JSON.parse(registration.target_json);
+ assert.deepEqual(JSON.parse(registration.sold_json),sold.soldTerm);
+ assert.deepEqual(target,{publicId:before.public_id,generation:1,kind:'calendar-first-live-v1',revisionId:scope.paidRevisionId,months:12,calendar:'Asia/Kolkata',sha256:digest(archived.html),bodySha256:digest(archived.html.split('\n').slice(2).join('\n'))});
+ assert.deepEqual(archived.metadata,{publicId:before.public_id,generation:'1',kind:'calendar-first-live-v1',revisionId:scope.paidRevisionId,months:'12',calendar:'Asia/Kolkata',sha256:target.sha256});
+ assert.match(archived.html,/Fictional C07 first invitation/);
+ assert.equal((await publication()).url,null);assert.equal(await observed(),null);
+ const financialBefore=await financial(),gatewayBefore=await evidence();
+ assert.deepEqual(financialBefore.map(x=>x.length),[1,1,1,1]);assert.equal(gatewayBefore.creates,1);assert.equal(gatewayBefore.confirmations,1);
+ assert.deepEqual(await faultState(),{mode:'fail',firstAttempts:1,firstWrites:0,firstConditions:['*']});
+ // Same already-paid generation, existing owner retry runs exactly one claim.
+ const due=()=>db.prepare("UPDATE publication_jobs SET next_attempt_at=0 WHERE invitation_id=? AND generation=1 AND work_state='retry'").bind(created.id).run();
+ const retry=()=>post(api+'/publication',{generation:1},cookie);
+ async function failClosed(r){assert.equal(r.status,409,await r.clone().text());assert.deepEqual(await r.json(),{error:'unrecognized-live-object'});}
+ await fault('lost');await due();await failClosed(await retry());
+ const first=await snapshot();
+ assert.ok(first);assert.ok(first.uploaded>=archived.uploaded);assert.equal(first.html,archived.html);assert.deepEqual(first.metadata,archived.metadata);
+ assert.deepEqual(await snapshot(archive1),archived);assert.deepEqual(await receipts(),registration);
+ assert.equal(await observed(),null);assert.equal((await jobs())[0].work_state,'retry');assert.equal((await jobs()).length,1);
+ assert.equal(await guestCheck(localGuest,200),first.html);await guestCheck(guest,404);
+ assert.deepEqual(await faultState(),{mode:'lost',firstAttempts:2,firstWrites:1,firstConditions:['*','*']});
+ await fault('off');await due();await failClosed(await retry());
+ const settled=await receipts(),activation=JSON.parse(settled.activation_json),raw=JSON.parse(settled.receipt_json);
+ assert.ok(raw&&activation,'First receipt must survive retry: '+JSON.stringify((await jobs()).map(j=>({generation:j.generation,work_state:j.work_state,last_error:j.last_error,attempts:j.attempts}))));
+ assert.equal(settled.target_json,registration.target_json);assert.equal(settled.sold_json,registration.sold_json);
+ assert.deepEqual(raw,{publicId:before.public_id,generation:1,revisionId:scope.paidRevisionId,kind:'calendar-first-live-v1',months:12,calendar:'Asia/Kolkata',sha256:target.sha256,bodySha256:target.bodySha256,uploaded:first.uploaded,version:first.version,etag:first.etag});
+ assert.deepEqual(activation.soldTerm,sold.soldTerm);
+ assert.deepEqual(activation.firstSuccess,{contract:FIRST_HOSTING_SUCCESS_CONTRACT,invitationId:created.id,orderId:order.orderId,offerRevision:offerId+':v1',paidRevisionId:scope.paidRevisionId,publishedRevisionId:scope.paidRevisionId,receiptRef:'r2receipt:'+digest(JSON.stringify(raw)),publicationGeneration:1,kind:'live',firstSuccessfulPublication:true,firstSucceededAtMs:first.uploaded,artifactSha256:target.sha256});
+ assert.equal(activation.expiresAtMs,addHostingCalendarMonthsIst(first.uploaded,12));
+ assert.equal(await observed(),null);assert.deepEqual(await snapshot(),first);assert.deepEqual(await snapshot(archive1),archived);
+ let latest=await jobs();assert.equal(latest.length,2);assert.equal(latest[0].work_state,'superseded');assert.equal(latest[0].expires_at,null);assert.equal(latest[1].generation,2);
+ assert.equal(latest[1].revision_id,scope.paidRevisionId);assert.equal(latest[1].expires_at,activation.expiresAtMs);assert.equal(latest[1].work_state,'queued');
+ assert.deepEqual(await financial(),financialBefore);
+ // Existing canonical gen2 bridge worker: finite fixed marker, same exact paid body and URL.
+ await run();latest=await jobs();assert.deepEqual(latest.map(x=>[x.generation,x.work_state]),[[1,'superseded'],[2,'done']]);
+ const fixed=await snapshot(),fixedArchive=await snapshot(archive2);
+ assert.equal(fixed.metadata.kind,'live');assert.equal(fixed.metadata.generation,'2');assert.equal(fixed.metadata.expiresAt,String(activation.expiresAtMs));
+ assert.equal(fixed.metadata.sha256,digest(fixed.html));assert.equal(fixed.html,fixedArchive.html);
+ assert.equal(fixed.html.split('\n').slice(2).join('\n'),first.html.split('\n').slice(2).join('\n'));
+ assert.equal((await observed()).expires_at,activation.expiresAtMs);assert.equal((await observed()).generation,2);
+ const finalStatus=await publication();assert.equal(finalStatus.liveGeneration,2);assert.equal(finalStatus.hostingExpiresAt,activation.expiresAtMs);
+ assert.equal(new URL(finalStatus.url,origin).href,guestUrl);
+ assert.equal(await guestCheck(guest,200),fixed.html);assert.equal(await guestCheck(localGuest,200),fixed.html);
+ assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(archive1),archived);
+ assert.equal((await db.prepare('SELECT draft_version FROM invitations WHERE id=?').bind(created.id).first()).draft_version,saved.version);
+ assert.deepEqual(await financial(),financialBefore);assert.deepEqual(financialBefore[3],[originalPin]);
+ const gatewayAfter=await evidence();assert.equal(gatewayAfter.creates,gatewayBefore.creates);assert.equal(gatewayAfter.confirmations,gatewayBefore.confirmations);
+ await run();assert.deepEqual(await snapshot(),fixed);assert.deepEqual(await snapshot(archive2),fixedArchive);assert.deepEqual(await receipts(),settled);
+ // Real later owner edit and republish, on the same paid invitation and link.
+ // This is a new generation, never a second activation or payment.
+ const edited=await json(await app.fetch(origin+api,{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({version:saved.version,draft:{...created.draft,title:'Fictional C07 updated invitation',celebrants:'Fictional couple'}})}),200);
+ assert.ok(edited.version>saved.version);
+ const republished=await json(await post(api+'/publish',{idempotencyKey:'fixture-c07-republish'},cookie),202);
+ assert.equal(republished.generation,3);assert.equal((await jobs())[2].expires_at,activation.expiresAtMs);
+ await run();
+ const newer=await publication();assert.equal(newer.liveGeneration,3);assert.equal(newer.hostingExpiresAt,activation.expiresAtMs);
+ assert.equal(new URL(newer.url,origin).href,guestUrl);
+ const repub=await snapshot();assert.equal(repub.metadata.generation,'3');assert.equal(repub.metadata.expiresAt,String(activation.expiresAtMs));
+ assert.match(await guestCheck(guest,200),/Fictional C07 updated invitation/);
+ assert.deepEqual(await receipts(),settled);assert.deepEqual(await snapshot(archive1),archived);assert.deepEqual(await snapshot(archive2),fixedArchive);
+ assert.deepEqual(await financial(),financialBefore);const lastGateway=await evidence();assert.deepEqual(lastGateway,gatewayAfter);
+ assert.deepEqual(await faultState(),{mode:'off',firstAttempts:2,firstWrites:1,firstConditions:['*','*']});
+ assert.deepEqual(outgoing,[]);
+ t.diagnostic('Local #730 native application/Naadu canonical renderer joined #781 fictional pre-capture sold pin with gen1 first live write failure and lost ACK, validated archive/native uploaded receipt, gen2 fixed bridge same paid revision/body/URL and later owner republish preserving expiry, one synthetic charge. No actual publishing/provider, production activation or formal C07/E06 acceptance.');
+});

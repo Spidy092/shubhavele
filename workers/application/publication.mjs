@@ -632,11 +632,8 @@ function localCalendarOrderCarrierEnabled(env) {
     env.TEST_HOSTING_SOLD_ORDER_CARRIER === 'enabled';
 }
 
-async function holdLocalCalendarCandidate(env, row, leaseId) {
-  let exact;
-  try {
-    exact = await operation(env, `
-      SELECT 1 AS valid
+function localCalendarClaimScope(row, leaseId, selected) {
+  let sql = `
       FROM publication_jobs j
       JOIN invitations i ON i.id=j.invitation_id
       JOIN revisions r ON r.id=j.revision_id AND r.invitation_id=i.id
@@ -659,18 +656,214 @@ async function holdLocalCalendarCandidate(env, row, leaseId) {
             AND c.currency=o.currency AND c.verified_at>=o.created_at)
         AND NOT EXISTS (SELECT 1 FROM publication_jobs n
           WHERE n.invitation_id=j.invitation_id AND n.generation>j.generation)
-        AND NOT EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=i.id)`,
-      row.invitation_id, row.generation, row.revision_id, leaseId, date()).first();
+        AND NOT EXISTS (SELECT 1 FROM publication_live l WHERE l.invitation_id=i.id)`;
+  const args = [row.invitation_id,row.generation,row.revision_id,leaseId,date()];
+  // undefined = unchanged #802 hold. null = initial local emitter scope read.
+  if(selected!==undefined){
+    sql += ` AND j.request_key=? AND j.attempts=? AND j.lease_until>CAST(unixepoch('subsec')*1000 AS INTEGER)`;
+    args.push(row.request_key,row.attempts);
+    if(selected){
+      sql += ` AND i.owner_id=? AND i.public_id=? AND o.id=? AND o.paid_at=? AND o.amount_paisa=? AND o.currency=?
+        AND o.created_at=? AND p.offer_id=? AND p.offer_version=?`;
+      args.push(selected.owner_id,selected.public_id,selected.order_id,selected.paid_at,selected.amount_paisa,
+        selected.currency,selected.order_created_at,selected.offer_id,selected.offer_version);
+    }
+  }
+  return {sql,args};
+}
+
+async function holdLocalCalendarCandidate(env, row, leaseId) {
+  let exact;
+  try {
+    const scope=localCalendarClaimScope(row,leaseId);
+    exact=await operation(env,'SELECT 1 AS valid '+scope.sql,...scope.args).first();
   } catch {
-    // The sidecar table is local only. Missing/corrupt schema must never
-    // silently fall through to ordinary null-expiry publication.
     throw new PublicationError('calendar-local-paid-scope-unavailable');
   }
-  if (exact?.valid !== 1) throw new PublicationError('calendar-local-paid-scope-unverified');
-  // Exact trusted pin is necessary, not sufficient. Keep this claimed job in
-  // the existing retry flow without creating a clock, history/live object,
-  // second generation or observation. No actual local marker emitted here.
+  if(exact?.valid!==1)throw new PublicationError('calendar-local-paid-scope-unverified');
   throw new PublicationError('calendar-local-publication-carrier-required');
+}
+
+function localCalendarFirstEmitterEnabled(env){
+  return localCalendarFixedBridgeEnabled(env)&&env.TEST_HOSTING_CALENDAR_FIRST_EMITTER==='local-v1'&&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_ORIGIN||'')&&env.TEAM_TEST_ONLY!=='true';
+}
+async function readLocalCalendarFirstClaim(env,row,leaseId,selected=null){
+  if(!localCalendarFirstEmitterEnabled(env))throw new PublicationError('calendar-local-publication-carrier-required');
+  let scope=localCalendarClaimScope(row,leaseId,selected),result;
+  try{
+    result=await operation(env,`SELECT i.id AS invitation_id,i.owner_id,i.public_id,r.id AS revision_id,
+      o.id AS order_id,o.paid_at,o.amount_paisa,o.currency,o.created_at AS order_created_at,
+      p.offer_id,p.offer_version `+scope.sql,...scope.args).first();
+  }catch{throw new PublicationError('calendar-local-paid-scope-unavailable');}
+  if(!result||!result.owner_id||!ID.test(result.public_id)||result.invitation_id!==row.invitation_id||
+    result.revision_id!==row.revision_id||row.request_key!=='purchase:'+result.order_id)
+    throw new PublicationError('calendar-local-paid-scope-unverified');
+  return result;
+}
+const localCalendarTargetKeys=['publicId','generation','kind','revisionId','months','calendar','sha256','bodySha256'];
+const localCalendarSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function localCalendarShape(v,selected){
+  return v&&Object.keys(v).sort().join(',')===[...localCalendarTargetKeys].sort().join(',')&&
+    v.publicId===selected.public_id&&v.generation===1&&v.kind==='calendar-first-live-v1'&&
+    v.revisionId===selected.revision_id&&v.months===12&&v.calendar==='Asia/Kolkata'&&
+    /^[a-f0-9]{64}$/.test(v.sha256||'')&&/^[a-f0-9]{64}$/.test(v.bodySha256||'');
+}
+async function localCalendarReadRegistration(env,invitationId){
+  return operation(env,'SELECT * FROM calendar_first_live_rehearsal WHERE invitation_id=?',invitationId).first();
+}
+function localCalendarValidateRegistration(reg,selected,sold){
+  try{
+    if(!reg||reg.invitation_id!==selected.invitation_id||reg.order_id!==selected.order_id||
+      reg.public_id!==selected.public_id||!localCalendarSame(JSON.parse(reg.sold_json),sold)||
+      (reg.activation_json===null)!==(reg.receipt_json===null))throw Error();
+    const target=JSON.parse(reg.target_json);
+    if(!localCalendarShape(target,selected))throw Error();
+    return target;
+  }catch{throw new PublicationError('calendar-first-target-unverified');}
+}
+async function localCalendarRenderedArtifact(selected,target,render){
+  // Existing renderer receives the ordinary immutable job target and paid revision.
+  const rendered=await render(target);
+  const body=rendered?.match(/^\s*<!doctype html>\s*(<html\b[\s\S]*<\/html>)\s*$/i)?.[1];
+  if(!body)throw new PublicationError('invalid-rendered-document');
+  const html=calendarFirstPrefix(selected.public_id,selected.revision_id)+body;
+  if(encoder.encode(html).byteLength>MAX_HTML_BYTES)throw new PublicationError('html-too-large');
+  const first={publicId:selected.public_id,generation:1,kind:'calendar-first-live-v1',
+    revisionId:selected.revision_id,months:12,calendar:'Asia/Kolkata',sha256:await hash(html),bodySha256:await hash(body)};
+  return {html,first};
+}
+function localCalendarFirstWriteOptions(first){
+  return {onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:'text/html; charset=utf-8'},
+    customMetadata:{publicId:first.publicId,generation:'1',kind:'calendar-first-live-v1',revisionId:first.revisionId,
+      months:'12',calendar:'Asia/Kolkata',sha256:first.sha256}};
+}
+async function localCalendarAssertArtifact(value,first){
+  if(!value?.calendarFirst||value.publicId!==first.publicId||value.generation!==1||
+    value.revisionId!==first.revisionId||value.sha256!==first.sha256||
+    !value.html.startsWith(calendarFirstPrefix(first.publicId,first.revisionId))||
+    await hash(value.html.slice(calendarFirstPrefix(first.publicId,first.revisionId).length))!==first.bodySha256)
+    throw new PublicationError('calendar-first-artifact-conflict');
+}
+
+// Internal local gen1 only. A verified first LIVE receipt is not a bridge
+// receipt or an ordinary publication_live observation.
+async function runLocalCalendarFirst(env,row,leaseId,target,render){
+  const selected=await readLocalCalendarFirstClaim(env,row,leaseId);
+  if(target.publicId!==selected.public_id)throw new PublicationError('calendar-first-target-unverified');
+  const {HOSTING_SOLD_TERM_CONTRACT,FIRST_HOSTING_SUCCESS_CONTRACT,resolveHostingSoldTerm}=await import('./hosting-calendar-term.mjs');
+  const candidate={contract:HOSTING_SOLD_TERM_CONTRACT,kind:'calendar-months',invitationId:selected.invitation_id,
+    orderId:selected.order_id,offerRevision:selected.offer_id+':v'+selected.offer_version,
+    paidRevisionId:selected.revision_id,purchasedAtMs:selected.paid_at,months:12,calendar:'Asia/Kolkata'};
+  const pending=resolveHostingSoldTerm({soldTerm:candidate,existingActivation:null,firstSuccessReceipt:null});
+  if(pending.status!=='awaiting-first-publication')throw new PublicationError('calendar-first-sold-term-unverified');
+  const sold=pending.soldTerm,bucket=env.PUBLISHED_HTML;
+  const archiveKey=historyKey(target),key=liveKey(target.publicId);
+  let registration=await localCalendarReadRegistration(env,row.invitation_id);
+  let rendered=null;
+  if(!registration){
+    if(await readObject(bucket,key,target.publicId,true)||await readObject(bucket,archiveKey,target.publicId,true))
+      throw new PublicationError('calendar-first-untracked-artifact');
+    rendered=await localCalendarRenderedArtifact(selected,target,render);
+    // Register immutable target only while exact original paid scope remains
+    // valid at DB execution. Do not interpret a returned write as a receipt.
+    const scope=localCalendarClaimScope(row,leaseId,selected);
+    await operation(env,`
+      INSERT INTO calendar_first_live_rehearsal(invitation_id,order_id,public_id,sold_json,target_json)
+      SELECT i.id,o.id,i.public_id,?,? `+scope.sql+`
+        AND NOT EXISTS(SELECT 1 FROM calendar_first_live_rehearsal c WHERE c.invitation_id=i.id)
+      ON CONFLICT DO NOTHING`,JSON.stringify(sold),JSON.stringify(rendered.first),...scope.args).run();
+    registration=await localCalendarReadRegistration(env,row.invitation_id);
+  }
+  const first=localCalendarValidateRegistration(registration,selected,sold);
+  if(rendered&&!localCalendarSame(rendered.first,first))throw new PublicationError('calendar-first-target-unverified');
+  let archive=await readObject(bucket,archiveKey,target.publicId,true);
+  if(!archive){
+    // A previously written live object with missing history is not a safe
+    // source for reconstructing authorization or a missing frozen archive.
+    if(registration.activation_json!==null||await readObject(bucket,key,target.publicId,true))
+      throw new PublicationError('recovery-history-missing');
+    rendered=rendered??await localCalendarRenderedArtifact(selected,target,render);
+    if(!localCalendarSame(rendered.first,first))throw new PublicationError('calendar-first-target-unverified');
+    await readLocalCalendarFirstClaim(env,row,leaseId,selected);
+    await bucket.put(archiveKey,rendered.html,localCalendarFirstWriteOptions(first));
+    archive=await readObject(bucket,archiveKey,target.publicId,true);
+  }
+  await localCalendarAssertArtifact(archive,first);
+  let current=await readObject(bucket,key,target.publicId,true);
+  if(!current){
+    if(registration.activation_json!==null)throw new PublicationError('calendar-first-recorded-live-missing');
+    const latest=await localCalendarReadRegistration(env,row.invitation_id);
+    if(latest?.sold_json!==registration.sold_json||latest?.target_json!==registration.target_json||latest.activation_json!==null||
+      latest.receipt_json!==null)throw new PublicationError('calendar-first-target-unverified');
+    // Recheck exact current paid pin/owner/lease LAST, then conditional create.
+    await readLocalCalendarFirstClaim(env,row,leaseId,selected);
+    await bucket.put(key,archive.html,localCalendarFirstWriteOptions(first));
+    current=await readObject(bucket,key,target.publicId,true);
+  }
+  // A lost first PUT ACK is recovered on next invocation by reading exact
+  // live and immutable archive. Never use archive.uploaded or re-render live.
+  await localCalendarAssertArtifact(current,first);
+  const raw={publicId:first.publicId,generation:1,revisionId:first.revisionId,kind:first.kind,
+    months:12,calendar:'Asia/Kolkata',sha256:first.sha256,bodySha256:first.bodySha256,
+    uploaded:current.uploaded,version:current.version,etag:current.etag};
+  const firstSuccessReceipt={contract:FIRST_HOSTING_SUCCESS_CONTRACT,invitationId:sold.invitationId,
+    orderId:sold.orderId,offerRevision:sold.offerRevision,paidRevisionId:sold.paidRevisionId,
+    publishedRevisionId:first.revisionId,receiptRef:'r2receipt:'+await hash(JSON.stringify(raw)),
+    publicationGeneration:1,kind:'live',firstSuccessfulPublication:true,
+    firstSucceededAtMs:raw.uploaded,artifactSha256:raw.sha256};
+  const prior=await localCalendarReadRegistration(env,row.invitation_id);
+  const priorTarget=localCalendarValidateRegistration(prior,selected,sold);
+  if(!localCalendarSame(priorTarget,first))throw new PublicationError('calendar-first-target-unverified');
+  let activation;
+  try{
+    const resolved=resolveHostingSoldTerm({soldTerm:sold,existingActivation:JSON.parse(prior.activation_json),firstSuccessReceipt});
+    if(!['activation-candidate','recorded'].includes(resolved.status))throw Error();
+    activation=resolved.activation;
+  }catch{throw new PublicationError('calendar-first-receipt-unverified');}
+  if(prior.activation_json===null){
+    const scope=localCalendarClaimScope(row,leaseId,selected);
+    await operation(env,`
+      WITH exact_claim AS MATERIALIZED (SELECT 1 AS valid `+scope.sql+`)
+      UPDATE calendar_first_live_rehearsal SET activation_json=?,receipt_json=?
+      WHERE invitation_id=? AND order_id=? AND public_id=? AND sold_json=? AND target_json=?
+        AND activation_json IS NULL AND receipt_json IS NULL
+        AND EXISTS(SELECT 1 FROM exact_claim WHERE valid=1)`,
+      ...scope.args,JSON.stringify(activation),JSON.stringify(raw),row.invitation_id,sold.orderId,first.publicId,
+      prior.sold_json,prior.target_json).run();
+  }
+  // Existing #823 exact private receipt validator; this is the verification
+  // boundary before claiming a local first success. A failed readback is not
+  // an authorized success, even if a native R2 object was observed.
+  const verified=await readLocalCalendarBridgeReceipt(env,row.invitation_id);
+  if(verified.stored.owner_id!==selected.owner_id||!localCalendarSame(verified.sold,sold)||
+    !localCalendarSame(verified.raw,raw)||!localCalendarSame(verified.activation,activation))
+    throw new PublicationError('calendar-first-receipt-unverified');
+
+  // Existing fixed bridge requires gen1 queued/retry/running and no
+  // publication_live. Do not finish gen1 done or create D1 observation.
+  // Once a durable first receipt has been verified, deliberate bridge
+  // pending is not a first-publication failure (see #1007 failure receipts).
+  try{
+    await readLocalCalendarFirstClaim(env,row,leaseId,selected);
+    const bridge=await queueLocalCalendarFixedBridge(env,{ownerId:selected.owner_id,invitationId:row.invitation_id});
+    if(bridge?.generation!==2||bridge.kind!=='live')throw Error();
+    await finish(env,row,leaseId,'superseded',null);
+    return 'calendar-first-recorded-bridge-queued';
+  }catch{
+    // Best-effort release only this same unexpired lease. If the queue or
+    // release ACK is lost, existing next claim/reconcile determines reality.
+    // Do not retry the bridge invocation again within this catch or claim it
+    // queued. No throw to the existing genuine-failed-attempt receipt lane.
+    try{
+      await operation(env,`
+        UPDATE publication_jobs SET work_state='retry',lease_id=NULL,lease_until=NULL,last_error=NULL,next_attempt_at=?
+        WHERE invitation_id=? AND generation=? AND attempts=? AND lease_id=? AND work_state='running'
+          AND lease_until>CAST(unixepoch('subsec')*1000 AS INTEGER)`,
+        date()+Math.min(900_000,1000*2**Math.min(row.attempts,10)),row.invitation_id,row.generation,row.attempts,leaseId).run();
+    }catch{/* uncertain release, do not claim it */}
+    return 'calendar-first-recorded-awaiting-bridge';
+  }
 }
 
 async function processJob(env, row, leaseId, render) {
@@ -690,6 +883,7 @@ async function processJob(env, row, leaseId, render) {
       }
       if(supersede){await finish(env,row,leaseId,'superseded',null);return 'superseded';}
     }
+    if(localCalendarFirstEmitterEnabled(env))return runLocalCalendarFirst(env,row,leaseId,target,render);
     await holdLocalCalendarCandidate(env, row, leaseId);
   }
   const bridge = row.request_key?.startsWith('calendar-fixed-bridge:') === true;
