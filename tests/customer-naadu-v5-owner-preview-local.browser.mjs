@@ -118,7 +118,7 @@ test('actual native owner V1 saved story in explicitly selected local V5 private
    if(!isAsset&&(['image','media','font'].includes(req.resourceType())||/\.(?:mp3|wav|ogg|m4a|webm|mp4)$/i.test(p)))return route.abort();
    if(method!=='GET'&&!(method==='PUT'&&p===api)){unexpected.push(method+' '+p);return route.abort();}
    if(p===preview||isAsset||p.startsWith('/api/')){
-    if(p.startsWith('/api/')&&method==='GET'&&!(p.startsWith('/api/auth/')||p==='/api/templates'||p==='/api/invitations'||[api,api+'/previews',api+'/orders',api+'/publication'].includes(p))){unexpected.push(method+' '+p);return route.abort();}
+    if(p.startsWith('/api/')&&method==='GET'&&!(p.startsWith('/api/auth/')||p==='/api/templates'||p==='/api/invitations'||(p==='/api/save-date/capabilities'&&!u.search)||[api,api+'/previews',api+'/orders',api+'/publication'].includes(p))){unexpected.push(method+' '+p);return route.abort();}
     const headers=new Headers(await req.allHeaders());headers.set('origin',origin);
     const response=await on.fetch(req.url(),{method,headers,body:req.postDataBuffer()||undefined,redirect:'manual'});
     const body=Buffer.from(await response.arrayBuffer());
