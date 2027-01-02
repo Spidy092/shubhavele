@@ -1,0 +1,33 @@
+name: SYS ordinary Studio Gallery brief Album native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-studio-gallery-brief-album-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-studio-gallery-brief-album:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object tests/sys-native-studio-gallery-brief-album.browser.mjs)" = "aafafb03adbedd27533212dd2cb295472f4a4706"
+          test "$(git hash-object studio-source/gallery/index.mjs)" = "1129c7a52602fac1863e45bc56cef9e2606e7231"
+          test "$(git hash-object studio-source/web/app.js)" = "1f25f41c0fefc47c687c3223733ca7f80466edce"
+          test "$(git hash-object studio-source/web/app.css)" = "0bbd315aa43fafde081b6f116d484e5fabc1122c"
+          test "$(git hash-object studio-source/album/index.js)" = "39886931a99891d4816c0cffdc1c5a846f117e0a"
+          test "$(git hash-object studio-source/album/model.mjs)" = "c39875fa7a6f95fed4880a6cbe150708d0a060b9"
+          test "$(git hash-object package.json)" = "5fc5cf7293ab37a6da72065a4952a36220a38331"
+          test "$(git hash-object package-lock.json)" = "34a8b648a1916b017b612aa54d1cc595d95735c2"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify ordinary inert Gallery brief and Album file (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-studio-gallery-brief-album.browser.mjs
