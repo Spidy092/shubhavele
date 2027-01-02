@@ -84,7 +84,10 @@ function clientForm(c){
   else if(route==='clients'){if(dialog.open)clientQueuePending=true;else draw();}
   else if(route==='projects'){if(dialog.open)projectQueuePending=true;else refreshProjectQueue?.();}
  })}
-function deleteRecord(kind,item){const isP=kind==='project';getDialog('Delete '+kind+'?', '<p><strong>'+e(item.title||item.name)+'</strong></p><p>'+(isP?'This permanently removes this project’s local proofs, album versions, saved cards and settings from this browser. Client contacts are kept.':'This removes this client contact from this browser. A client linked to a project must be unlinked first.')+'</p>', 'Delete '+kind,async()=>{if(isP)await removeProject(item.id);else await removeClient(item.id);draw();announce('Deleted '+kind+'.')},true)}
+function deleteRecord(kind,item){const isP=kind==='project';getDialog('Delete '+kind+'?', '<p><strong>'+e(item.title||item.name)+'</strong></p><p>'+(isP?'This permanently removes this project’s local proofs, album versions, saved cards and settings from this browser. Client contacts are kept.':'This removes this client contact from this browser. A client linked to a project must be unlinked first.')+'</p>', 'Delete '+kind,async (_,currentView)=>{if(isP)await removeProject(item.id);else await removeClient(item.id);
+  if(isP||currentView()){draw();announce('Deleted '+kind+'.')}
+  else if(route==='clients'){if(dialog.open)clientQueuePending=true;else draw();}
+ },true)}
 function briefDesk(p){
  const actual=projects().find(row=>row.id===p.id);if(!actual){announce('This project is no longer available.');return;}
  const rev=(actual.briefRevisions||[]).find(r=>r.fields.some(f=>!f.decision));
