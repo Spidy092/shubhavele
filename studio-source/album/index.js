@@ -403,7 +403,17 @@ export function mountAlbum(root,ctx={}) {
  else if(act==='reopen-album'){await reopenSavedAlbum();}
  else if(act==='edit'){if(tab==='proofs'&&!mayLeaveReview('the layout desk'))return;tab='edit';draw();}
  else if(act==='proofs'){tab='proofs';if(state.proofs.length)await getRevision(p?.id||state.proofs.at(-1).id);else draw();}
- else if(act==='prev'||act==='next')browse(cur+(act==='next'?1:-1));else if(act==='go')browse(Number(el.dataset.i));
+ else if(act==='prev'||act==='next'){
+  const focused=document.activeElement===el;
+  browse(cur+(act==='next'?1:-1));
+  if(focused)(host.querySelector('[data-act="'+act+'"]:not(:disabled)')||
+    host.querySelector('[data-act="'+(act==='next'?'prev':'next')+'"]:not(:disabled)'))?.focus({preventScroll:true});
+ }
+ else if(act==='go'){
+  const focused=document.activeElement===el;
+  browse(Number(el.dataset.i));
+  if(focused)host.querySelector('[data-act="go"][data-i="'+cur+'"]:not(:disabled)')?.focus({preventScroll:true});
+ }
  else if(act==='frame'){side=el.dataset.side;which=Number(el.dataset.i);draw();host.querySelector('[data-input="photo"]')?.focus({preventScroll:true});}
  else if(act==='add'){state.spreads.splice(cur+1,0,spread());persist();browse(cur+1);}
  else if(act==='save-layout'){
