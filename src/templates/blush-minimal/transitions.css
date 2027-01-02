@@ -22,8 +22,31 @@
   /* Let the browser hold both sheets on the same scroll layer. Offsetting
      them by scrollY in script leaves the paper one frame behind touch input. */
   .bm[data-bm-motion] { overflow: clip; }
-  [data-bm-motion] :is(.bm-main, .bm-footer) { translate: var(--footer-shift, none); }
-  [data-bm-motion] .bm-main { overflow-anchor: none; }
+  /* Give the last scene room to stay pinned while a fling enters the
+     footer. Reserve its full height so the scroll range never changes. */
+  [data-bm-motion] .bm-main {
+    overflow-anchor: none;
+    position: sticky;
+    top: calc(-1 * (var(--main-end) + var(--footer-reveal)));
+  }
+  [data-bm-motion] .bm-footer {
+    position: sticky;
+    top: calc(100% - var(--footer-reveal));
+    margin-bottom: calc(-1 * var(--footer-height));
+  }
+  [data-bm-at-end] .bm-footer {
+    bottom: calc(var(--footer-reveal) - var(--footer-height));
+  }
+  .bm[data-bm-motion]::after {
+    content: "";
+    display: block;
+    height: var(--footer-height);
+  }
+  [data-bm-at-end] #closing {
+    position: sticky;
+    top: auto;
+    bottom: var(--footer-reveal);
+  }
   [data-bm-motion] .bm-main > section:first-child { display: contents; }
   [data-bm-motion] .bm-paper { position: fixed; }
   /* Pin both edges through the easing tail, even if a swipe has already

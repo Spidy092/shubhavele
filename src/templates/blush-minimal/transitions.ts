@@ -204,15 +204,16 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
     }
 
     if (boundary >= span) {
-      // Keep the desktop letter on one scroll layer even at rest. Otherwise
-      // a wheel event can shift the text a frame before the rose follows.
-      if (!movingRose && !incoming && !held && actual >= offsets.get(last)! && actual <= end - span) {
+      // Keep the desktop letter and the last screen before the closing
+      // reveal ready between gestures, including the first native frame.
+      const keepPinned = movingRose || next?.dataset.bmPage === 'signature';
+      if (next && !keepPinned && !incoming && !held && actual >= offsets.get(last)! && actual <= end - span) {
         return actual;
       }
       // A flick can overshoot the reveal. Glide to the native offset
       // before releasing the sheet, without writing the scroll position.
       if (incoming) clear();
-      if (!movingRose && top === actual) {
+      if (!keepPinned && top === actual) {
         release();
         return actual;
       }
