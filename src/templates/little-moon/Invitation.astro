@@ -506,9 +506,9 @@ const metaDescription = getTemplateMetaDescription(template);
 
   const root = document.querySelector<HTMLElement>('[data-invitation]');
   if (root) {
-    wireInvitation(root);
-
+    // One native preference source for the existing opening and reveal listeners.
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    wireInvitation(root, reducedMotion);
     const scene = root.querySelector<HTMLElement>('#opening-scene');
     const openingArt = scene?.querySelector<HTMLImageElement>('[data-opening-art]');
     const openingButton = root.querySelector<HTMLButtonElement>('[data-open]');
