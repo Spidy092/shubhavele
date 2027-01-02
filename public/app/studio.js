@@ -648,13 +648,16 @@ async function checkReturnedPayment({ requested = false } = {}) {
     document.removeEventListener('focusin', spontaneousFocus);
   }
 }
+let sessionLoadGeneration = 0;
 async function loadSession(resolved, refreshCatalogue = false) {
+  const sessionLoad = ++sessionLoadGeneration;
   const priorOwner = state.user?.id;
   let result = resolved;
   if (resolved === undefined) {
     try { result = await api('/api/auth/get-session'); }
     catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
   }
+  if (sessionLoad !== sessionLoadGeneration) return;
   state.user = result?.user?.id ? result.user : null;
   const accountChanged = Boolean(priorOwner && priorOwner !== state.user?.id);
   if (refreshCatalogue || accountChanged || (priorOwner && state.user?.emailVerified !== true)) {
@@ -672,12 +675,42 @@ async function loadSession(resolved, refreshCatalogue = false) {
   publishingReturn = null;
   renderReturnedPublishingShortcut();
   show($('returned-payment-recovery'), false);
-  show($('studio-boot'), false);
+  // On a cold ordinary invitation link, avoid exposing the intermediate
+  // dashboard/list before the selected editor is rendered. This is purely
+  // presentation: identity and all saved-detail reads remain unchanged.
+  const coldOwner = state.user;
+  const coldInitial = Boolean(resolved === undefined && !refreshCatalogue && !priorOwner &&
+    coldOwner?.emailVerified === true && initialInvite && !returnedOrder && !resetRequested &&
+    !oauthError && !guestNaadu && !founderEntry && !studioEntry && !adminEntry &&
+    !state.features.teamTestCheckoutOnly && !knownTeamContext && !state.inv && !scopeMask && !document.hidden);
+  const initialChoice = state.choosing, initialScopeEpoch = scopeEpoch;
+  let initialRevealPending = coldInitial, initialRevealTimer = null;
+  const sameInitialSession = () => sessionLoad === sessionLoadGeneration && state.user === coldOwner &&
+    verifiedOwner() === coldOwner?.id;
+  const sameInitialScope = () => sameInitialSession() && !scopeMask && initialScopeEpoch === scopeEpoch &&
+    !state.dirty && !state.flight && !createInFlight && !designSwitchLock && !state.uploading;
+  const revealInitial = () => {
+    if (!initialRevealPending) return sameInitialSession();
+    if (!sameInitialSession()) return false;
+    initialRevealPending = false;
+    clearTimeout(initialRevealTimer);
+    show($('studio-boot'), false);
+    // Existing scopeMask visibility/inert still apply when an account check
+    // is in progress. Never remove those protections here.
+    show($('workspace'), true);
+    return true;
+  };
+  if (coldInitial) {
+    $('studio-boot').textContent = 'Opening your saved invitation…';
+    show($('studio-boot'), true);
+    // Do not indefinitely conceal the normal dashboard if a read stalls.
+    initialRevealTimer = setTimeout(revealInitial, 10000);
+  } else show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
   show($('operator-mfa-entry'), false);
   show($('sign-out'), Boolean(state.user));
   show($('auth'), !state.user && (!guestNaadu || oauthError));
-  show($('workspace'), Boolean(state.user?.emailVerified));
+  show($('workspace'), Boolean(state.user?.emailVerified) && !coldInitial);
   renderPublicOffer();
   guestSession();
   if (!state.user) {
@@ -705,10 +738,13 @@ async function loadSession(resolved, refreshCatalogue = false) {
     location.replace(founderEntry ? '/desk/founder-qa/' : '/desk/home/');
     return;
   }
+  try {
   // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
   let operator = null;
   try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
+  if (sessionLoad !== sessionLoadGeneration) return;
   if (!adminEntry && (refreshCatalogue || accountChanged)) await loadCatalogue();
+  if (sessionLoad !== sessionLoadGeneration) return;
   const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
   show($('operator-mfa-entry'), ownerCapability);
   if (adminEntry) {
@@ -719,14 +755,16 @@ async function loadSession(resolved, refreshCatalogue = false) {
   accountPanel(false);
   try { await loadInvites(); }
   catch { /* explicit adjacent invitation-list error and retry */ }
+  if (sessionLoad !== sessionLoadGeneration) return;
   if (returnedOrder) {
     await checkReturnedPayment();
   } else if (initialInvite) {
+    if (coldInitial && (!sameInitialScope() || state.choosing !== initialChoice || state.inv)) return;
     // The recent list is bounded. The existing detail endpoint verifies ownership.
     const signedInUser = state.user;
     const nextSelection = state.choosing + 1;
     try {
-      await selectInvitation(initialInvite);
+      await selectInvitation(initialInvite, coldInitial ? {beforeEditorFocus:revealInitial,selectionGuard:sameInitialScope} : {});
     } catch {
       // Missing and other-account links are indistinguishable. A stale read must
       // not put an error on a different invitation or signed-in account.
@@ -734,6 +772,10 @@ async function loadSession(resolved, refreshCatalogue = false) {
         tell('error', 'This invitation couldn’t be opened. Check the link or choose one from your list.');
       }
     }
+  }
+  } finally {
+    clearTimeout(initialRevealTimer);
+    if (coldInitial) revealInitial();
   }
 }
 function unwrap(data, key) { return data?.[key] ?? data; }
@@ -1615,7 +1657,7 @@ async function readOrdinaryDashboardInvitation(id,owner){
     throw error;
   }finally{clearTimeout(deadline);}
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null}={}){
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null,beforeEditorFocus=null,selectionGuard=null}={}){
   const switchLock=designSwitchLock;
   if(switchLock&&(!designSwitchReceipt||designSwitchReceipt.token!==switchLock.token||designSwitchReceipt.result?.invitationId!==id||!force||!reload||focusEditor||state.inv!==switchLock.context.inv))return false;
   if(designSwitchReceipt&&!switchLock)return false;
@@ -1625,7 +1667,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(registrationUI&&!registrationUI.guardNavigation(registrationLeave))return false;
   if(planningUI&&!planningUI.guardNavigation())return false;
   if(calendarReviewUI?.guardNavigation()===false)return false;
-  const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing&&(!selectionGuard||selectionGuard());
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
   renderLocalOfferReview();
@@ -1674,7 +1716,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     upsertVerifiedInvite(item);
     const shouldFocus=focusEditor&&!moved;
     renderInvites();
-    renderEditor({focus:shouldFocus});
+    renderEditor({focus:shouldFocus,beforeFocus:beforeEditorFocus});
     // Existing preview, publication and checkout interfaces remain read-only here.
     if(formalCandidate()) void refreshFormalReview();
     else await Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
@@ -1763,7 +1805,7 @@ function renderEditorCategoryLabels(inv) {
   const celebrationsLabel = $('draft-celebrants-label');
   if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
 }
-function renderEditor({ focus = false } = {}) {
+function renderEditor({ focus = false, beforeFocus = null } = {}) {
   setDraftSaveFailure();
   setPrivatePreviewFeedback();
   setPrivatePreviewTitleGuidance(false);
@@ -1807,7 +1849,8 @@ function renderEditor({ focus = false } = {}) {
   renderFormalAvailability();
   designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
-  if (focus) {
+  const mayFocus = !beforeFocus || (beforeFocus() && !scopeMask && !document.hidden);
+  if (focus && mayFocus) {
     $('editor-title').focus({ preventScroll: true });
     $('editor').scrollIntoView({ block: 'start', behavior: 'instant' });
   }
