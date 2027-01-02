@@ -1,0 +1,53 @@
+name: Reproduce Customer native grip drag only
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.event.pull_request.head.ref == 'sw/verify-customer-native-grip-drag-baseline-20270102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify baseline plus exact test only
+        run: |
+          test "$(git rev-parse HEAD^)" = '4a87110ae25e185fc3ed239dd594ee83b7e56b0e'
+          test "$(git rev-parse HEAD^^)" = '3bdaaddf23c90c25907ba5406ad10a32041b1245'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/sw-verify-customer-native-grip-drag-baseline.yml'
+          test "$(git diff --name-only HEAD^^ HEAD^)" = 'tests/customer-section-native-grip-drag.browser.mjs'
+          test "$(git hash-object 'tests/customer-section-native-grip-drag.browser.mjs')" = '361c0c23dbbbe2aa289f28be6c064aab1623f1f2'
+          test "$(git hash-object 'public/app/studio.js')" = 'b05ee8d23c0179a5a339272419a062f7ee677fbf'
+          test "$(git hash-object 'public/app/studio.css')" = 'c5c0e193c7e3a3e6b7200ebe039d0e86c70ae7d5'
+          test "$(git hash-object 'src/pages/app/index.astro')" = '2dcc83071f4a98bf915093dbad83f5b8d434f067'
+          test "$(git hash-object 'workers/application/index.mjs')" = 'a8e738d6fae60bf8b23fb04f4afa4f2315d044e0'
+          test "$(git hash-object 'workers/application/auth.mjs')" = 'f67b22e64775b347aa7fc4fb5554cc4b5be92787'
+          test "$(git hash-object 'workers/application/auth-email.mjs')" = 'df4de7f70c917d0cad62e784fb7d85d6542762ad'
+          test "$(git hash-object 'workers/shared/invitations.mjs')" = '5792b5e2e8db2316b62adc6275d9f4f37c23643d'
+          test "$(git hash-object 'workers/application/template-version.mjs')" = '8b2ed276fa12655716c51bc10c8b090ab9a15e8f'
+          test "$(git hash-object 'tests/customer-v4-section-reorder.browser.mjs')" = '982307bf3dff4764e8ca67b8c710275e316e4acf'
+          test "$(git hash-object 'package.json')" = 'bc7d6416a5f828b476970dd1d322bec49b04071c'
+          test "$(git hash-object 'package-lock.json')" = '7d0ea766868447205925898ca2dcd6b8c37f4f70'
+          test "$(git hash-object 'astro.config.mjs')" = 'e6142d13f6e38b61a989f79c411c92646468f638'
+          test "$(git hash-object 'workers/application/migrations/0001_auth.sql')" = '66e890ff37920d5bd7b39fcd6166159d689cfc0a'
+          test "$(git hash-object 'workers/application/migrations/0002_invitations.sql')" = '81d07e1f35445a273842526b84d902698741b221'
+          test "$(git hash-object 'workers/application/migrations/0003_payments.sql')" = 'fa122d71690a9a498d3c49a7abd9436dcc6968a1'
+          test "$(git hash-object 'workers/application/migrations/0004_publication.sql')" = '235d6edc4f80cb568e7116ba115fb82ebd459f9a'
+      - name: Install locked dependencies and native Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Build normal actual compiled Customer
+        env:
+          SHUBHAVELE_PAGES_SITE_TARGET: apex-primary
+        run: npm run build
+      - name: Reproduce actual desktop and emulated touch grip behavior
+        run: node --test --test-concurrency=1 tests/customer-section-native-grip-drag.browser.mjs
