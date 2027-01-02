@@ -250,21 +250,7 @@ export function localAtomicCheckoutEnabled(env, options={}) {
     env.CASHFREE_WEBHOOK_URL===undefined&&env.TEST_HOSTING_OFFER===undefined&&env.commerceSequence===undefined&&
     typeof cap?.allocate==='function'&&typeof cap?.fetcher==='function';
 }
-async function provisionLocalAtomicCheckout(env,input,options){
-  if(!localAtomicCheckoutEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
-  const DB=store(env),{ownerId,invitationId,revisionId,draftVersion}=input;
-  if(!Number.isSafeInteger(draftVersion)||draftVersion<1)throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
-  const config=createConfig(env),phone=normalizePhone(input.customerPhone);
-  const cap=options.localAtomicCheckout;
-  const allocated=await cap.allocate(env,{ownerId,invitationId,revisionId,draftVersion});
-  const r=allocated?.receipt;
-  if(allocated?.status!=='allocation-recorded'||!validOrderId(r?.orderId)||
-     !Number.isSafeInteger(r.amountPaisa)||r.amountPaisa<100||r.amountPaisa>100000000||
-     r.currency!==INR||r.months!==12||r.hostingStartBasis!=='first-successful-publication')
-    throw problem(409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
-  // Last native exact current-scope read before the explicitly injected
-  // synthetic transport. #1042 is the atomic order/pin allocation point;
-  // this is not a transaction with any remote payment provider.
+function readExactLocalAtomicCheckoutOrder(DB,{ownerId,invitationId,revisionId,draftVersion},r,state){
   const exactOrderSql=`SELECT o.* FROM payment_orders o
     JOIN invitations i ON i.id=o.invitation_id JOIN revisions v ON v.id=o.revision_id AND v.invitation_id=i.id
     JOIN user u ON u.id=i.owner_id
@@ -292,7 +278,48 @@ async function provisionLocalAtomicCheckout(env,input,options){
       AND NOT EXISTS(SELECT 1 FROM media m WHERE m.invitation_id=i.id)
       AND NOT EXISTS(SELECT 1 FROM payment_captures c WHERE c.order_id=o.id)
       AND NOT EXISTS(SELECT 1 FROM entitlements e WHERE e.invitation_id=i.id)`;
-  const readExact=state=>first(DB,exactOrderSql,r.orderId,invitationId,ownerId,revisionId,draftVersion,r.offerRevision,r.amountPaisa,state,state,state);
+  return first(DB,exactOrderSql,r.orderId,invitationId,ownerId,revisionId,draftVersion,r.offerRevision,r.amountPaisa,state,state,state);
+}
+// Explicit additional test-only recovery capability. Never reuse the existing
+// Cashfree/Razorpay resume which may reconcile a payment or invoke a provider.
+export function localAtomicActiveResumeEnabled(env,options={}){
+  return localAtomicCheckoutEnabled(env,options)&&env.TEST_CUSTOMER_ATOMIC_ACTIVE_RESUME==='local-v1'&&
+    typeof options.localAtomicCheckout?.readActive==='function';
+}
+export async function resumeLocalAtomicCheckout(env,input,options={}){
+  if(!localAtomicActiveResumeEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  const {ownerId,invitationId,revisionId,draftVersion,orderId}=input;
+  if(![ownerId,invitationId,revisionId].every(validKey)||!Number.isSafeInteger(draftVersion)||draftVersion<1||!validOrderId(orderId))
+    throw problem(404,'PAYMENT_ORDER_NOT_FOUND');
+  const found=await options.localAtomicCheckout.readActive(env,{ownerId,invitationId,revisionId,draftVersion,orderId});
+  const r=found?.receipt;
+  if(found?.status!=='active-recorded'||r?.orderId!==orderId||
+     !Number.isSafeInteger(r.amountPaisa)||r.amountPaisa<100||r.amountPaisa>100000000||
+     r.currency!==INR||r.months!==12||r.hostingStartBasis!=='first-successful-publication')
+    throw problem(409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  // No new freeze/allocate/provision/transport, no provider/capture reads or
+  // writes. Final native read reasserts exact owner, revision, current private
+  // decision/terms, unexpired active synthetic order and absence of payment.
+  const order=await readExactLocalAtomicCheckoutOrder(store(env),input,r,'active');
+  if(!order||!localAtomicActiveResumeEnabled(env,options))throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
+  return orderResult(order);
+}
+async function provisionLocalAtomicCheckout(env,input,options){
+  if(!localAtomicCheckoutEnabled(env,options))throw problem(503,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  const DB=store(env),{ownerId,invitationId,revisionId,draftVersion}=input;
+  if(!Number.isSafeInteger(draftVersion)||draftVersion<1)throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
+  const config=createConfig(env),phone=normalizePhone(input.customerPhone);
+  const cap=options.localAtomicCheckout;
+  const allocated=await cap.allocate(env,{ownerId,invitationId,revisionId,draftVersion});
+  const r=allocated?.receipt;
+  if(allocated?.status!=='allocation-recorded'||!validOrderId(r?.orderId)||
+     !Number.isSafeInteger(r.amountPaisa)||r.amountPaisa<100||r.amountPaisa>100000000||
+     r.currency!==INR||r.months!==12||r.hostingStartBasis!=='first-successful-publication')
+    throw problem(409,'LOCAL_ATOMIC_CHECKOUT_UNAVAILABLE');
+  // Last native exact current-scope read before the explicitly injected
+  // synthetic transport. #1042 is the atomic order/pin allocation point;
+  // this is not a transaction with any remote payment provider.
+  const readExact=state=>readExactLocalAtomicCheckoutOrder(DB,input,r,state);
   const order=await readExact('creating');
   if(!order||!localAtomicCheckoutEnabled(env,options))throw problem(409,'LOCAL_ATOMIC_CHECKOUT_SCOPE_CHANGED');
   // No legacy quote-driven allocation, reconciliation, capture, or fallback.
