@@ -32,6 +32,7 @@ import { handleSuperAdmin } from './admin.mjs';
 import { handleOperatorPricing } from './operator-pricing.mjs';
 import { publicInvitationOfferField } from './public-invitation-offer-response.mjs';
 import { handleSaveDatePrivate } from './save-date/private-drafts.mjs';
+import { INVITATION_CARDS_VIEW, invitationListCard } from './invitation-list-cards.mjs';
 import { handlePrintableLocalAccount } from './printable/local-account-adapter.mjs';
 import { handleCustomerSupport } from './customer-support-entry.mjs';
 import { handleStudioTrialStatus } from './studio-trial-status-entry.mjs';
@@ -644,6 +645,9 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
   if(read){
    const context=request.headers.get('x-invitation-context');
    if(context!==null&&context!==encodeURIComponent(owner))fail(409,'invitation_account_changed');
+   const cards=request.headers.get('x-invitation-list-view')===INVITATION_CARDS_VIEW;
+   if(cards&&context===null)fail(400,'invitation_context_required');
+   if(cards&&identity.emailVerified!==true)fail(403,'verification_required');
    // Preserve the original unscoped DTO and recent-list contract for old clients.
    if(context===null){
     const list=await stmt(env,'SELECT * FROM invitations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100',owner).all();
@@ -666,7 +670,7 @@ async function handler(request,env,resolveIdentity=getIdentity,ctx,paymentOption
    if(list?.success!==true||!Array.isArray(list.results))fail(503,'temporary_failure');
    const page=list.results.slice(0,100),last=page[page.length-1];
    const nextCursor=list.results.length>100?String(last.updated_at)+':'+last.id:null;
-   return asJSON({ownerId:owner,invitations:page.map(invitationDTO),pageCursor:before,nextCursor});
+   return asJSON({ownerId:owner,invitations:page.map(cards?invitationListCard:invitationDTO),pageCursor:before,nextCursor,...(cards?{view:INVITATION_CARDS_VIEW}:{})});
   }
   if(method==='POST'){
    const {templateId}=await json(request);if(!Object.hasOwn(INVITATION_TEMPLATES,templateId))fail(400,'invalid_template');

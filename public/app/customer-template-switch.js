@@ -1,6 +1,7 @@
 // Nonshipping local unpaid same-draft design switch. Existing copy stays
 // separate. The native capability, saved owner/version and server CAS are
 // authority; browser state is only a continuity fence, never eligibility.
+import * as designCopyModule from './design-copy.js';
 const target='classic-ivory',source='naadu';
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const intent=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -13,11 +14,7 @@ const token=v=>typeof v==='string'&&intent.exec(v)?.[0]===v;
 const hash=v=>typeof v==='string'&&ref.exec(v)?.[0]===v;
 const sameMarker=(a,b)=>a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&a[k]===b[k]);
 export function normalizeCustomerTemplateSwitchMarker(v){
- if(v?.contract!=='local-template-draft-switch/v1'||!version(v.sourceVersion))return null;
- const base=['contract','sourceVersion','sourceTemplateId','targetTemplateId'];
- if(exact(v,base)&&v.sourceTemplateId===source&&v.targetTemplateId===target)return Object.freeze({...v});
- if(exact(v,[...base,'switchIntentId'])&&v.sourceTemplateId===target&&v.targetTemplateId===source&&token(v.switchIntentId))return Object.freeze({...v});
- return null;
+ return typeof designCopyModule.normalizeCustomerTemplateSwitchMarker==='function'?designCopyModule.normalizeCustomerTemplateSwitchMarker(v):null;
 }
 const fieldNames={title:'Invitation title',description:'Invitation message',celebrants:'Celebrant names',eventDate:'Event date',eventTime:'Event time',venue:'Venue',address:'Address',mapUrl:'Map link',coverImageAssetId:'Cover image',coverImageAlt:'Cover image description'};
 const carried=['title','description','celebrants','eventDate','eventTime','venue','address'],retained=['mapUrl','coverImageAssetId','coverImageAlt'];

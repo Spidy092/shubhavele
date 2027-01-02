@@ -1,10 +1,12 @@
 import { formalEditorAvailable, planFormalSectionChange, createFormalInvitationEditor } from './formal-invitation-editor.js';
-import { createDesignCopyController } from './design-copy.js';
-import { createCustomerTemplateSwitchController, normalizeCustomerTemplateSwitchMarker } from './customer-template-switch.js';
+import * as designCopyModule from './design-copy.js';
+const {createDesignCopyController}=designCopyModule;
+const normalizeCustomerTemplateSwitchMarker=v=>typeof designCopyModule.normalizeCustomerTemplateSwitchMarker==='function'?designCopyModule.normalizeCustomerTemplateSwitchMarker(v):null;
 import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
 import { customerPaymentPresentation } from './customer-payment-presentation.js';
+import { INVITATION_CARDS_VIEW, parseInvitationListCards, isVerifiedInvitationListCard } from './invitation-list-cards.js';
 let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null,designSwitchUI=null,calendarReviewUI=null,aliasReadbackUI=null;
 let aliasPublicationPending=null;
 let designSwitchLock=null,customerMutationRequests=0,customerBusyJobs=0;
@@ -649,13 +651,16 @@ async function checkReturnedPayment({ requested = false } = {}) {
     document.removeEventListener('focusin', spontaneousFocus);
   }
 }
+let sessionLoadGeneration = 0;
 async function loadSession(resolved, refreshCatalogue = false) {
+  const sessionLoad = ++sessionLoadGeneration;
   const priorOwner = state.user?.id;
   let result = resolved;
   if (resolved === undefined) {
     try { result = await api('/api/auth/get-session'); }
     catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
   }
+  if (sessionLoad !== sessionLoadGeneration) return;
   state.user = result?.user?.id ? result.user : null;
   const accountChanged = Boolean(priorOwner && priorOwner !== state.user?.id);
   if (refreshCatalogue || accountChanged || (priorOwner && state.user?.emailVerified !== true)) {
@@ -673,12 +678,42 @@ async function loadSession(resolved, refreshCatalogue = false) {
   publishingReturn = null;
   renderReturnedPublishingShortcut();
   show($('returned-payment-recovery'), false);
-  show($('studio-boot'), false);
+  // On a cold ordinary invitation link, avoid exposing the intermediate
+  // dashboard/list before the selected editor is rendered. This is purely
+  // presentation: identity and all saved-detail reads remain unchanged.
+  const coldOwner = state.user;
+  const coldInitial = Boolean(resolved === undefined && !refreshCatalogue && !priorOwner &&
+    coldOwner?.emailVerified === true && initialInvite && !returnedOrder && !resetRequested &&
+    !oauthError && !guestNaadu && !founderEntry && !studioEntry && !adminEntry &&
+    !state.features.teamTestCheckoutOnly && !knownTeamContext && !state.inv && !scopeMask && !document.hidden);
+  const initialChoice = state.choosing, initialScopeEpoch = scopeEpoch;
+  let initialRevealPending = coldInitial, initialRevealTimer = null;
+  const sameInitialSession = () => sessionLoad === sessionLoadGeneration && state.user === coldOwner &&
+    verifiedOwner() === coldOwner?.id;
+  const sameInitialScope = () => sameInitialSession() && !scopeMask && initialScopeEpoch === scopeEpoch &&
+    !state.dirty && !state.flight && !createInFlight && !designSwitchLock && !state.uploading;
+  const revealInitial = () => {
+    if (!initialRevealPending) return sameInitialSession();
+    if (!sameInitialSession()) return false;
+    initialRevealPending = false;
+    clearTimeout(initialRevealTimer);
+    show($('studio-boot'), false);
+    // Existing scopeMask visibility/inert still apply when an account check
+    // is in progress. Never remove those protections here.
+    show($('workspace'), true);
+    return true;
+  };
+  if (coldInitial) {
+    $('studio-boot').textContent = 'Opening your saved invitation…';
+    show($('studio-boot'), true);
+    // Do not indefinitely conceal the normal dashboard if a read stalls.
+    initialRevealTimer = setTimeout(revealInitial, 10000);
+  } else show($('studio-boot'), false);
   show($('show-account'), Boolean(state.user));
   show($('operator-mfa-entry'), false);
   show($('sign-out'), Boolean(state.user));
   show($('auth'), !state.user && (!guestNaadu || oauthError));
-  show($('workspace'), Boolean(state.user?.emailVerified));
+  show($('workspace'), Boolean(state.user?.emailVerified) && !coldInitial);
   renderPublicOffer();
   guestSession();
   if (!state.user) {
@@ -706,10 +741,13 @@ async function loadSession(resolved, refreshCatalogue = false) {
     location.replace(founderEntry ? '/desk/founder-qa/' : '/desk/home/');
     return;
   }
+  try {
   // Only a verified, provisioned owner receives this capability. A disabled/absent route is normal.
   let operator = null;
   try { operator = await api('/api/auth/operator-capabilities'); } catch { /* ordinary account */ }
+  if (sessionLoad !== sessionLoadGeneration) return;
   if (!adminEntry && (refreshCatalogue || accountChanged)) await loadCatalogue();
+  if (sessionLoad !== sessionLoadGeneration) return;
   const ownerCapability = operator && ['canEnroll','enrollmentPending','enrolled','hasFreshAssurance'].every((key) => typeof operator[key] === 'boolean');
   show($('operator-mfa-entry'), ownerCapability);
   if (adminEntry) {
@@ -720,14 +758,16 @@ async function loadSession(resolved, refreshCatalogue = false) {
   accountPanel(false);
   try { await loadInvites(); }
   catch { /* explicit adjacent invitation-list error and retry */ }
+  if (sessionLoad !== sessionLoadGeneration) return;
   if (returnedOrder) {
     await checkReturnedPayment();
   } else if (initialInvite) {
+    if (coldInitial && (!sameInitialScope() || state.choosing !== initialChoice || state.inv)) return;
     // The recent list is bounded. The existing detail endpoint verifies ownership.
     const signedInUser = state.user;
     const nextSelection = state.choosing + 1;
     try {
-      await selectInvitation(initialInvite);
+      await selectInvitation(initialInvite, coldInitial ? {beforeEditorFocus:revealInitial,selectionGuard:sameInitialScope} : {});
     } catch {
       // Missing and other-account links are indistinguishable. A stale read must
       // not put an error on a different invitation or signed-in account.
@@ -735,6 +775,10 @@ async function loadSession(resolved, refreshCatalogue = false) {
         tell('error', 'This invitation couldn’t be opened. Check the link or choose one from your list.');
       }
     }
+  }
+  } finally {
+    clearTimeout(initialRevealTimer);
+    if (coldInitial) revealInitial();
   }
 }
 function unwrap(data, key) { return data?.[key] ?? data; }
@@ -1297,6 +1341,7 @@ function invitationListControls() {
     openNote:$('invite-open-feedback'),openRetry:$('invite-open-retry'),reopen:$('invite-reopen')};
 }
 function inviteVersion(item){return Number.isSafeInteger(item?.version)&&item.version>0?item.version:null;}
+const savedListTemplate=item=>isVerifiedInvitationListCard(item)?item.draftTemplateId:item?.draft?.templateId;
 function newestVerifiedInvite(previous,item){
   return inviteVersion(previous)!==null&&inviteVersion(item)!==null&&previous.version>item.version?previous:item;
 }
@@ -1322,7 +1367,7 @@ async function loadInvites({more=false}={}) {
     const path='/api/invitations'+(before?'?before='+encodeURIComponent(before):'');
     const res=await fetch(path,{
       method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-      headers:{Accept:'application/json','x-invitation-context':encodeURIComponent(owner)},signal:controller.signal
+      headers:{Accept:'application/json','x-invitation-context':encodeURIComponent(owner),'x-invitation-list-view':INVITATION_CARDS_VIEW},signal:controller.signal
     });
     if([401,403].includes(res.status)){
       void res.body?.cancel().catch(()=>{});
@@ -1335,7 +1380,8 @@ async function loadInvites({more=false}={}) {
     if(timedOut||(data==null&&res.status!==204))throw new ApiError(timedOut?0:502,{});
     if(owner!==verifiedOwner()||generation!==inviteListRequest)return false;
     if(data?.ownerId!==owner){state.invites=[];inviteListCursor=null;inviteListPaged=false;throw new ApiError(409,{error:data?.ownerId?'invitation_account_changed':'invitation_list_receipt_missing'});}
-    const items=data.invitations;if(!Array.isArray(items))throw new ApiError(502,{});
+    const parsed=parseInvitationListCards(data,owner,before);
+    const items=parsed?.items;if(!Array.isArray(items))throw new ApiError(502,{});
     const paged=Object.hasOwn(data,'pageCursor')&&Object.hasOwn(data,'nextCursor');
     if((more&&!paged)||(paged&&(data.pageCursor!==before||(data.nextCursor!==null&&(!validInviteCursor(data.nextCursor)||data.nextCursor===before))||
       items.some(item=>!valueId(item)||inviteVersion(item)===null))))throw new ApiError(502,{});
@@ -1592,7 +1638,8 @@ function renderFormalAvailability() {
 function canBoundOrdinaryDashboardDetail(id,owner){
   const target=inviteListOwner===owner?state.invites.find(item=>valueId(item)===id):null;
   return Boolean(owner&&owner===verifiedOwner()&&ordinaryVerifiedDashboard()&&!scopeMask&&!formalCandidate()&&
-    target?.draft&&typeof target.draft==='object'&&!formalCandidate(target));
+    (isVerifiedInvitationListCard(target)?target.formalCandidate===false:
+      target?.draft&&typeof target.draft==='object'&&!formalCandidate(target)));
 }
 // Bound only known ordinary dashboard saved-detail reads, including the
 // confirmed-create handoff after a current list receipt. The global API,
@@ -1616,7 +1663,7 @@ async function readOrdinaryDashboardInvitation(id,owner){
     throw error;
   }finally{clearTimeout(deadline);}
 }
-async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null}={}){
+async function selectInvitation(id,{order=null,force=false,focusEditor=!force,reload=false,registrationLeave=null,boundedDashboardRead=false,designSwitchReceipt=null,beforeEditorFocus=null,selectionGuard=null}={}){
   const switchLock=designSwitchLock;
   if(switchLock&&(!designSwitchReceipt||designSwitchReceipt.token!==switchLock.token||designSwitchReceipt.result?.invitationId!==id||!force||!reload||focusEditor||state.inv!==switchLock.context.inv))return false;
   if(designSwitchReceipt&&!switchLock)return false;
@@ -1626,7 +1673,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(registrationUI&&!registrationUI.guardNavigation(registrationLeave))return false;
   if(planningUI&&!planningUI.guardNavigation())return false;
   if(calendarReviewUI?.guardNavigation()===false)return false;
-  const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
+  const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing&&(!selectionGuard||selectionGuard());
   aliasPublicationPending=null;
   clearGuestbookOwner();
   rsvpAggregateUI?.clear();
@@ -1676,7 +1723,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
     upsertVerifiedInvite(item);
     const shouldFocus=focusEditor&&!moved;
     renderInvites();
-    renderEditor({focus:shouldFocus});
+    renderEditor({focus:shouldFocus,beforeFocus:beforeEditorFocus});
     // Existing preview, publication and checkout interfaces remain read-only here.
     if(formalCandidate()) void refreshFormalReview();
     else await Promise.all([refreshPreviews(false),refreshPublication(false),order?undefined:refreshCheckout(false)]);
@@ -1718,7 +1765,7 @@ async function createInvite(event) {
     if(!sameOwner())return;
     if(state.choosing!==selectionAtStart){createNotice='This draft is confirmed. Check and open it when you are ready.';return;}
     const knownCreated=fresh&&inviteListOwner===owner?state.invites.find(item=>valueId(item)===id):null;
-    const boundedDashboardRead=Boolean(knownCreated?.draft?.templateId===pending.templateId&&canBoundOrdinaryDashboardDetail(id,owner));
+    const boundedDashboardRead=Boolean(savedListTemplate(knownCreated)===pending.templateId&&canBoundOrdinaryDashboardDetail(id,owner));
     await selectInvitation(id,{registrationLeave,boundedDashboardRead});
     if(!sameOwner()||state.inv?.id!==id)return;
     clearCreate(owner);createNotice='';
@@ -1765,7 +1812,7 @@ function renderEditorCategoryLabels(inv) {
   const celebrationsLabel = $('draft-celebrants-label');
   if (celebrationsLabel) celebrationsLabel.textContent = housewarming ? 'Housewarming host names (optional)' : 'Who are we celebrating?';
 }
-function renderEditor({ focus = false } = {}) {
+function renderEditor({ focus = false, beforeFocus = null } = {}) {
   setDraftSaveFailure();
   setPrivatePreviewFeedback();
   setPrivatePreviewTitleGuidance(false);
@@ -1809,7 +1856,8 @@ function renderEditor({ focus = false } = {}) {
   renderFormalAvailability();
   designCopyUI?.render();designSwitchUI?.render();calendarReviewUI?.render();planningUI?.render();registrationUI?.render();aliasReadbackUI?.render();
   setSave(state.saveConflict ? 'Resolve conflict' : state.dirty ? 'Unsaved changes' : 'Saved');
-  if (focus) {
+  const mayFocus = !beforeFocus || (beforeFocus() && !scopeMask && !document.hidden);
+  if (focus && mayFocus) {
     $('editor-title').focus({ preventScroll: true });
     $('editor').scrollIntoView({ block: 'start', behavior: 'instant' });
   }
@@ -4313,9 +4361,17 @@ async function refreshCalendarReviewMarker(c){
 
 // Explicit local Customer same-draft design review. Only exact native
 // selected-detail capability can show it; local flags alone grant nothing.
+function localDesignSwitchPanel(){
+  if(typeof designCopyModule.normalizeCustomerTemplateSwitchMarker!=='function')return null;
+  const panel=$('design-switch-panel');
+  try{
+    const u=new URL(panel?.dataset.localOrigin);
+    return u.origin===panel.dataset.localOrigin&&u.origin===location.origin&&u.protocol==='https:'&&['localhost','127.0.0.1'].includes(u.hostname)?panel:null;
+  }catch{return null;}
+}
 function readDesignSwitchContext(){
   const inv=state.inv,owner=verifiedOwner();
-  if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||
+  if(!localDesignSwitchPanel()||!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||formalCandidate(inv)||
     inv.designSwitchOwner!==owner||inv.designSwitchSelection!==state.choosing||state.features.teamTestCheckoutOnly||knownTeamContext)return null;
   return {inv,ownerId:owner,invitationId:inv.id,sourceVersion:inv.version,marker:inv.designSwitch,epoch:scopeEpoch,selection:state.choosing,ready:true,
     blocked:Boolean(state.dirty||state.flight||state.saveConflict||state.uploading||createInFlight||authInFlight||customerMutationRequests||customerBusyJobs||
@@ -4360,7 +4416,12 @@ async function reloadDesignSwitchReceipt(c,result){
   return Boolean(confirmed&&designSwitchLock===lock&&verifiedOwner()===c.ownerId&&scopeEpoch===c.epoch&&!scopeMask&&!document.hidden&&
     state.inv?.id===c.invitationId&&state.inv.version===result.version&&state.inv.draft.templateId===result.templateId&&!state.dirty&&!state.flight&&!state.saveConflict);
 }
-designSwitchUI=createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
+const switchPanel=localDesignSwitchPanel();
+if(switchPanel)import('./customer-template-switch.js').then(module=>{
+  if(localDesignSwitchPanel()!==switchPanel||typeof module.createCustomerTemplateSwitchController!=='function')return;
+  designSwitchUI=module.createCustomerTemplateSwitchController({readContext:readDesignSwitchContext,api:designSwitchApi,beginWrite:beginDesignSwitchWrite,reloadConfirmed:reloadDesignSwitchReceipt});
+  designSwitchUI.render();
+}).catch(()=>{}); // Absent/failed optional local controller never offers an action.
 // Inert containers prevent real interaction; capture also stops artificially
 // dispatched events in the locked workspace before any ordinary handler.
 for(const type of ['click','auxclick','contextmenu','submit','input','change','keydown','keyup'])document.addEventListener(type,event=>{
