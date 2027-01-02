@@ -3,13 +3,13 @@ import Rose from './Rose.astro';
 ---
 <div class="bm-passage" aria-hidden="true">
   <div class="bm-bands">
-    <canvas width="768" height="768"></canvas>
+    <canvas width="512" height="512"></canvas>
   </div>
   <div class="bm-envelope">
     <div class="bm-fold"></div>
     <div class="bm-seal"><Rose /></div>
   </div>
   <div class="bm-flurry">
-    {Array.from({length: 24}, (_, i) => <i style={`--seed:${(i * 13 % 17) / 17}`}></i>)}
+    {Array.from({length: 24}, () => <i></i>)}
   </div>
 </div>

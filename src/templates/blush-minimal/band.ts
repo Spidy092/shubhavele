@@ -12,8 +12,8 @@ mat2 rotate(float angle) {
   return mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
 }
 void main() {
-  float a = float(gl_VertexID % 193) * 6.2831853 / 192.;
-  float b = float(gl_VertexID / 193) * 6.2831853 / 48.;
+  float a = float(gl_VertexID % 129) * 6.2831853 / 128.;
+  float b = float(gl_VertexID / 129) * 6.2831853 / 24.;
   vec2 radial = vec2(cos(a), sin(a));
   vec2 cs = vec2(cos(b), sin(b));
   profile = sign(cs) * pow(abs(cs), vec2(.50));
@@ -62,7 +62,7 @@ void main() {
 }`;
 
 export function weddingBand(canvas: HTMLCanvasElement) {
-  const mesh = surface(canvas, vertex, fragment, 192, 48);
+  const mesh = surface(canvas, vertex, fragment, 128, 24);
   if (!mesh) return null;
   const { gl, program, render } = mesh;
   const pose = gl.getUniformLocation(program, 'pose');

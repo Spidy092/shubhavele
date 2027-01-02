@@ -19,12 +19,32 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-bm-motion] :is(.bm-paper, [data-bm-page]) {
-    translate: 0 var(--shift, 0px);
+  /* Let the browser hold both sheets on the same scroll layer. Offsetting
+     them by scrollY in script leaves the paper one frame behind touch input. */
+  [data-bm-motion] .bm-main { overflow-anchor: none; }
+  [data-bm-motion] .bm-main > section:first-child { display: contents; }
+  [data-bm-motion] .bm-paper { position: fixed; }
+  [data-bm-motion] .bm-main :is([data-arriving], [data-departing]) {
+    position: sticky;
   }
-  [data-arriving] { clip-path: var(--window); }
+  [data-departing] { top: var(--pin); overflow: clip; }
+  [data-arriving] {
+    bottom: var(--pin);
+    clip-path: var(--window);
+  }
+  [data-arriving="envelope"] { translate: 0 var(--rise); }
+
+  /* Paint the stationery once, independently of the moving circular mask. */
+  .bm-save-date[data-arriving] { background: none; }
+  .bm-save-date[data-arriving]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: translateZ(0);
+    background: var(--letter-paper);
+  }
   [data-bm-obscured] { pointer-events: none; }
-  [data-departing] { overflow: clip; }
   [data-departing]::after {
     content: "";
     position: absolute;
@@ -77,12 +97,21 @@
   [data-bm-motion] .bm-portrait { aspect-ratio: 1122/1402; }
   [data-bm-motion] :is(.bm-arch, .bm-print, .bm-horizon) {
     position: absolute;
-    inset: var(--dy,0px) auto auto var(--dx,0px);
-    width: calc(100% + var(--dw,0px));
-    height: calc(100% + var(--dh,0px));
+    inset: 0;
     overflow: hidden;
     z-index: 1;
   }
+  /* The crop and its contents scale separately so the photo keeps its
+     proportions and the SVG does not need to rebuild its viewport. */
+  [data-arriving] :is(.bm-arch, .bm-print, .bm-horizon) {
+    translate: var(--dx) var(--dy);
+    scale: var(--sx) var(--sy);
+    will-change: translate, scale;
+  }
+  [data-arriving] :is(.bm-arch img, .bm-horizon svg) {
+    scale: var(--image-x) var(--image-y);
+  }
+  [data-arriving] .bm-horizon svg { overflow: visible; }
   [data-bm-motion] :is(.bm-arch, .bm-print) img {
     width: 100%;
     height: 100%;
@@ -118,7 +147,7 @@
     left: 50%;
     width: 512px;
     height: 512px;
-    filter: drop-shadow(0 9px 12px #68221845);
+    will-change: transform, opacity;
   }
   .bm-bands canvas { width: 100%; height: 100%; }
   .bm-bands:not(:has(.is-ready))::before {
@@ -138,7 +167,12 @@
     border-radius: 64% 36% 30% 70% / 62% 48% 52% 38%;
     background: radial-gradient(ellipse at 19% 12%, #ffede0, #ffa99f 39%, #c04d57 76%, #961b38);
     box-shadow: inset -2px 2px 3px #fff0cf94, 6px 9px 9px #4912202b;
-    filter: blur(calc(var(--seed) * var(--seed) * 3px));
+    will-change: transform;
+  }
+
+  .bm-flurry i:nth-child(4n) { filter: blur(1.6px); }
+  @media (max-width: 700px) {
+    .bm-flurry i:nth-child(n+15) { display: none; }
   }
 
   /* An opening envelope masks the edge of the rising guestbook. */

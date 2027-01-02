@@ -421,7 +421,8 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
   transform: scale(1.35);
 }
 .bm-save-date {
-  background: radial-gradient(ellipse at 30% 40%, #fff7ee, transparent 60%), var(--blush);
+  --letter-paper: radial-gradient(ellipse at 30% 40%, #fff7ee, transparent 60%), var(--blush);
+  background: var(--letter-paper);
 }
 .bm-garden {
   position: relative;
@@ -435,7 +436,7 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
 .bm-sculpture {
   position: absolute;
   inset: 5%;
-  filter: drop-shadow(4px 15px 13px #78153438);
+  background: radial-gradient(ellipse at 51% 56%, #78153430 14%, transparent 60%);
 }
 [data-bm-motion] .bm-sculpture:has(.is-ready) img { visibility: hidden; }
 .bm-orbit { transform-origin: 0 0; }
@@ -506,7 +507,7 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
     stroke-dasharray: 1062;
     stroke-dashoffset: calc(1062 * (1 - var(--open, 1)));
   }
-  [data-bm-motion] :is(.bm-occasion, .bm-family-letter) > * {
+  [data-bm-motion] .bm-save-date:not([data-departing]) :is(.bm-occasion, .bm-family-letter) > * {
     transform-origin: center bottom;
     transform: perspective(980px) translateY(calc(35px * (1 - var(--enter, 1))))
       rotateX(calc(14deg * (1 - var(--enter, 1))));
