@@ -2978,9 +2978,20 @@ function showPaymentState(order, scoped = true) {
 function retryablePublication(p) {
   return p?.pending?.kind === 'live' && p.pending.work_state === 'retry' && Number.isSafeInteger(p.pending.generation);
 }
+function modernPublicationPaidTermCurrent(status=state.publication,now=Date.now()) {
+  if(!status||!Object.hasOwn(status,'hostingGuestAccess'))return true;
+  const view=customerHostingPresentation(status,{origin:location.origin,now,uncertain:state.publicationUncertain});
+  return view.state==='live'&&view.hostingGuestAccess?.phase==='active'&&now<view.hostingGuestAccess.paidTermEndsAtMs;
+}
+function blockElapsedModernPublish() {
+  if(modernPublicationPaidTermCurrent())return false;
+  renderPublication();
+  tell('error','The paid hosting term is not confirmed as active. Check hosting status before publishing.');
+  return true;
+}
 function canReviewCorrection() {
   const p = state.publication;
-  return Boolean(state.features.catalogueConfirmed && !state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
+  return Boolean(modernPublicationPaidTermCurrent(p)&&state.features.catalogueConfirmed && !state.features.teamTestCheckoutOnly && state.inv && !state.publicationUncertain && p?.state === 'not-published' && p.entitled === true
     && p.pending?.replaceable === true && retryablePublication(p) && /^shv_[a-f0-9]{32}$/.test(p.checkoutOrderId));
 }
 function renderPublicationCorrection() {
@@ -3030,18 +3041,21 @@ function restorePublicationControlFocus(control) {
 function schedulePublicationExpiry(view, renderedAt) {
   clearPublicationExpiry();
   const inv=state.inv, user=state.user, owner=verifiedOwner(), receipt=state.publication;
-  const cutoff=receipt?.hostingExpiresAt;
+  const cutoff=Object.hasOwn(view,'actionCutoffMs')?view.actionCutoffMs:receipt?.hostingExpiresAt;
   if(!view.link||!inv||!owner||!Number.isSafeInteger(cutoff)||cutoff<=renderedAt||cutoff>8640000000000000)return;
+  // The independently confirmed paid boundary triggers only neutral disclosure
+  // refresh and suppresses republishing; link safety still uses final cutoff.
+  const paid=view.hostingGuestAccess?.paidTermEndsAtMs;
+  const boundary=view.hostingGuestAccess?.phase==='active'&&paid>renderedAt&&paid<cutoff?paid:cutoff;
   publicationExpiryTimer=setTimeout(()=>{
     publicationExpiryTimer=null;
     if(state.inv!==inv||state.user!==user||verifiedOwner()!==owner||state.publication!==receipt)return;
-    // Long expiry and clock adjustment: reschedule without replacing the row.
-    if(Date.now()<cutoff){schedulePublicationExpiry(view,Date.now());return;}
+    if(Date.now()<boundary){schedulePublicationExpiry(view,Date.now());return;}
     const active=document.activeElement;
     const focused=active?.closest('#publication-link li[data-permanent-publication]')?active:null;
     renderPublication();
     restorePublicationControlFocus(focused);
-  },Math.max(1,Math.min(2147483647,cutoff-Date.now())));
+  },Math.max(1,Math.min(2147483647,boundary-Date.now())));
 }
 function permanentPublicationControlAvailable(control) {
   const row=control.closest('li[data-permanent-publication]');
@@ -3128,7 +3142,12 @@ function renderPublication() {
   show($('refresh-payment'), Boolean(confirmed && inv && (!paid || (teamTestOnly && !exactTeamTestCapture(state.order))) && (!state.orderChecked || (matches && orderId(state.order)))));
   const pending = p?.pending;
   const retry = retryablePublication(p);
-  show($('publish'), publicActionsAllowed && Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
+  // A continued guest link is not an extension of the paid republish right.
+  // The older product eligibility condition remains unchanged for legacy DTOs.
+  const modernTiming=Boolean(p&&Object.hasOwn(p,'hostingGuestAccess'));
+  const paidTermCurrent=!modernTiming||(hostingView.hostingGuestAccess?.phase==='active'&&
+    renderedAt<hostingView.hostingGuestAccess.paidTermEndsAtMs);
+  show($('publish'), paidTermCurrent && publicActionsAllowed && Boolean(inv && p) && paid && !state.publicationUncertain && p?.state !== 'expired' && (!pending || retry));
   $('publish').textContent = retry ? 'Retry publishing (no extra payment)' : live ? 'Republish saved changes' : 'Publish invitation';
   const status = $('publication-status');
   const orderProjection = matches && state.orderChecked ? ordinaryPaymentPresentation(state.order, inv, orderId(state.order)) : null;
@@ -3155,7 +3174,20 @@ function renderPublication() {
   if (linkUnconfirmed && !state.publicationUncertain) {
     status.textContent = 'The current guest link is not confirmed. Check publishing status before sharing.';
   }
-  if (hostingView.link && hostingView.hostingExpiresAt !== null) {
+  const guestAccess=hostingView.hostingGuestAccess;
+  if(guestAccess){
+    const paid=formatTime(guestAccess.paidTermEndsAtMs), cutoff=formatTime(guestAccess.guestAccessEndsAtMs);
+    // Only a fresh server phase can certify grace. An elapsed local paid
+    // boundary is an instruction to check, not a locally granted phase.
+    const disclosure=guestAccess.phase==='expired'
+      ? 'Paid hosting ended '+paid+'. Guest access ended '+cutoff+'.'
+      : guestAccess.phase==='grace'
+      ? 'Paid hosting ended '+paid+'. The recorded grace-period cutoff is '+cutoff+'.'
+      : renderedAt>=guestAccess.paidTermEndsAtMs
+      ? 'The recorded paid term end has passed ('+paid+'). Check hosting status to confirm the current phase. The recorded guest access cutoff is '+cutoff+'.'
+      : 'Paid hosting ends '+paid+'. The recorded guest access cutoff is '+cutoff+'.';
+    status.textContent=[status.textContent,disclosure,'Renewal availability is not confirmed here. Times are shown in your device’s time zone.'].filter(Boolean).join(' ');
+  } else if (hostingView.link && hostingView.hostingExpiresAt !== null) {
     status.textContent += ' Hosting ends ' + formatTime(hostingView.hostingExpiresAt) + '.';
   }
   show(status, Boolean(status.textContent));
@@ -3550,7 +3582,7 @@ async function refreshOrder(reconcile = false) {
 async function publishInvitation(correction) {
   if(formalCandidate() || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly)return;
   const inv = state.inv;
-  if (!inv || state.publicationUncertain) return;
+  if (!inv || state.publicationUncertain || blockElapsedModernPublish()) return;
   if (correction && (correction.inv !== inv || correction.version !== inv.version || state.dirty || state.flight
     || !canReviewCorrection() || correction.generation !== state.publication.pending.generation)) return;
   if (!correction && retryablePublication(state.publication)) {
@@ -3580,7 +3612,7 @@ async function publishInvitation(correction) {
     return;
   }
   if (!correction && (state.publication?.pending || !invitationTitlePresent({ publication: true }) || !(await ensureSaved()))) return;
-  if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly) return;
+  if (state.inv !== inv || !state.features.catalogueConfirmed || state.features.teamTestCheckoutOnly || blockElapsedModernPublish()) return;
   const signature = inv.id + ':' + inv.version + (correction ? ':correct:' + correction.generation : '');
   if (state.publishKey?.signature !== signature) state.publishKey = { signature, key: uid() };
   const payload = { idempotencyKey: state.publishKey.key, ...(correction ? {
