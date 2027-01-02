@@ -85,6 +85,11 @@
     translate: calc((1 - var(--arrive)) * 14vw) 0;
     opacity: var(--arrive);
   }
+  @media (min-width: 801px) {
+    [data-bm-motion] .bm-save-date:not([data-arriving]) .bm-garden {
+      translate: 0 var(--rose-drift, 0px);
+    }
+  }
   [data-arriving="letter"] .bm-garden {
     scale: calc(.77 + var(--arrive) * .23);
     translate: var(--rose-x) var(--rose-y);

@@ -739,3 +739,50 @@ test('fast wheel input leaves time for a reveal and can reverse without queuing 
   await expect(stage).toHaveAttribute('data-passage', 'aisle');
   await expect(page.locator('#programme')).toHaveCSS('opacity', '1');
 });
+
+test('the desktop rose glides with the letter and stays continuous at both handoffs', async ({ page }) => {
+  const height = 963;
+  await page.setViewportSize({ width: 1917, height });
+  await page.goto(URL);
+  await page.locator('[data-bm-cover-open]').click();
+  await page.evaluate(() => document.fonts.ready);
+
+  const samples = await page.evaluate(async () => {
+    const rose = document.querySelector<HTMLElement>('.bm-garden')!;
+    const start = document.querySelector<HTMLElement>('#details')!.offsetTop;
+    const end = document.querySelector<HTMLElement>('#programme')!.offsetTop - innerHeight;
+    const center = () => {
+      const rect = rose.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    };
+    const stops = Array.from({ length: 9 }, (_, i) => Math.round(start + (end - start) * i / 8));
+    const positions = [start - 1, ...stops, end + 1];
+    const frames = [];
+    for (const top of [...positions, ...positions.slice().reverse()]) {
+      scrollTo({ top, behavior: 'instant' });
+      // Check for a one-frame jump before the motion handler can run.
+      const before = center();
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      frames.push({ before, after: center() });
+    }
+    return frames;
+  });
+
+  const forward = samples.slice(0, samples.length / 2);
+  const backward = samples.slice(forward.length).reverse();
+  expect(Math.abs(forward[0].after - height / 2)).toBeLessThan(1);
+  for (let i = 0; i < forward.length; i++) {
+    expect(Math.abs(forward[i].after - backward[i].after)).toBeLessThan(1);
+    if (!i) continue;
+    const step = forward[i - 1].after - forward[i].after;
+    if (i === 1 || i === forward.length - 1) {
+      expect(Math.abs(step)).toBeLessThan(1);
+    } else {
+      expect(step).toBeGreaterThan(2);
+      expect(step).toBeLessThan(height * .03);
+    }
+  }
+  for (let i = 1; i < samples.length; i++) {
+    expect(Math.abs(samples[i].before - samples[i - 1].after)).toBeLessThan(1);
+  }
+});

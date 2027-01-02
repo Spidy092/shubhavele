@@ -25,10 +25,12 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
   const stage = root.querySelector<HTMLElement>('.bm-passage')!;
   const canvas = stage.querySelector('canvas')!;
   const garden = root.querySelector<HTMLElement>('.bm-garden')!;
+  const letter = garden.closest<HTMLElement>('[data-bm-page]')!;
   const mark = root.querySelector<HTMLElement>('.bm-mark')!;
   const petals = stage.querySelectorAll<HTMLElement>('.bm-flurry i');
   const shots = new Map<HTMLElement, HTMLElement>();
   const boxes = new Map<HTMLElement, { left: number; top: number; width: number; height: number }>();
+  const sideBySide = matchMedia('(min-width: 801px)');
   let roseX = 0, roseY = 0, markY = 0, diameter = 0;
   const offsets = new Map<HTMLElement, number>();
   const heights = new Map<HTMLElement, number>();
@@ -56,13 +58,7 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
     }
 
     roseX = leftOf(garden) + garden.offsetWidth / 2;
-    // Measure the garden at its resting position, even if the rose itself
-    // is currently sticky partway through the letter.
-    const intro = garden.parentElement!;
-    const flowerTop = getComputedStyle(garden).position === 'sticky'
-      ? Math.max(topOf(intro) - offsets.get(pages[1])!, parseFloat(getComputedStyle(garden).top))
-      : topOf(garden) - offsets.get(pages[1])!;
-    roseY = flowerTop + garden.offsetHeight / 2;
+    roseY = topOf(garden) - offsets.get(letter)! + garden.offsetHeight / 2;
     markY = topOf(mark) - offsets.get(pages[pages.length - 1])! + mark.offsetHeight / 2;
     diameter = mark.offsetWidth;
   }
@@ -195,15 +191,28 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
     const boundary = end - top;
     const span = Math.min(height, heights.get(last)!, next ? heights.get(next)! : height);
 
+    // The desktop rose starts at the centre of the ring, then travels
+    // upward more slowly than the letter. Stop at the sunset handoff.
+    const movingRose = last === letter && sideBySide.matches;
+    if (movingRose) {
+      const travel = Math.max(0, heights.get(letter)! - height);
+      const distance = Math.min(travel, top - offsets.get(letter)!);
+      const rise = Math.min(travel * .3, height * .12);
+      const progress = travel ? distance / travel : 0;
+      const offset = height / 2 - roseY + distance - rise * progress;
+      garden.style.setProperty('--rose-drift', offset + 'px');
+    }
+
     if (boundary >= span) {
-      // Don't add latency to ordinary scrolling within a long chapter.
-      if (!incoming && !held && actual >= offsets.get(last)! && actual <= end - span) {
+      // Keep the desktop letter on one scroll layer even at rest. Otherwise
+      // a wheel event can shift the text a frame before the rose follows.
+      if (!movingRose && !incoming && !held && actual >= offsets.get(last)! && actual <= end - span) {
         return actual;
       }
       // A flick can overshoot the reveal. Glide to the native offset
       // before releasing the sheet, without writing the scroll position.
       if (incoming) clear();
-      if (top === actual) {
+      if (!movingRose && top === actual) {
         release();
         return actual;
       }
@@ -246,7 +255,8 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
 
     if (name === 'letter') {
       garden.style.setProperty('--rose-x', (width / 2 - roseX) * (1 - enter) + 'px');
-      garden.style.setProperty('--rose-y', (height / 2 - roseY) * (1 - enter) + 'px');
+      const y = height / 2 - roseY;
+      garden.style.setProperty('--rose-y', (sideBySide.matches ? y : y * (1 - enter)) + 'px');
       const turn = ease(.045, .52, t);
       const approach = ease(.45, .93, t);
       const size = smallSide * (.16 + .64 * turn) + (diagonal * 1.94 - smallSide * .8) * approach ** 2;
@@ -314,5 +324,5 @@ export function createTransitions(root: HTMLElement, invalidate: () => void) {
     // Drive the rose, sunset and text with the same position as their masks.
     return top;
   }
-  return { measure, update, topOf, clear, prepareBand };
+  return { measure, update, topOf, clear, prepareBand, sideBySide };
 }

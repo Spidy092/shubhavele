@@ -1,3 +1,9 @@
+## 2 January 2027 · Blush Minimal desktop rose
+
+Removed the separate sticky position on the large flower beside the guest letter. The flower now uses the same scroll position as the letter and moves gently upward until the sunset transition takes over. The single-column layout keeps its existing movement.
+
+At 1917 × 963 in Chromium, the rose previously stayed at one height across 529 pixels of text movement. In the updated wheel test it travelled 116 pixels and retraced that distance in reverse. Wheel runs at 1024 × 768 and 1440 × 900 also showed no reversal during a single gesture. All 22 sampled vertical positions at 390 × 844 matched the previous build. The [regression test](../tests/blush-minimal.spec.ts) checks both handoffs and the position before each animation frame. Firefox verification was blocked by the browser download restriction.
+
 ## 2 January 2027 · Blush Minimal transition timing
 
 A full-screen swipe or wheel movement gives the artwork about one second to move between sections. The browser scrolls immediately. All six reveals follow the latest position, so a reversal can interrupt a reveal and a longer fling catches up without replaying a queue. Keyboard navigation, pause and reduced motion bypass the delay.

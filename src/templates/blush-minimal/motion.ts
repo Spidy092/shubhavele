@@ -137,7 +137,7 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
       cover: hero.offsetHeight,
       letter: transitions.topOf(intro), letterHeight: intro.offsetHeight,
       flower: transitions.topOf(garden), flowerHeight: garden.offsetHeight,
-      sticky: getComputedStyle(garden).position === 'sticky',
+      sideBySide: transitions.sideBySide.matches,
       coast: transitions.topOf(sea),
       items: Array.from(entrances, node => ({
         node, top: transitions.topOf(node),
@@ -169,8 +169,8 @@ export function animateGarden(root: HTMLElement, reduced: MediaQueryList) {
     heroVisible = departure < .38;
     // If a guest starts scrolling before the idle warmup, draw the bud
     // while it is still behind the band so the first visible frame is ready.
-    gardenVisible = departure >= .32 && (layout.sticky ? letter + letterHeight : flower + flowerHeight) > top;
-    const position = layout.sticky
+    gardenVisible = departure >= .32 && (layout.sideBySide ? letter + letterHeight : flower + flowerHeight) > top;
+    const position = layout.sideBySide
       ? (h * .75 + top - letter) / Math.max(1, letterHeight - .22 * h)
       : (h + top - flower) / (h * .67 + flowerHeight * .26);
     openness = smooth(clamp(position));
