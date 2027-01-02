@@ -71,7 +71,14 @@ export function mountInvites(root,ctx){
  const rep=$('[data-act=replay]');if(rep)rep.disabled=!d.motion;
  }
  function input(e){
- let t=e.target;if(t.matches('[data-field]')){const f=t.dataset.field;if(TEXT_FIELDS.includes(f)&&d[f]!==t.value)rememberEdit();d[f]=t.value;save();preview()}else if(t.matches('[data-event]')){const row=d.events[Number(t.dataset.event)],part=t.dataset.part;if(row){if(['title','when','where'].includes(part)&&row[part]!==t.value)rememberEdit();row[part]=t.value;save();preview()}}
+ let t=e.target;if(t.matches('[data-field]')){const f=t.dataset.field;
+  if(f==='date'){
+   const unsupportedDate='Choose a date with a four-digit year. Your draft date has not changed.';
+   // Native date inputs may expose extended years, but the existing draft supports YYYY-MM-DD.
+   if(/^\d{5,}-\d{2}-\d{2}$/.test(t.value)){t.value=d.date;note(unsupportedDate);return}
+   if($('.inv-status').textContent===unsupportedDate)$('.inv-status').textContent='';
+  }
+  if(TEXT_FIELDS.includes(f)&&d[f]!==t.value)rememberEdit();d[f]=t.value;save();preview()}else if(t.matches('[data-event]')){const row=d.events[Number(t.dataset.event)],part=t.dataset.part;if(row){if(['title','when','where'].includes(part)&&row[part]!==t.value)rememberEdit();row[part]=t.value;save();preview()}}
  }
  async function changeInput(e){const t=e.target;if(t.matches('[data-motion]')){d.motion=t.checked;save();preview()}
  if(!t.matches('[data-photo]')||!t.files?.length)return;
