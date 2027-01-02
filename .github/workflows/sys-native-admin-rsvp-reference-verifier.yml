@@ -1,0 +1,30 @@
+name: SYS ordinary Admin RSVP policy reference native verification (NEVER MERGE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sys-native-admin-rsvp-reference-verifier.yml'
+permissions:
+  contents: read
+jobs:
+  inert-rsvp-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check exact source, lock and inert test pins
+        run: |
+          test "$(git hash-object tests/admin-hosting-grace-reference.test.mjs)" = "af547a82c5b81abf8bca0640de0e8ec38e7dd9be"
+          test "$(git hash-object workers/application/admin-customer-settings.mjs)" = "ddda9432b9656f4cc886f87130f96443cae9c00a"
+          test "$(git hash-object package.json)" = "bc7d6416a5f828b476970dd1d322bec49b04071c"
+          test "$(git hash-object package-lock.json)" = "7d0ea766868447205925898ca2dcd6b8c37f4f70"
+          test "$(git hash-object tests/sys-native-admin-rsvp-retention-reference.browser.mjs)" = "e0f070a092dc1eb8b10d045eb1a35984f8b41de6"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify one ordinary inert browser file (no application server)
+        run: |
+          LOCAL_CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")" node --test --test-concurrency=1 tests/sys-native-admin-rsvp-retention-reference.browser.mjs
