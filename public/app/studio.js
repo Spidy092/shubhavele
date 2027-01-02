@@ -1870,10 +1870,14 @@ async function flushDraft() {
         updated = unwrap(await api(invitePath(inv.id), { method: 'PUT', json: { version: inv.version, draft: sent } }), 'invitation');
       } catch (error) {
         // The original PUT may have committed just before the connection dropped.
-        // Only the identical next server revision can acknowledge this retry.
+        // Only the same next server revision can acknowledge this retry.
+        // Ordinary saves use the already-required canonical receipt comparison
+        // (e.g. trimmed text and URL href); keep formal exact raw equality.
         const current = error instanceof ApiError && error.status === 409 && error.data;
         if (!retrying || current?.error !== 'version_conflict' || current.id !== inv.id ||
-            current.version !== inv.version + 1 || JSON.stringify(current.draft) !== sentJSON) throw error;
+            current.version !== inv.version + 1 ||
+            (JSON.stringify(current.draft) !== sentJSON &&
+             (formalCandidate(inv) || !ordinarySaveReceiptMatches(current.draft,sent)))) throw error;
         updated = current;
       }
       if (updated?.id !== inv.id || !Number.isSafeInteger(updated.version) || updated.version !== inv.version + 1) throw new ApiError(502, {});
