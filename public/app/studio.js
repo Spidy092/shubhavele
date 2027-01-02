@@ -4,7 +4,7 @@ import * as customerPlanningModule from './customer-planning.js';
 import { createCustomerRegistrationDraftController } from './customer-registration-drafts.js';
 import { customerHostingPresentation } from './customer-hosting-presentation.js';
 import { customerPaymentPresentation } from './customer-payment-presentation.js';
-let designCopyUI=null,planningUI=null,registrationUI=null;
+let designCopyUI=null,planningUI=null,registrationUI=null,rsvpAggregateUI=null;
 const $ = (id) => document.getElementById(id);
 const show = (el, yes = true) => { if (el) el.hidden = !yes; };
 const plain = (value) => typeof value === 'string' ? value : '';
@@ -744,6 +744,7 @@ const verifiedOwner = () => state.user?.emailVerified === true ? state.user.id :
 // untouched; a changed account clears the old view before displaying anything.
 function clearCustomerDraftView() {
   clearGuestbookOwner();
+  rsvpAggregateUI?.clear();
   clearPublicationExpiry();
   clearTimeout(state.timer);state.timer=null;state.choosing++;state.inv=null;state.invites=[];state.order=null;state.publication=null;state.previews=[];state.publicationUncertain=false;state.dirty=false;state.flight=null;state.saveConflict=null;state.conflictRetained=null;state.paymentCheckNeedsRetry=false;
   inviteListRequest++;inviteListStatus='idle';inviteListOwner=null;inviteListCursor=null;inviteListPaged=false;inviteOpenRequest++;inviteOpenState=null;
@@ -760,6 +761,7 @@ function scopeControls() {
 }
 function maskCustomerScope() {
   clearGuestbookOwner();
+  rsvpAggregateUI?.clear();
   if(!scopeMask){
     const parts=[$('workspace'),$('account')];scopeMask={focus:document.activeElement,parts:parts.map(el=>({el,visibility:el.style.visibility,inert:el.inert,aria:el.getAttribute('aria-hidden')}))};
     for(const {el} of scopeMask.parts){el.style.visibility='hidden';el.inert=true;el.setAttribute('aria-hidden','true');}
@@ -776,7 +778,7 @@ function unmaskCustomerScope(restoreFocus=true) {
   show($('customer-scope-check'),false);
   renderOrdinaryPublicOffer();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
-  renderGuestbookOwner();
+  renderGuestbookOwner();rsvpAggregateUI?.render();
 }
 async function revalidateDashboardScope({renew=false}={}) {
   const owner=verifiedOwner();if(!owner||guestNaadu||founderEntry||studioEntry||adminEntry)return true;
@@ -1029,6 +1031,7 @@ function clearCatalogueCapabilities() {
   updateCheckoutTerms(null);
   delete state.features.publicInvitationOffer;
   clearGuestbookOwner();
+  rsvpAggregateUI?.clear();
   renderPublicOffer();
 }
 async function loadCatalogue() {
@@ -1075,7 +1078,7 @@ async function loadCatalogue() {
   if (!current()) return false;
   renderTemplateSelect(); renderPublication(); renderPreviews(); renderReturnedPublishingShortcut();
   renderPublicOffer();
-  renderGuestbookOwner();
+  renderGuestbookOwner();rsvpAggregateUI?.render();
   // Catalogue recovery changes only selected editor presentation, not the draft or form controls.
   const inv = state.inv;
   if (catalogueStatus === 'ready' && inv && ordinaryVerifiedDashboard() && inv.formalOwnerId === verifiedOwner() && !formalCandidate(inv)) renderEditorCategoryLabels(inv);
@@ -1289,7 +1292,7 @@ async function openDashboardInvitation(id,{reload=false,resumeCard=null}={}){
     const inv=state.inv;
     // Re-selecting the current draft cancels a pending dashboard selection,
     // without invalidating unrelated operations when no selection is pending.
-    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();planningUI?.render();registrationUI?.render();}
+    if(inviteOpenState?.owner===owner&&inviteOpenState.status==='loading'){state.choosing++;clearGuestbookOwner();rsvpAggregateUI?.clear();planningUI?.render();registrationUI?.render();}
     inviteOpenState=null;renderInviteOpenState();
     // Only an explicit current-card activation resumes the already visible ordinary editor.
     const workspace=$('workspace'),editor=$('editor'),title=$('editor-title'),list=$('invite-list');
@@ -1492,6 +1495,7 @@ async function selectInvitation(id,{order=null,force=false,focusEditor=!force,re
   if(planningUI&&!planningUI.guardNavigation())return false;
   const owner=verifiedOwner(),pick=++state.choosing,current=()=>owner===verifiedOwner()&&pick===state.choosing;
   clearGuestbookOwner();
+  rsvpAggregateUI?.clear();
   clearSuggestionStatus();
   designCopyUI?.render();planningUI?.render();registrationUI?.render();
   const initialFocus=document.activeElement;let moved=false;
@@ -1638,7 +1642,7 @@ function renderEditor({ focus = false } = {}) {
   }
   renderSavedDraftVersion();
   renderSuggestionStatus();
-  renderGuestbookOwner();
+  renderGuestbookOwner();rsvpAggregateUI?.render();
   renderOwnerCeremonies();
   if (!inv) { disposeFormal(); designCopyUI?.render(); planningUI?.render(); registrationUI?.render(); return; }
   // Only ordinary drafts get the auxiliary wording proof.
@@ -3195,15 +3199,16 @@ function acceptPublicationStatus(data) {
   publicationReadRequest++;
   // The owner guestbook service independently checks the active publication and policy.
   // An unchanged or initial publication observation must not discard an explicit open.
-  if(customerGuestbookOwnerMount&&state.publication&&(state.publication.state!==latest.state||state.publication.publicId!==latest.publicId||state.publication.liveGeneration!==latest.liveGeneration||state.publication.hostingExpiresAt!==latest.hostingExpiresAt||state.publication.pending?.kind!==latest.pending?.kind||state.publication.pending?.generation!==latest.pending?.generation))clearGuestbookOwner();
+  if(state.publication&&(state.publication.state!==latest.state||state.publication.publicId!==latest.publicId||state.publication.liveGeneration!==latest.liveGeneration||state.publication.hostingExpiresAt!==latest.hostingExpiresAt||state.publication.pending?.kind!==latest.pending?.kind||state.publication.pending?.generation!==latest.pending?.generation)){if(customerGuestbookOwnerMount)clearGuestbookOwner();rsvpAggregateUI?.clear();}
   state.publication = latest;
   state.publicationUncertain = false;
   renderPublication();
-  renderGuestbookOwner();
+  renderGuestbookOwner();rsvpAggregateUI?.render();
   return latest;
 }
 function holdUnconfirmedPublication() {
   clearGuestbookOwner();
+  rsvpAggregateUI?.clear();
   const focus = document.activeElement;
   publicationReadRequest++;
   state.publicationUncertain = true;
@@ -3223,12 +3228,13 @@ async function refreshPublication(reportError = true) {
     return acceptPublicationStatus(data);
   } catch (error) {
     if (!current()) return obsoletePublicationRead;
-    if ([401, 403, 404].includes(error?.status)) clearGuestbookOwner();
+    if ([401, 403, 404].includes(error?.status)) {clearGuestbookOwner();rsvpAggregateUI?.clear();}
     if (!reportError || state.publication !== before) return;
     // A failed read cannot certify a previously confirmed guest link or paid
     // retryable failure as current. Recheck status before another action.
     if ((safeLocalUrl(before?.url) || (before?.state === 'not-published' && before.entitled === true && retryablePublication(before))) && ![401, 403, 404].includes(error?.status)) {
       clearGuestbookOwner();
+      rsvpAggregateUI?.clear();
       state.publicationUncertain = true;
       renderPublication();
     }
@@ -3820,6 +3826,7 @@ document.addEventListener('click', (event) => {
     else if (action === 'link-google') await googleSignIn(true);
     else if (action === 'sign-out') {
       clearGuestbookOwner();
+      rsvpAggregateUI?.clear();
       if (!(await ensureSaved())) return;
       await authRequest('sign-out', {});
       location.assign(guestNaadu ? '/app/?template=naadu' : '/app/');
@@ -4061,6 +4068,19 @@ registrationUI=createCustomerRegistrationDraftController({
 });
 
 if(localGuestbookOwnerPanel())$('customer-guestbook-open').addEventListener('click',toggleGuestbookOwner);
+
+const rsvpAggregateRoot=$('customer-rsvp-aggregate');
+if(rsvpAggregateRoot?.dataset.localOrigin===location.origin&&/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin)){
+  import('./customer-rsvp-aggregate.js').then(module=>{
+    if(typeof module.createCustomerRsvpAggregateController!=='function')return;
+    rsvpAggregateUI=module.createCustomerRsvpAggregateController({root:rsvpAggregateRoot,readContext:()=>{
+      const inv=state.inv,owner=verifiedOwner();
+      if(!inv||!ordinaryVerifiedDashboard()||!owner||scopeMask||document.hidden||!state.features.catalogueConfirmed||catalogueStatus!=='ready'||state.features.teamTestCheckoutOnly||knownTeamContext||formalCandidate(inv)||inv.ordinaryCapabilityOwner!==owner||inv.ordinaryCapabilitySelection!==state.choosing)return null;
+      return {inv,ownerId:owner,invitationId:inv.id,epoch:scopeEpoch,selection:state.choosing,eventId:rsvpAggregateRoot.dataset.localEventId};
+    }});
+    rsvpAggregateUI.render();
+  }).catch(()=>{});
+}
 
 async function init() {
   const capabilities = await api('/api/auth/capabilities').catch(() => null);
