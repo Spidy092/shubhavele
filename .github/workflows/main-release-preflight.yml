@@ -1,8 +1,27 @@
 name: Main release preflight (no deployment)
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/application/**'
+      - 'workers/shared/**'
+      - 'workers/operator-access/**'
+      - 'src/lib/**'
+      - 'ops/cloudflare/native-admin/**'
+      - 'ops/cloudflare/release-preflight/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/main-release-preflight.yml'
   pull_request:
     paths:
+      - 'workers/application/**'
+      - 'workers/shared/**'
+      - 'workers/operator-access/**'
+      - 'src/lib/**'
+      - 'ops/cloudflare/native-admin/**'
       - 'ops/cloudflare/release-preflight/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/main-release-preflight.yml'
   workflow_dispatch:
     inputs:
@@ -19,7 +38,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: node --test ops/cloudflare/release-preflight/main-release-plan.test.mjs ops/cloudflare/release-preflight/main-release-runner.test.mjs
+      - run: node --test ops/cloudflare/native-admin/generate-admin-refresh.test.mjs ops/cloudflare/release-preflight/main-release-plan.test.mjs ops/cloudflare/release-preflight/main-release-runner.test.mjs ops/cloudflare/release-preflight/application-stage.test.mjs ops/cloudflare/release-preflight/application-cloudflare-provider.test.mjs
       - name: Validate trusted manual intent only
         if: github.event_name == 'workflow_dispatch'
         env:
