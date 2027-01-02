@@ -345,7 +345,8 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
 @media (min-width: 680px) {
   .bm #closing { background-image: url("/media/blush-minimal/roses.webp"); padding: 9rem 28%; }
 }
-.bm #closing > svg { width: 4.5rem; }
+.bm-mark { width: 6.25rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1px solid #ac7849; outline: 1px solid #ac78498c; outline-offset: 4px; }
+.bm-mark svg { width: 63%; }
 .bm #closing h2 { font-style: italic; margin-bottom: .15em; }
 .bm #closing .bm-lead { font-style: normal; }
 
@@ -498,10 +499,6 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
   }
   @keyframes bm-breathe { from { scale: 1; } to { scale: 1.04; } }
   [data-bm-motion] .bm-hero { perspective: 1100px; overflow: clip; }
-  [data-bm-motion] .bm-letter {
-    transform: translate3d(0, calc(var(--depart, 0) * 17svh), calc(var(--depart, 0) * -285px))
-      rotateX(calc(var(--depart, 0) * 27deg));
-  }
   [data-bm-motion] .bm-actions [data-open]::after { animation: bm-down 2.5s ease-in-out infinite; }
   @keyframes bm-down { 50% { transform: translateY(4px); } }
   [data-bm-motion] .bm-orbit { transform: rotate(calc(var(--open, 1) * -114deg)); }
@@ -521,16 +518,6 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
     transform: perspective(700px) rotateX(calc(55deg * (var(--enter, 1) - 1)));
     transform-origin: center bottom;
   }
-  [data-bm-motion] .bm-arch {
-    clip-path: inset(0 calc((1 - var(--enter, 1)) * 19%) 0 round 50% 50% 0 0 / 48% 48% 0 0);
-  }
-  [data-bm-motion] .bm-arch img {
-    transform: scale(calc(1.02 + (1 - var(--enter, 1)) * .28));
-  }
-  [data-bm-motion] .bm-arch::after {
-    inset: 9px calc(9px + (1 - var(--enter, 1)) * 19%);
-    border-radius: 50% 50% 0 0 / 48% 48% 0 0;
-  }
   [data-bm-motion] .bm-glints { display: block; }
   .bm-glints i {
     position: absolute;
@@ -545,12 +532,6 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
     0%, 100% { opacity: 0; transform: translate(0, 15px) scale(.5); }
     48% { opacity: .85; transform: translate(9px, -6px) scale(1); }
     90% { opacity: 0; transform: translate(0, -22px) scale(.4); }
-  }
-  [data-bm-motion] .bm-print {
-    transform-origin: center;
-    transform: perspective(1100px) translateY(calc(55px * (1 - var(--enter, 1))))
-      rotateY(calc(-26deg * (1 - var(--enter, 1)))) rotateZ(calc(7deg * (var(--enter, 1) - 1)));
-    overflow: hidden;
   }
   [data-bm-motion] .bm-print::after {
     content: "";
@@ -567,7 +548,7 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
     transform-origin: left;
     transform: perspective(900px) rotateY(calc(24deg * (1 - var(--enter, 1))));
   }
-  [data-bm-motion] #closing > svg { transform: scale(var(--enter, 1)); }
+
 }
 
 /* Time passes over the sea link as the programme enters the viewport. */
@@ -575,9 +556,9 @@ html:not(.js) :is(.bm-countdown, .bm-form[data-wish-form]) { display: none; }
   width: min(100%, 62rem);
   height: clamp(9rem, 22vw, 15.5rem);
   margin: 2.5rem auto 0;
-  overflow: hidden;
-  border-radius: 50% 50% 0 0 / 27% 27% 0 0;
+  position: relative;
 }
+.bm-horizon { height: 100%; overflow: hidden; border-radius: 50% 50% 0 0 / 27% 27% 0 0; }
 .bm-sea svg { width: 100%; height: 100%; }
 .bm-sea + .bm-programme-list { margin-top: 0; border-top: none; }
 .bm-dusk { opacity: .48; }

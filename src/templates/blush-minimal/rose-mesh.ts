@@ -1,3 +1,5 @@
+import { surface } from './surface';
+
 // Each surface grows from the receptacle to a ruffled lip. Inner petals
 // wrap tightly and stay upright, while the outer whorls roll out first.
 const vertex = `#version 300 es
@@ -63,44 +65,14 @@ void main() {
 
 // Indexed 32 × 16 petal grid, shared by all 42 petals in one draw call.
 export function createRose(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
-  if (!gl) return null;
-  const program = gl.createProgram();
-  if (!program) return null;
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-    const shader = gl.createShader(type);
-    if (!shader) {
-      gl.deleteProgram(program);
-      return null;
-    }
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
-    return null;
-  }
-  const triangles = [];
-  for (let row = 0; row < 16; row++) {
-    for (let col = 0; col < 32; col++) {
-      const i = row * 33 + col;
-      triangles.push(i, i + 1, i + 33, i + 33, i + 1, i + 34);
-    }
-  }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(triangles), gl.STATIC_DRAW);
-  gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(program);
+  const mesh = surface(canvas, vertex, fragment, 32, 16);
+  if (!mesh) return null;
+  const { gl, program, render } = mesh;
   const bloom = gl.getUniformLocation(program, 'bloom');
   const turn = gl.getUniformLocation(program, 'turn');
   return (progress: number, yaw: number, tilt: number) => {
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(bloom, progress);
     gl.uniform2f(turn, yaw, tilt);
-    gl.drawElementsInstanced(gl.TRIANGLES, triangles.length, gl.UNSIGNED_SHORT, 0, 42);
+    render(42);
   };
 }
