@@ -14,6 +14,8 @@ export function activeBoxes(p) {return p.boxes.slice(0,LAYOUTS[p.layout]?.n||1);
 export function setLayout(s,side,layout){if(!Object.hasOwn(LAYOUTS,layout)||!['left','right','panorama'].includes(side))throw Error('Unknown layout');s[side].layout=layout;}
 export function setFrame(p,i,id,x=50,y=50){if(!Number.isInteger(i)||i<0||i>=4)throw Error('Invalid frame');const clamp=n=>Math.min(100,Math.max(0,Number.isFinite(+n)?+n:50));p.boxes[i]={id:String(id),x:clamp(x),y:clamp(y)};}
 export function draftSnapshot(a){return {title:a.title,format:a.format,spreads:a.spreads.map(s=>({id:s.id,title:s.title,mode:s.mode,...Object.fromEntries(activePages(s).map(side=>[side,{layout:s[side].layout,boxes:clone(activeBoxes(s[side]))}]))}))};}
+// Compare JSON-safe visible snapshots without changing their stored bytes or array order.
+const layoutSnapshotKey=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])):item);
 export function freezeProof(a,photos,{date=new Date().toISOString(),source='gallery',photoSelection=null,missingMediaOf=null}={}) {
  const snap=draftSnapshot(a), available=new Map(photos.map(p=>[p.id,p])),assets={};
  if(!snap.spreads.length)throw Error('Add a spread before making a proof.');
@@ -27,7 +29,7 @@ export function freezeProof(a,photos,{date=new Date().toISOString(),source='gall
  const last=a.proofs.at(-1);
  // The caller may allow a new identical layout only after confirming that
  // the latest proof's own frozen media is missing. Never alter that proof.
- if(last&&JSON.stringify(last.snapshot)===JSON.stringify(snap)&&last.source===source&&
+ if(last&&layoutSnapshotKey(last.snapshot)===layoutSnapshotKey(snap)&&last.source===source&&
     last.photoSelection?.revision===selection?.revision&&last.photoSelection?.approvedAt===selection?.approvedAt&&missingMediaOf!==last.id)
   throw Object.assign(Error('This layout already has a proof. Open the existing revision.'),{code:'ALBUM_DUPLICATE_PROOF'});
  const v={id:key(),number:(last?.number||0)+1,created:date,source,...(selection?{photoSelection:selection}:{}),assets,snapshot:snap,reviews:{}};a.proofs.push(v);return v;

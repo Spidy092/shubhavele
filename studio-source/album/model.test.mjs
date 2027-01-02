@@ -20,3 +20,17 @@ test('photo transformations belong to the working frame and freeze independently
  assert.equal(s.left.boxes[0].zoom,undefined);
  assert.equal(second.snapshot.spreads[0].left.boxes[0].zoom,150);
 });
+test('equivalent frame adjustment order does not create a duplicate local proof',async()=>{
+ const {adjustFrame,draftSnapshot}=await import('./model.mjs');
+ const [a,s]=fixture(),extra=spread();setFrame(extra.left,0,'b');setFrame(extra.right,0,'c');a.spreads.push(extra);
+ const frame=s.left.boxes[0];adjustFrame(frame,'zoom',150);adjustFrame(frame,'rotation',90);
+ const first=freezeProof(a,photos),original=JSON.stringify(first);
+ adjustFrame(frame,'zoom',100);adjustFrame(frame,'rotation',0);adjustFrame(frame,'rotation',90);adjustFrame(frame,'zoom',150);
+ assert.deepEqual(draftSnapshot(a),first.snapshot);
+ assert.throws(()=>freezeProof(a,photos),{code:'ALBUM_DUPLICATE_PROOF'});assert.equal(a.proofs.length,1);
+ adjustFrame(frame,'zoom',175);const changed=freezeProof(a,photos),changedOriginal=JSON.stringify(changed);
+ assert.equal(changed.number,2);assert.equal(changed.snapshot.spreads[0].left.boxes[0].zoom,175);
+ move(a.spreads,0,1);const reordered=freezeProof(a,photos);
+ assert.equal(reordered.number,3);assert.deepEqual(reordered.snapshot.spreads.map(row=>row.id),[extra.id,s.id]);
+ assert.equal(JSON.stringify(first),original);assert.equal(JSON.stringify(changed),changedOriginal);
+});
