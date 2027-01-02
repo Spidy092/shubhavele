@@ -39,3 +39,10 @@ test("rotation, bleed and zoom change estimated resolution", () => {
   assert.ok(estimate({ ...spec, bleed: 5 }, frame) < 300);
   assert.throws(() => estimate(spec, { ...frame, pixelsX: 0 }));
 });
+test("extreme positive lab dimensions never yield an infinite resolution estimate", () => {
+  const spec = readSpec({ ...fields, width: "1e-307", height: "1e-307", gutter: 0, margin: 0 });
+  assert.throws(
+    () => estimate(spec, frame),
+    /Estimated resolution unavailable for these dimensions/,
+  );
+});

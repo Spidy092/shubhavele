@@ -48,7 +48,9 @@ export function estimate(spec, frame) {
     y = sideways ? frame.pixelsX : frame.pixelsY;
   if (![x, y, w, h, frame.zoom].every((n) => Number.isFinite(n) && n > 0))
     throw Error("Original dimensions unavailable");
-  return Math.floor((25.4 * Math.min(x / w, y / h) * 100) / frame.zoom);
+  const ppi = Math.floor((25.4 * Math.min(x / w, y / h) * 100) / frame.zoom);
+  if (!Number.isFinite(ppi)) throw Error("Estimated resolution unavailable for these dimensions");
+  return ppi;
 }
 export function mountLab(panel, editor, key) {
   panel.hidden = false;
